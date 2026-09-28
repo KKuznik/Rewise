@@ -1,0 +1,8 @@
+bin/
+obj/
+context/
+.claude/
+.git/
+*.user
+Dockerfile
+.dockerignore

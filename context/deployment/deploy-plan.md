@@ -1,0 +1,278 @@
+---
+project: rewise
+component: backend API (rewise-api)
+platform: Azure Container Apps (Consumption), westeurope
+image_registry: ghcr.io (pakiet publiczny, bezpłatny)
+status: wstrzymane do fazy końcowej (decyzja 2026-09-28); kod zweryfikowany lokalnie na net10.0
+started_at: 2026-09-21
+updated_at: 2026-09-28
+---
+
+# Deploy plan — rewise-api
+
+> **Wstrzymane do fazy końcowej — aktualizacja 2026-09-28.** Autor pracuje na komputerze
+> firmowym: nic nie jest publikowane (GHCR, Azure), dopóki cały przepływ M-1 nie działa
+> lokalnie (roadmap F-01, status `deferred`). Przed wznowieniem ten runbook wymaga zmian:
+>
+> - **Subskrypcja:** istniejące konto autora, nie nowe — brak oferty powitalnej i kredytu.
+>   Grant Container Apps Consumption przysługuje jej co miesiąc bez zmian; budżet z alertami
+>   (krok 0.1) nadal obowiązkowy.
+> - **Baza:** Neon Free zamiast Azure Flexible Server — connection string (`SSL Mode=Require`)
+>   jako sekret Container Apps; założenie projektu Neon to krok ręczny autora.
+> - **.NET:** kod na .NET 8 od 2026-09-28 (VS 2022) — `net8.0`, obrazy `sdk:8.0`/`aspnet:8.0`,
+>   Swashbuckle zamiast `Microsoft.AspNetCore.OpenApi`, `KnownNetworks` zamiast `KnownIPNetworks`.
+>   Przed pierwszym deployem powrót na `net10.0` i obrazy `sdk:10.0`/`aspnet:10.0` (koniec wsparcia
+>   .NET 8: 2026-11-10). Opisy kodu, zależności i pre-flightu niżej dotyczą stanu na `net10.0`
+>   z 2026-09-21; pre-flight na .NET 8 (2026-09-28): `/health` 200, `/swagger/v1/swagger.json` 404
+>   w Production, uid 1654, port 8080, brak podatnych pakietów.
+> - **Migracje:** osobny krok `dotnet ef database update` na bazie Neon przed przełączeniem ruchu.
+>
+> Źródło decyzji: `context/foundation/infrastructure.md`, sekcja „Aktualizacja 2026-09-28”.
+
+Realizacja kroków 1–4 z `context/foundation/infrastructure.md` → „Pierwsze kroki".
+Kroki 5–8 (Postgres, Container Apps Job dla FR-007, Angular, CI na OIDC) są poza
+zakresem tego wdrożenia.
+
+## Stan
+
+| Etap | Status |
+| --- | --- |
+| Kod aplikacji pod Container Apps | **gotowe** |
+| Dockerfile + `.dockerignore` | **gotowe** |
+| NU1903 / GHSA-v5pm-xwqc-g5wc zamknięte | **gotowe** |
+| Pre-flight lokalny (build + run + audyt) | **gotowe** |
+| Faza lokalna (roadmap F-03 … S-07) | **w toku — wdrożenie wstrzymane do jej końca** |
+| Powrót na .NET 10 (kod chwilowo na .NET 8) | czeka |
+| Krok 0 — budżet, Azure CLI, `az login`, `rg-rewise`, `env-rewise`, PAT do GHCR, projekt Neon | czeka na człowieka (faza końcowa) |
+| Build i push obrazu do GHCR + przestawienie pakietu na Public | czeka |
+| `az containerapp up --image` + ustawienie replik | czeka |
+| Weryfikacja produkcyjna | czeka |
+
+## Rejestr obrazów: GHCR, nie ACR
+
+Decyzja z 2026-09-21. Azure Container Registry nie ma darmowego poziomu (Basic
+$0,167/dobę ≈ $5/mc), więc obraz idzie do **GitHub Container Registry jako pakiet
+publiczny** — publiczne pakiety GHCR są bezpłatne, bez limitu składowania
+i transferu, a Container Apps ciągną je anonimowo. Przy tym układzie cały pierwszy
+rok kosztuje **$0**: compute z grantu Consumption, Log Analytics w progu 5 GB/mc,
+Static Web Apps Free, Postgres z oferty powitalnej, rejestr za darmo.
+
+Dwie konsekwencje, obie istotne dla komend niżej:
+
+- **`az containerapp up --source .` odpada** — ta ścieżka sama tworzy ACR. Obraz
+  budujemy lokalnie i podajemy przez `--image`.
+- **Obraz jest publiczny.** Zawiera wyłącznie skompilowaną aplikację; connection
+  string i klucz modelu dla FR-007 są sekretami Container Apps, nigdy warstwą obrazu.
+  Odpada za to pull przez managed identity.
+
+## Co już zrobiono
+
+### Kod
+
+- `Program.cs` — usunięty `/weatherforecast` wraz z rekordem `WeatherForecast`.
+  Jedyny endpoint na poziomie głównym to `/health` (nieuwierzytelniony, obsługuje
+  też automatyczne probes platformy).
+- `Program.cs` — usunięty `UseHttpsRedirection()`. W kontenerze nie ma HTTPS ani
+  dev-certów; TLS terminuje ingress. Zostawienie tego dawało pętlę przekierowań —
+  pozycja z rejestru ryzyk oznaczona jako pewna (P).
+- `Program.cs` — dodany `UseForwardedHeaders` z `XForwardedFor` + `XForwardedProto`
+  oraz wyczyszczonymi `KnownIPNetworks` / `KnownProxies`. Bez wyczyszczenia tych
+  list middleware po cichu ignoruje nagłówki, bo IP frontu Container Apps nie jest
+  siecią zaufaną z definicji. Bezpieczne dokładnie dlatego, że jedyną drogą do
+  aplikacji jest ten ingress.
+  Uwaga: .NET 10 oznacza `KnownNetworks` jako przestarzałe (ASPDEPR005) —
+  właściwa nazwa to `KnownIPNetworks`.
+- **Grupa `app.MapGroup("/api").RequireAuthorization()` celowo jeszcze nie powstała.**
+  CLAUDE.md wiąże ją z pierwszym prawdziwym endpointem, a takiego nie ma;
+  `RequireAuthorization()` bez zarejestrowanego schematu uwierzytelniania wywraca
+  aplikację w runtime. Zakłada ją dopiero pierwszy endpoint domenowy.
+- `rewise.http` — przestawiony z `/weatherforecast` na `/health`.
+
+### Zależności
+
+`Microsoft.AspNetCore.OpenApi` podniesiony **10.0.10 → 10.0.12**. Powód: 10.0.10
+wymaga `Microsoft.OpenApi [2.0.0, )`, co rozwiązuje się na podatne 2.0.0
+(GHSA-v5pm-xwqc-g5wc / CVE-2026-49451, HIGH, CWE-674 — uncontrolled recursion przy
+parsowaniu dokumentu OpenAPI). Wersja 10.0.12 wymaga `[2.12.0, 3.0.0)`.
+
+Zweryfikowane w obrazie `mcr.microsoft.com/dotnet/sdk:10.0`:
+
+```
+Microsoft.AspNetCore.OpenApi   10.0.12
+Microsoft.OpenApi              2.12.0     # łatka to 2.7.5
+```
+
+`dotnet list package --vulnerable --include-transitive` → *„has no vulnerable
+packages"*. Przy restore nie pojawia się już `NU1903`. Bullet o NU1903 usunięty
+z CLAUDE.md, zgodnie z jego własną instrukcją.
+
+### Kontener
+
+`Dockerfile` — wielostopniowy, `sdk:10.0` → `aspnet:10.0`, `ASPNETCORE_HTTP_PORTS=8080`
+jawnie, `EXPOSE 8080`, uruchomienie jako non-root (`USER $APP_UID`).
+`rewise.csproj` kopiowany przed resztą kodu, żeby warstwa `restore` trzymała cache.
+
+`.dockerignore` wyklucza `bin/`, `obj/`, `context/`, `.claude/`, `.git/`.
+`obj/` jest tu istotne, nie kosmetyczne: w drzewie leżą artefakty restore wykonanego
+pod SDK 9, które w kontenerze z SDK 10 kolidują z nowym restore.
+
+### Wynik pre-flightu (2026-09-21, lokalnie, Docker 28.5.1)
+
+Build bez ostrzeżeń. Kontener nasłuchuje na `http://[::]:8080`, użytkownik
+`uid=1654(app)`, środowisko `Production`.
+
+| Sprawdzenie | Wynik |
+| --- | --- |
+| `GET /health` | `200`, `{"status":"ok"}` |
+| `GET /weatherforecast` | `404` |
+| `GET /openapi/v1.json` | `404` (mapowane tylko w Development) |
+| `dotnet list package --vulnerable` | brak podatności |
+
+Uwaga środowiskowa: na maszynie deweloperskiej **nie ma .NET 10 SDK** (najwyższy
+to 9.0.316), więc `dotnet build` zwróci `NETSDK1045`. Zgodnie z CLAUDE.md rozwiązaniem
+jest doinstalowanie SDK (`winget install -e --id Microsoft.DotNet.SDK.10`), nigdy
+obniżenie `TargetFramework`. Wdrożenia to nie blokuje — obraz buduje się w kontenerze
+na `sdk:10.0`; blokuje wyłącznie lokalne `dotnet run` i `rewise.http`.
+
+## Krok 0 — do wykonania ręcznie
+
+CLAUDE.md: *„Destructive actions are human-only"*. infrastructure.md o kroku 2:
+*„Te operacje wykonać ręcznie — tworzą granicę uprawnień"*.
+
+1. **Budżet, zanim powstanie pierwszy zasób.** Portal → Cost Management → Budgets →
+   subskrypcja → alerty na **$1** i **$10**. Grant Consumption nie ma twardego
+   sufitu; po jego wyczerpaniu Azure nie zatrzymuje aplikacji, tylko zaczyna naliczać.
+
+2. **Azure CLI** (obecnie niezainstalowane):
+   ```
+   winget install -e --id Microsoft.AzureCLI
+   ```
+   potem nowy terminal — a najpewniej restart Claude Code, bo powłoka narzędzia
+   czyta PATH przy starcie.
+
+3. **Logowanie** (interaktywne; tokeny lądują w `~/.azure/`):
+   ```
+   az login
+   ```
+
+4. **Rozszerzenie i namespace'y:**
+   ```
+   az extension add --name containerapp --upgrade
+   az provider register --namespace Microsoft.App
+   az provider register --namespace Microsoft.OperationalInsights
+   ```
+
+5. **Grupa zasobów i środowisko** — granica uprawnień, do której zostanie kiedyś
+   przypięty service principal:
+   ```
+   az group create --name rg-rewise --location westeurope
+   az containerapp env create --name env-rewise --resource-group rg-rewise --location westeurope
+   ```
+
+6. **Token do GHCR.** Wygenerować **klasyczny** personal access token z zakresem
+   `write:packages` (GitHub → Settings → Developer settings → Personal access tokens
+   → Tokens (classic)). Tokeny fine-grained nie obsługują Packages — to
+   udokumentowane ograniczenie, nie pomyłka w konfiguracji.
+
+   Token wystawić jako zmienną środowiskową `GHCR_PAT` w powłoce, z której pójdzie
+   push. **Nie wklejać go do repozytorium ani do konwersacji** — reguła „Tokens live
+   in env vars" z CLAUDE.md.
+
+## Krok 1 — build i push obrazu
+
+```
+docker build -t ghcr.io/<uzytkownik>/rewise-api:0.1.0 .
+printf '%s' "$GHCR_PAT" | docker login ghcr.io -u <uzytkownik> --password-stdin
+docker push ghcr.io/<uzytkownik>/rewise-api:0.1.0
+```
+
+**Następnie przestawić widoczność pakietu na Public:** GitHub → Packages →
+`rewise-api` → Package settings → Change visibility → Public.
+
+To nie jest krok opcjonalny. Pierwszy push tworzy pakiet **prywatny**, a wtedy
+`az containerapp up` bez poświadczeń rejestru nie pobierze obrazu i rewizja nie
+wstanie. Wariant alternatywny — zostawić pakiet prywatny i podać
+`--registry-server ghcr.io --registry-username <uzytkownik> --registry-password "$GHCR_PAT"`
+— działa, ale wsadza długożyciowy token do konfiguracji aplikacji i wchodzi
+w limit 500 MB składowania dla pakietów prywatnych na planie Free.
+
+## Krok 2 — deploy
+
+```
+az containerapp up --name rewise-api --resource-group rg-rewise \
+  --environment env-rewise \
+  --image ghcr.io/<uzytkownik>/rewise-api:0.1.0 \
+  --target-port 8080 --ingress external
+
+az containerapp update --name rewise-api --resource-group rg-rewise \
+  --min-replicas 0 --max-replicas 2
+```
+
+## Krok 3 — weryfikacja
+
+```
+FQDN=$(az containerapp show --name rewise-api --resource-group rg-rewise \
+  --query properties.configuration.ingress.fqdn -o tsv)
+
+curl -i "https://$FQDN/health"                                          # 200 {"status":"ok"}, bez petli przekierowan
+curl -o /dev/null -w "%{http_code}\n" "https://$FQDN/weatherforecast"   # 404
+curl -o /dev/null -w "%{http_code}\n" "https://$FQDN/openapi/v1.json"   # 404
+
+az containerapp revision list --name rewise-api --resource-group rg-rewise -o table
+az containerapp show --name rewise-api --resource-group rg-rewise --query "properties.template.scale" -o json
+az containerapp logs show --name rewise-api --resource-group rg-rewise --tail 50
+```
+
+**Zimny start** — odczekać, aż replika zwinie się do zera, potem:
+
+```
+curl -o /dev/null -w "%{time_total}\n" "https://$FQDN/health"
+```
+
+Powyżej 3 s uruchomić mitygację z rejestru ryzyk (`--min-replicas 1` ≈ $5,6/mc albo
+publikacja ReadyToRun) — nie w tym wdrożeniu, jako osobna decyzja.
+
+**Kontrola kosztu** — w grupie zasobów nie powinno być rejestru ani niczego
+nieoczekiwanego; jeśli pojawił się zasób typu `Microsoft.ContainerRegistry`, to
+znaczy, że gdzieś poszło `--source .` zamiast `--image`:
+
+```
+az resource list -g rg-rewise -o table
+```
+
+## Rollback
+
+Rewizje są niezmienne; cofnięcie to przekierowanie ruchu — sekundy i zero kosztu:
+
+```
+az containerapp revision list --name rewise-api --resource-group rg-rewise -o table
+az containerapp ingress traffic set --name rewise-api --resource-group rg-rewise \
+  --revision-weight <poprzednia-rewizja>=100
+```
+
+Warunek: tag obrazu poprzedniej rewizji musi nadal istnieć w GHCR. Nie kasować
+starych tagów pakietu, dopóki odpowiadające im rewizje są osiągalne.
+
+**Zastrzeżenie danych.** Rollback przywraca obraz, nie schemat bazy. Gdy dojdzie
+Postgres, migracje uruchamiać osobnym krokiem **przed** przełączeniem ruchu, nigdy
+przy starcie aplikacji — `Program.cs` nie woła `Database.Migrate()`. Dotyczy to
+w szczególności kolumny `is_post_add`, której rozróżnienia nie da się odtworzyć
+po fakcie.
+
+## Rejestr wdrożeń
+
+| Data | Rewizja | Obraz | Uwagi |
+| --- | --- | --- | --- |
+| _(do uzupełnienia po pierwszym deployu)_ | | | |
+
+## Odroczone
+
+| Krok infrastructure.md | Powód odroczenia |
+| --- | --- |
+| 5 — Postgres Flexible Server B1ms | **Zastąpione 2026-09-28: Neon Free.** Istniejąca subskrypcja autora nie ma oferty powitalnej, więc B1ms kosztowałby ok. $14,5/mc od pierwszego dnia. Lokalnie Postgres w Docker Compose (roadmap F-03); projekt Neon zakłada autor ręcznie w fazie końcowej |
+| 6 — Container Apps Job dla FR-007 | Brak kodu wołającego model. Job nie ma ingressu, więc od pierwszej migracji potrzebna tabela stanu generowania, którą odczytuje API |
+| 7 — Angular na Static Web Apps Free | Brak frontendu; granica to HTTP + token bearer, a auth nie istnieje po żadnej stronie |
+| 8 — CI na federated credential OIDC | Projekt nie jest repozytorium git. Service principal: Contributor **ograniczony do `rg-rewise`**, nigdy Owner, nigdy na poziomie subskrypcji; dopasowanie `subject` jest case-sensitive. Ten krok zdejmuje też PAT z kroku 0.6: build w Actions loguje się do GHCR wbudowanym `GITHUB_TOKEN` (`permissions: packages: write`), więc klasyczny token można wtedy unieważnić. Wynik `az role assignment list` zapisać w repo jako punkt odniesienia do audytu |
+
+Do czasu `git init` jedynym mechanizmem cofnięcia jest przełączenie ruchu między
+rewizjami obrazu.

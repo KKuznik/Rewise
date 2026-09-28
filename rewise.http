@@ -1,0 +1,6 @@
+@rewise_HostAddress = http://localhost:5084
+
+GET {{rewise_HostAddress}}/health
+Accept: application/json
+
+###
