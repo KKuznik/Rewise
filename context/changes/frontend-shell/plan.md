@@ -279,25 +279,25 @@ None. No schema or data change.
 
 #### Automated
 
-- [x] 2.1 Unit tests pass, including the health service spec: `npm test -- --watch=false` in `web/`
-- [x] 2.2 Lint passes: `npm run lint` in `web/`
-- [x] 2.3 Production build passes: `npm run build` in `web/`
-- [x] 2.4 No high or critical advisories in runtime dependencies: `npm audit --omit=dev --audit-level=high` in `web/`
-- [x] 2.5 API untouched apart from the exclusion: `git diff --stat` shows no change to `Program.cs`
+- [x] 2.1 Unit tests pass, including the health service spec: `npm test -- --watch=false` in `web/` — 1358c5e
+- [x] 2.2 Lint passes: `npm run lint` in `web/` — 1358c5e
+- [x] 2.3 Production build passes: `npm run build` in `web/` — 1358c5e
+- [x] 2.4 No high or critical advisories in runtime dependencies: `npm audit --omit=dev --audit-level=high` in `web/` — 1358c5e
+- [x] 2.5 API untouched apart from the exclusion: `git diff --stat` shows no change to `Program.cs` — 1358c5e
 
 #### Manual
 
-- [x] 2.6 With the API running from VS (`http` profile) and `npm start` in `web/`, `http://localhost:4200` shows "API ok", and the browser's network tab shows `/health` requested from `localhost:4200` (same origin, no CORS error)
-- [x] 2.7 With the API stopped, reloading shows "API unreachable" (not a blank page or an unhandled error in the console)
-- [x] 2.8 While the request is pending (for example, with network throttling), "Checking API…" is visible
+- [x] 2.6 With the API running from VS (`http` profile) and `npm start` in `web/`, `http://localhost:4200` shows "API ok", and the browser's network tab shows `/health` requested from `localhost:4200` (same origin, no CORS error) — 1358c5e
+- [x] 2.7 With the API stopped, reloading shows "API unreachable" (not a blank page or an unhandled error in the console) — 1358c5e
+- [x] 2.8 While the request is pending (for example, with network throttling), "Checking API…" is visible — 1358c5e
 
 ### Phase 3: Documentation
 
 #### Automated
 
-- [ ] 3.1 CLAUDE.md mentions `web/`, `npm start` and `proxy.conf.json`: `grep` finds each
-- [ ] 3.2 `deploy-plan.md` mentions CORS: `grep -n CORS context/deployment/deploy-plan.md`
+- [x] 3.1 CLAUDE.md mentions `web/`, `npm start` and `proxy.conf.json`: `grep` finds each
+- [x] 3.2 `deploy-plan.md` mentions CORS: `grep -n CORS context/deployment/deploy-plan.md`
 
 #### Manual
 
-- [ ] 3.3 Following only the CLAUDE.md Commands section from a fresh terminal gets the shell to "API ok"
+- [x] 3.3 Following only the CLAUDE.md Commands section from a fresh terminal gets the shell to "API ok"

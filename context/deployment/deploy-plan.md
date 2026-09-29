@@ -32,6 +32,11 @@ updated_at: 2026-09-28
 >   z 2026-09-21; pre-flight na .NET 8 (2026-09-28): `/health` 200, `/swagger/v1/swagger.json` 404
 >   w Production, uid 1654, port 8080, brak podatnych pakietów.
 > - **Migracje:** osobny krok `dotnet ef database update` na bazie Neon przed przełączeniem ruchu.
+> - **CORS (od frontend-shell, 2026-09-29):** Angular na Static Web Apps i API na Container Apps
+>   to różne originy. Lokalnie nie widać tego, bo `ng serve` przez `web/proxy.conf.json` przekazuje
+>   `/health` i `/api` pod `http://localhost:5084`, a frontend używa względnych adresów. Polityka
+>   CORS w API z originem Static Web Apps czytanym z konfiguracji (nie wpisanym w kod) jest więc
+>   wymaganiem F-01 — bez niej każde wywołanie z przeglądarki na produkcji zostanie zablokowane.
 >
 > Źródło decyzji: `context/foundation/infrastructure.md`, sekcja „Aktualizacja 2026-09-28”.
 
