@@ -1,7 +1,7 @@
 ---
 change_id: local-dev-environment
 title: Local dev environment
-status: implementing
+status: implemented
 created: 2026-09-29
 updated: 2026-09-29
 archived_at: null

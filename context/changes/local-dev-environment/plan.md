@@ -404,9 +404,9 @@ The Development connectivity check has a short timeout so an absent database del
 
 #### Automated
 
-- [x] 5.1 CLAUDE.md contains the `rewise.sln` commands
-- [x] 5.2 CLAUDE.md contains the snake_case convention
+- [x] 5.1 CLAUDE.md contains the `rewise.sln` commands — d690065
+- [x] 5.2 CLAUDE.md contains the snake_case convention — d690065
 
 #### Manual
 
-- [x] 5.3 Clean-clone walkthrough of CLAUDE.md Commands reaches "connected" and green tests
+- [x] 5.3 Clean-clone walkthrough of CLAUDE.md Commands reaches "connected" and green tests — d690065
