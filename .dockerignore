@@ -10,4 +10,5 @@ Dockerfile
 .env.*
 docker-compose.yml
 tests/
+web/
 rewise.sln

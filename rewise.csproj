@@ -5,8 +5,9 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UserSecretsId>1e36af99-ad59-447d-b882-ad304e0a3fef</UserSecretsId>
-    <!-- The root project globs everything below it; keep the test project (sources, bin/, obj/) out of the API build and publish. -->
-    <DefaultItemExcludes>$(DefaultItemExcludes);tests/**</DefaultItemExcludes>
+    <!-- The root project globs everything below it; keep the test project (sources, bin/, obj/) and the Angular frontend
+         (web/, incl. node_modules and its JSON configs, which would otherwise become Content) out of the API build and publish. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);tests/**;web/**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>
