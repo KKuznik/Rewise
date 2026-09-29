@@ -116,8 +116,8 @@ Fundamenty poniżej zakładają ten stan i NIE stawiają tych warstw od nowa.
 - **Parallel with:** F-02
 - **Blockers:** —
 - **Unknowns:**
-  - Wersja Postgresa w Compose — dopasować do domyślnej w Neon (potwierdzić przy planowaniu). — Owner: autor. Block: no.
-  - Lokalny `git init` bez remote'a — przed czy po F-03? — Owner: autor. Block: no.
+  - ~~Wersja Postgresa w Compose — dopasować do domyślnej w Neon (potwierdzić przy planowaniu).~~ **Rozstrzygnięte przy planowaniu:** Postgres 18 — domyślna wersja nowych projektów Neon od 2026-06-05; ten sam obraz `postgres:18` w Compose i w Testcontainers. — Owner: autor. Block: no.
+  - ~~Lokalny `git init` bez remote'a — przed czy po F-03?~~ **Rozstrzygnięte:** repozytorium już istnieje (lokalne, bez remote'a) — przed F-03. — Owner: autor. Block: no.
 - **Scope (ustalone 2026-09-28):**
   - ~~`TargetFramework` → `net8.0`; `Dockerfile` → `sdk:8.0` / `aspnet:8.0`; OpenAPI; `KnownIPNetworks` → `KnownNetworks`; audyt pakietów.~~ **Zrobione 2026-09-28:** `Microsoft.AspNetCore.OpenApi` zastąpiony przez `Swashbuckle.AspNetCore` 10.2.3 (`/swagger` tylko w Development); build bez ostrzeżeń, `dotnet list package --vulnerable --include-transitive` czyste, `/health` → 200 z `dotnet run` i z obrazu `aspnet:8.0` (uid 1654, port 8080).
   - `docker-compose.yml` z usługą `postgres` (nazwany wolumen) i opcjonalnie `pgadmin`; hasło w nieskomitowanym `.env`; profil `full` uruchamiający API z `Dockerfile`.

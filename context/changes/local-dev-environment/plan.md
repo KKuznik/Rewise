@@ -390,23 +390,23 @@ The Development connectivity check has a short timeout so an absent database del
 
 #### Automated
 
-- [x] 4.1 `dotnet build rewise.sln` with 0 warnings, 0 errors
-- [x] 4.2 `dotnet test rewise.sln` passes
-- [x] 4.3 No vulnerable packages across the solution
-- [x] 4.4 Published API output contains no test assemblies
-- [x] 4.5 `docker build` still succeeds
+- [x] 4.1 `dotnet build rewise.sln` with 0 warnings, 0 errors — 3c131be
+- [x] 4.2 `dotnet test rewise.sln` passes — 3c131be
+- [x] 4.3 No vulnerable packages across the solution — 3c131be
+- [x] 4.4 Published API output contains no test assemblies — 3c131be
+- [x] 4.5 `docker build` still succeeds — 3c131be
 
 #### Manual
 
-- [x] 4.6 VS 2022 opens `rewise.sln` and Test Explorer runs the test green
+- [x] 4.6 VS 2022 opens `rewise.sln` and Test Explorer runs the test green — 3c131be
 
 ### Phase 5: Documentation
 
 #### Automated
 
-- [ ] 5.1 CLAUDE.md contains the `rewise.sln` commands
-- [ ] 5.2 CLAUDE.md contains the snake_case convention
+- [x] 5.1 CLAUDE.md contains the `rewise.sln` commands
+- [x] 5.2 CLAUDE.md contains the snake_case convention
 
 #### Manual
 
-- [ ] 5.3 Clean-clone walkthrough of CLAUDE.md Commands reaches "connected" and green tests
+- [x] 5.3 Clean-clone walkthrough of CLAUDE.md Commands reaches "connected" and green tests
