@@ -295,9 +295,9 @@ None. No schema or data change.
 
 #### Automated
 
-- [x] 3.1 CLAUDE.md mentions `web/`, `npm start` and `proxy.conf.json`: `grep` finds each
-- [x] 3.2 `deploy-plan.md` mentions CORS: `grep -n CORS context/deployment/deploy-plan.md`
+- [x] 3.1 CLAUDE.md mentions `web/`, `npm start` and `proxy.conf.json`: `grep` finds each — 7400920
+- [x] 3.2 `deploy-plan.md` mentions CORS: `grep -n CORS context/deployment/deploy-plan.md` — 7400920
 
 #### Manual
 
-- [x] 3.3 Following only the CLAUDE.md Commands section from a fresh terminal gets the shell to "API ok"
+- [x] 3.3 Following only the CLAUDE.md Commands section from a fresh terminal gets the shell to "API ok" — 7400920

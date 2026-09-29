@@ -1,7 +1,7 @@
 ---
 change_id: frontend-shell
 title: Frontend shell
-status: implementing
+status: implemented
 created: 2026-09-29
 updated: 2026-09-29
 archived_at: null
