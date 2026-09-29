@@ -42,7 +42,7 @@ Wartościowe artykuły trafiają do zakładek i tam zostają; po kilku tygodniac
 | F-03 | local-dev-environment             | (foundation) API na .NET 8 uruchamia się z VS 2022 i łączy z lokalnym Postgresem w Dockerze | —       | FR-003 (baza), NFR 3        | done |
 | F-01 | api-first-deploy                  | (foundation) API działa pod publicznym adresem i przechodzi produkcyjny przegląd     | S-01…S-07 (faza końcowa) | Otwarte pytanie 5, NFR 3 | deferred |
 | F-02 | frontend-shell                    | (foundation) osobny frontend rozmawia z API wyłącznie przez HTTP                     | —             | Access Control              | done |
-| S-01 | account-registration-and-login    | użytkownik zakłada konto, loguje się, wylogowuje i widzi swoją pustą bibliotekę      | F-02, F-03    | FR-001, FR-002, FR-003      | in-progress |
+| S-01 | account-registration-and-login    | użytkownik zakłada konto, loguje się, wylogowuje i widzi swoją pustą bibliotekę      | F-02, F-03    | FR-001, FR-002, FR-003      | done |
 | S-02 | article-paste-question-generation | użytkownik wkleja artykuł i po wygenerowaniu w tle widzi pytania do niego            | S-01          | US-01, FR-004, FR-007, FR-003 | blocked  |
 | S-03 | post-add-article-test             | użytkownik od razu po dodaniu przechodzi test do artykułu i widzi wynik              | S-02          | US-01, FR-008               | proposed |
 | S-04 | article-library-list              | użytkownik przegląda listę artykułów i uruchamia test do wybranego                   | S-03          | FR-005, FR-008              | proposed |
@@ -140,7 +140,7 @@ Fundamenty poniżej zakładają ten stan i NIE stawiają tych warstw od nowa.
   - Własna obsługa tożsamości w API czy zewnętrzny dostawca tożsamości? — Owner: autor. Block: no.
   - Czy już tu wprowadzić limit artykułów na konto na dobę (rejestr ryzyk: otwarta rejestracja jako wektor kosztowy)? — Owner: autor. Block: no.
 - **Risk:** Pierwszy plasterek wprowadza bazę, uwierzytelnianie i grupę `/api` z filtrem dostarczającym id konta — to tu bariera izolacji kont (FR-003) musi powstać jako mechanizm, nie konwencja, bo każde późniejsze zapytanie z niej korzysta.
-- **Status:** in-progress
+- **Status:** done
 
 ### S-02: Wklejenie artykułu i wygenerowanie pytań
 
@@ -268,3 +268,4 @@ Fundamenty poniżej zakładają ten stan i NIE stawiają tych warstw od nowa.
 ## Done
 - **F-03: (foundation) projekt celuje w .NET 8 i buduje się w Visual Studio 2022; `docker compose up -d` stawia lokalnego Postgresa; API uruchomione z VS łączy się z nim przez Npgsql, a `dotnet ef database update` przechodzi na pustej bazie.** — Archived 2026-09-29 → `context/archive/2026-09-29-local-dev-environment/`. Lesson: —.
 - **F-02: (foundation) frontend w osobnym katalogu z własnym manifestem pakietów uruchamia się lokalnie i odpytuje `/health` API przez HTTP.** — Archived 2026-09-29 → `context/archive/2026-09-29-frontend-shell/`. Lesson: —.
+- **S-01: użytkownik zakłada konto, loguje się, wylogowuje i po zalogowaniu widzi swoją (pustą) bibliotekę.** — Archived 2026-09-29 → `context/archive/2026-09-29-account-registration-and-login/`. Lesson: Bypassing the account barrier needs a written justification (`context/foundation/lessons.md`).
