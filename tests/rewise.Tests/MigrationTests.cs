@@ -18,6 +18,7 @@ public sealed class MigrationTests(PostgresFixture postgres) : IClassFixture<Pos
 
         var applied = await db.Database.GetAppliedMigrationsAsync();
         Assert.Contains(applied, id => id.EndsWith("_InitialBaseline", StringComparison.Ordinal));
+        Assert.Contains(applied, id => id.EndsWith("_AddAccounts", StringComparison.Ordinal));
 
         var pending = await db.Database.GetPendingMigrationsAsync();
         Assert.Empty(pending);
