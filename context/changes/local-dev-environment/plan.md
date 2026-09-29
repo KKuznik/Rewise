@@ -344,27 +344,27 @@ The Development connectivity check has a short timeout so an absent database del
 
 #### Automated
 
-- [x] 1.1 `docker compose config` parses without errors
-- [x] 1.2 `.env` ignored and `.env.example` not ignored by git
-- [x] 1.3 `docker compose up -d` brings `postgres` to healthy
-- [x] 1.4 `select version()` reports PostgreSQL 18.x
+- [x] 1.1 `docker compose config` parses without errors — 9342071
+- [x] 1.2 `.env` ignored and `.env.example` not ignored by git — 9342071
+- [x] 1.3 `docker compose up -d` brings `postgres` to healthy — 9342071
+- [x] 1.4 `select version()` reports PostgreSQL 18.x — 9342071
 
 #### Manual
 
-- [x] 1.5 pgAdmin in `tools` profile opens and connects to `postgres`
-- [x] 1.6 Data survives `docker compose down` + `up -d`
+- [x] 1.5 pgAdmin in `tools` profile opens and connects to `postgres` — 9342071
+- [x] 1.6 Data survives `docker compose down` + `up -d` — 9342071
 
 ### Phase 2: EF Core + Npgsql wiring
 
 #### Automated
 
-- [ ] 2.1 `dotnet tool restore` succeeds and `dotnet ef --version` reports 8.0.x
-- [ ] 2.2 `dotnet build rewise.csproj` with 0 warnings, 0 errors
-- [ ] 2.3 No vulnerable packages
-- [ ] 2.4 `dotnet ef database update` applies `InitialBaseline`
-- [ ] 2.5 Second `dotnet ef database update` is a no-op
-- [ ] 2.6 `__EFMigrationsHistory` holds exactly the baseline row
-- [ ] 2.7 No `Migrate(` in `Program.cs`
+- [x] 2.1 `dotnet tool restore` succeeds and `dotnet ef --version` reports 8.0.x
+- [x] 2.2 `dotnet build rewise.csproj` with 0 warnings, 0 errors
+- [x] 2.3 No vulnerable packages
+- [x] 2.4 `dotnet ef database update` applies `InitialBaseline`
+- [x] 2.5 Second `dotnet ef database update` is a no-op
+- [x] 2.6 `__EFMigrationsHistory` holds exactly the baseline row
+- [x] 2.7 No `Migrate(` in `Program.cs`
 
 #### Manual
 

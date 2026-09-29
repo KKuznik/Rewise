@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.EntityFrameworkCore;
+using rewise.Data;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -19,7 +21,43 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
     options.KnownProxies.Clear();
 });
 
+// Fail at startup, not at the first query: without a database the app has nothing to serve.
+var connectionString = builder.Configuration.GetConnectionString("Rewise");
+if (string.IsNullOrWhiteSpace(connectionString))
+{
+    throw new InvalidOperationException(
+        "Connection string 'ConnectionStrings:Rewise' is not set. Locally, run: " +
+        "dotnet user-secrets set \"ConnectionStrings:Rewise\" \"Host=localhost;Port=5432;Database=rewise;Username=...;Password=...\"");
+}
+
+builder.Services.AddDbContext<RewiseDbContext>(options =>
+    options.UseNpgsql(connectionString).UseSnakeCaseNamingConvention());
+
 var app = builder.Build();
+
+// Development only: report whether Postgres is reachable, never block startup and never migrate.
+// Schema changes go through `dotnet ef database update` as a separate step (CLAUDE.md).
+if (app.Environment.IsDevelopment())
+{
+    using var scope = app.Services.CreateScope();
+    var db = scope.ServiceProvider.GetRequiredService<RewiseDbContext>();
+    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+    try
+    {
+        if (await db.Database.CanConnectAsync(timeout.Token))
+        {
+            app.Logger.LogInformation("Postgres: connected");
+        }
+        else
+        {
+            app.Logger.LogWarning("Postgres: NOT connected (CanConnectAsync returned false)");
+        }
+    }
+    catch (Exception ex)
+    {
+        app.Logger.LogWarning("Postgres: NOT connected ({Reason})", ex.Message);
+    }
+}
 
 app.UseForwardedHeaders();
 

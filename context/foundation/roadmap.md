@@ -3,7 +3,7 @@ project: Rewise
 version: 1
 status: draft
 created: 2026-09-23
-updated: 2026-09-28
+updated: 2026-09-29
 prd_version: 1
 main_goal: speed
 top_blocker: time
@@ -39,7 +39,7 @@ Wartościowe artykuły trafiają do zakładek i tam zostają; po kilku tygodniac
 
 | ID   | Change ID                         | Outcome (user can …)                                                                 | Prerequisites | PRD refs                    | Status   |
 | ---- | --------------------------------- | ------------------------------------------------------------------------------------ | ------------- | --------------------------- | -------- |
-| F-03 | local-dev-environment             | (foundation) API na .NET 8 uruchamia się z VS 2022 i łączy z lokalnym Postgresem w Dockerze | —       | FR-003 (baza), NFR 3        | ready    |
+| F-03 | local-dev-environment             | (foundation) API na .NET 8 uruchamia się z VS 2022 i łączy z lokalnym Postgresem w Dockerze | —       | FR-003 (baza), NFR 3        | in-progress |
 | F-01 | api-first-deploy                  | (foundation) API działa pod publicznym adresem i przechodzi produkcyjny przegląd     | S-01…S-07 (faza końcowa) | Otwarte pytanie 5, NFR 3 | deferred |
 | F-02 | frontend-shell                    | (foundation) osobny frontend rozmawia z API wyłącznie przez HTTP                     | —             | Access Control              | ready    |
 | S-01 | account-registration-and-login    | użytkownik zakłada konto, loguje się, wylogowuje i widzi swoją pustą bibliotekę      | F-02, F-03    | FR-001, FR-002, FR-003      | proposed |
@@ -124,7 +124,7 @@ Fundamenty poniżej zakładają ten stan i NIE stawiają tych warstw od nowa.
   - Connection string i prawdziwy klucz modelu w `dotnet user-secrets`.
   - Npgsql + EF Core, `dotnet-ef` jako narzędzie lokalne; bez `Database.Migrate()` w `Program.cs`.
 - **Risk:** Wydzielony, bo zmiana wersji .NET i pierwsze podpięcie bazy dotykają każdego kolejnego plasterka. .NET 8 traci wsparcie 2026-11-10, więc kod nie może sięgać po API z .NET 9+ — wtedy powrót na .NET 10 to sama zmiana `TargetFramework` i obrazów.
-- **Status:** ready
+- **Status:** in-progress
 
 ## Slices
 
