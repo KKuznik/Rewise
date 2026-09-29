@@ -32,6 +32,13 @@ public class RewiseDbContext : IdentityUserContext<Account, Guid>
     // A context member, so EF re-reads it on every query; a value read in OnModelCreating would be cached with the model.
     public Guid? CurrentAccountId => _currentAccount.Id;
 
+    // Owned data (IAccountOwned): scoped to the current account by the barrier below.
+    public DbSet<Article> Articles => Set<Article>();
+
+    public DbSet<Question> Questions => Set<Question>();
+
+    public DbSet<GenerationRequest> GenerationRequests => Set<GenerationRequest>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -47,6 +54,30 @@ public class RewiseDbContext : IdentityUserContext<Account, Guid>
         builder.Entity<IdentityUserClaim<Guid>>().ToTable("asp_net_user_claims");
         builder.Entity<IdentityUserLogin<Guid>>().ToTable("asp_net_user_logins");
         builder.Entity<IdentityUserToken<Guid>>().ToTable("asp_net_user_tokens");
+
+        // Domain configuration. The account barrier (filter, FK to Account, account_id index) is added by the loop below.
+        builder.Entity<Article>(article =>
+        {
+            article.Property(a => a.Title).HasMaxLength(200);
+            article.Property(a => a.GenerationStatus).HasConversion<string>();
+            // The generation worker picks the oldest queued (or stale generating) article.
+            article.HasIndex(a => new { a.GenerationStatus, a.UpdatedAt });
+            // Articles are never deleted in the MVP (FR-006 excludes, it does not delete).
+            article.HasMany(a => a.Questions).WithOne().HasForeignKey(q => q.ArticleId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<Question>(question =>
+        {
+            question.HasIndex(q => new { q.ArticleId, q.Position }).IsUnique();
+        });
+
+        builder.Entity<GenerationRequest>(request =>
+        {
+            request.Property(r => r.Kind).HasConversion<string>();
+            request.HasOne<Article>().WithMany().HasForeignKey(r => r.ArticleId).OnDelete(DeleteBehavior.Restrict);
+            // The daily limit counts an account's requests in the last 24 hours.
+            request.HasIndex(r => new { r.AccountId, r.RequestedAt });
+        });
 
         // Last, so it sees every entity: DbSet discovery and entities a derived context registers before calling base.
         // Root types only; a query filter belongs on the root of a hierarchy. An owned type under a root that is not

@@ -43,12 +43,15 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     }
 
     // Same provider and naming convention as Program.cs; no current account, as outside a request.
-    public RewiseDbContext CreateContext() =>
+    public RewiseDbContext CreateContext() => CreateContext(accountId: null);
+
+    // The migrated schema as seen by one account, as inside an /api request (or by nobody, when null).
+    public RewiseDbContext CreateContext(Guid? accountId) =>
         new(new DbContextOptionsBuilder<RewiseDbContext>()
             .UseNpgsql(_postgres.GetConnectionString())
             .UseSnakeCaseNamingConvention()
             .Options,
-            new CurrentAccount());
+            new CurrentAccount { Id = accountId });
 
     // The same container under another database name, for contexts that must not share the migrated schema.
     public string GetConnectionString(string database) =>
