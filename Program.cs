@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
+using rewise.Api;
 using rewise.Data;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -34,9 +35,12 @@ if (string.IsNullOrWhiteSpace(connectionString))
 builder.Services.AddDbContext<RewiseDbContext>(options =>
     options.UseNpgsql(connectionString).UseSnakeCaseNamingConvention());
 
-// SignInManager needs the authentication services (scheme provider, TimeProvider) to be constructible.
-// No scheme yet: the bearer scheme arrives with the first /api endpoint.
-builder.Services.AddAuthentication();
+// The bearer scheme is the only scheme: the Angular boundary is HTTP plus a bearer token (CLAUDE.md).
+// Default lifetimes: access token 1 h, refresh token 14 days.
+builder.Services
+    .AddAuthentication(IdentityConstants.BearerScheme)
+    .AddBearerToken(IdentityConstants.BearerScheme);
+builder.Services.AddAuthorization();
 
 // Identity core only: no UI, no cookies, no roles. The email doubles as the UserName.
 builder.Services
@@ -97,7 +101,17 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
+app.UseAuthentication();
+app.UseAuthorization();
+
 // The only top-level endpoint: unauthenticated, and what the platform probes hit.
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 
+// Everything under /api requires a token; only the auth endpoints opt out.
+var api = app.MapGroup("/api").RequireAuthorization();
+api.MapAuthEndpoints();
+
 app.Run();
+
+// Visible to WebApplicationFactory<Program> in the integration tests.
+public partial class Program;

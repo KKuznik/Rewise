@@ -1,6 +1,49 @@
 @rewise_HostAddress = http://localhost:5084
+@email = me@example.test
+@password = correct horse battery
 
 GET {{rewise_HostAddress}}/health
 Accept: application/json
+
+###
+
+# Returns 200 with an empty body; 400 ValidationProblem keyed by Identity error code otherwise.
+POST {{rewise_HostAddress}}/api/auth/register
+Content-Type: application/json
+
+{
+  "email": "{{email}}",
+  "password": "{{password}}"
+}
+
+###
+
+# @name login
+POST {{rewise_HostAddress}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{email}}",
+  "password": "{{password}}"
+}
+
+###
+
+@accessToken = {{login.response.body.$.accessToken}}
+@refreshToken = {{login.response.body.$.refreshToken}}
+
+# @name refresh
+POST {{rewise_HostAddress}}/api/auth/refresh
+Content-Type: application/json
+
+{
+  "refreshToken": "{{refreshToken}}"
+}
+
+###
+
+# Rotates the security stamp: every refresh token issued so far stops working (204).
+POST {{rewise_HostAddress}}/api/auth/logout
+Authorization: Bearer {{accessToken}}
 
 ###

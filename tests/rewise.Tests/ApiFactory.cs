@@ -1,0 +1,93 @@
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using Microsoft.AspNetCore.Authentication.BearerToken;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using rewise.Data;
+using Testcontainers.PostgreSql;
+using Xunit;
+
+namespace rewise.Tests;
+
+// The real app over HTTP against a throwaway Postgres, one per test class (IClassFixture).
+public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
+{
+    // Long enough for the Identity policy (min 12).
+    public const string Password = "correct horse battery";
+
+    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:18") // must match docker-compose.yml
+        .Build();
+
+    public async Task InitializeAsync()
+    {
+        await _postgres.StartAsync();
+
+        // The fixture migrates, never the app (CLAUDE.md: no Database.Migrate() at startup).
+        await using var db = CreateContext();
+        await db.Database.MigrateAsync();
+    }
+
+    async Task IAsyncLifetime.DisposeAsync()
+    {
+        await base.DisposeAsync();
+        await _postgres.DisposeAsync();
+    }
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        // Program.cs reads the connection string before builder.Build(); ConfigureAppConfiguration
+        // would arrive too late with minimal hosting, UseSetting does not.
+        builder.UseSetting("ConnectionStrings:Rewise", _postgres.GetConnectionString());
+    }
+
+    // Same provider and naming convention as Program.cs.
+    public RewiseDbContext CreateContext() =>
+        new(new DbContextOptionsBuilder<RewiseDbContext>()
+            .UseNpgsql(_postgres.GetConnectionString())
+            .UseSnakeCaseNamingConvention()
+            .Options);
+
+    // Random, so tests sharing the container never collide on an email.
+    public static string NewEmail() => $"user-{Guid.NewGuid():N}@example.test";
+
+    public async Task<HttpResponseMessage> RegisterAsync(string email, string password)
+    {
+        using var client = CreateClient();
+        return await client.PostAsJsonAsync("/api/auth/register", new { email, password });
+    }
+
+    public async Task<HttpResponseMessage> LoginAsync(string email, string password)
+    {
+        using var client = CreateClient();
+        return await client.PostAsJsonAsync("/api/auth/login", new { email, password });
+    }
+
+    // Registers and logs in a fresh account; the tokens are returned for refresh/logout tests.
+    public async Task<AccessTokenResponse> RegisterAndLoginAsync()
+    {
+        var email = NewEmail();
+
+        using var register = await RegisterAsync(email, Password);
+        register.EnsureSuccessStatusCode();
+
+        using var login = await LoginAsync(email, Password);
+        login.EnsureSuccessStatusCode();
+
+        return await login.Content.ReadFromJsonAsync<AccessTokenResponse>()
+            ?? throw new InvalidOperationException("Login returned no token response.");
+    }
+
+    public HttpClient CreateClient(string accessToken)
+    {
+        var client = CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        return client;
+    }
+
+    public async Task<HttpClient> CreateAuthenticatedClientAsync()
+    {
+        var tokens = await RegisterAndLoginAsync();
+        return CreateClient(tokens.AccessToken);
+    }
+}

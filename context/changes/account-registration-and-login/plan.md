@@ -430,26 +430,26 @@ None beyond defaults. Password hashing (PBKDF2, the Identity default) adds tens 
 
 #### Automated
 
-- [x] 1.1 Solution builds with 0 warnings: `dotnet build rewise.sln`
-- [x] 1.2 Migration tests pass (both applied, no model drift): `dotnet test rewise.sln`
-- [x] 1.3 No vulnerable packages: `dotnet list rewise.csproj package --vulnerable --include-transitive`
+- [x] 1.1 Solution builds with 0 warnings: `dotnet build rewise.sln` — 2e95e52
+- [x] 1.2 Migration tests pass (both applied, no model drift): `dotnet test rewise.sln` — 2e95e52
+- [x] 1.3 No vulnerable packages: `dotnet list rewise.csproj package --vulnerable --include-transitive` — 2e95e52
 
 #### Manual
 
-- [x] 1.4 `dotnet ef database update` against the Compose Postgres creates `asp_net_users` and the other user tables, with no role tables
+- [x] 1.4 `dotnet ef database update` against the Compose Postgres creates `asp_net_users` and the other user tables, with no role tables — 2e95e52
 
 ### Phase 2: Auth endpoints
 
 #### Automated
 
-- [ ] 2.1 Solution builds with 0 warnings: `dotnet build rewise.sln`
-- [ ] 2.2 All tests pass, including `AuthTests`: `dotnet test rewise.sln`
-- [ ] 2.3 No vulnerable packages: `dotnet list rewise.csproj package --vulnerable --include-transitive`
+- [x] 2.1 Solution builds with 0 warnings: `dotnet build rewise.sln`
+- [x] 2.2 All tests pass, including `AuthTests`: `dotnet test rewise.sln`
+- [x] 2.3 No vulnerable packages: `dotnet list rewise.csproj package --vulnerable --include-transitive`
 
 #### Manual
 
-- [ ] 2.4 `rewise.http` register → login → logout → refresh gives 200 → 200 (tokens) → 204 → 401
-- [ ] 2.5 `/swagger` in Development lists only `/health` and the four `/api/auth/*` endpoints
+- [x] 2.4 `rewise.http` register → login → logout → refresh gives 200 → 200 (tokens) → 204 → 401
+- [x] 2.5 `/swagger` in Development lists only `/health` and the four `/api/auth/*` endpoints
 
 ### Phase 3: Isolation barrier
 

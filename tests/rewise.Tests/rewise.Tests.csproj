@@ -10,6 +10,7 @@
   <ItemGroup>
     <!-- Match the API: its EF Core 8.0.31 arrives via the Design package, whose PrivateAssets=all hides it from this project (else CS1705). -->
     <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="8.0.31" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="8.0.31" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.10.1" />
     <PackageReference Include="Testcontainers.PostgreSql" Version="4.15.0" />
     <PackageReference Include="xunit" Version="2.9.3" />
