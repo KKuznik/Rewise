@@ -1,7 +1,7 @@
 ---
 change_id: local-dev-environment
 title: Local dev environment
-status: implemented
+status: impl_reviewed
 created: 2026-09-29
 updated: 2026-09-29
 archived_at: null
@@ -10,3 +10,5 @@ archived_at: null
 ## Notes
 
 <!-- Free-form notes for this change: links, ad-hoc context, decisions that don't belong in research/frame/plan. -->
+
+- Poza planem, na prośbę autora (0a88173, p3): `Properties/launchSettings.json` — `launchBrowser: true` + `launchUrl: swagger` w profilach `http`/`https`; działa tylko w Development (impl-review F3).

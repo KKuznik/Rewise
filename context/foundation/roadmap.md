@@ -121,7 +121,7 @@ Fundamenty poniżej zakładają ten stan i NIE stawiają tych warstw od nowa.
 - **Scope (ustalone 2026-09-28):**
   - ~~`TargetFramework` → `net8.0`; `Dockerfile` → `sdk:8.0` / `aspnet:8.0`; OpenAPI; `KnownIPNetworks` → `KnownNetworks`; audyt pakietów.~~ **Zrobione 2026-09-28:** `Microsoft.AspNetCore.OpenApi` zastąpiony przez `Swashbuckle.AspNetCore` 10.2.3 (`/swagger` tylko w Development); build bez ostrzeżeń, `dotnet list package --vulnerable --include-transitive` czyste, `/health` → 200 z `dotnet run` i z obrazu `aspnet:8.0` (uid 1654, port 8080).
   - `docker-compose.yml` z usługą `postgres` (nazwany wolumen) i opcjonalnie `pgadmin`; hasło w nieskomitowanym `.env`; profil `full` uruchamiający API z `Dockerfile`.
-  - Connection string i prawdziwy klucz modelu w `dotnet user-secrets`.
+  - Connection string i prawdziwy klucz modelu w `dotnet user-secrets`. **Zmiana przy planowaniu:** w F-03 tylko connection string (`ConnectionStrings:Rewise`); klucz modelu przesunięty do S-02, bo dostawca modelu jest nierozstrzygnięty (otwarte pytanie 11).
   - Npgsql + EF Core, `dotnet-ef` jako narzędzie lokalne; bez `Database.Migrate()` w `Program.cs`.
 - **Risk:** Wydzielony, bo zmiana wersji .NET i pierwsze podpięcie bazy dotykają każdego kolejnego plasterka. .NET 8 traci wsparcie 2026-11-10, więc kod nie może sięgać po API z .NET 9+ — wtedy powrót na .NET 10 to sama zmiana `TargetFramework` i obrazów.
 - **Status:** in-progress

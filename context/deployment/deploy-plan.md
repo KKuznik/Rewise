@@ -19,6 +19,12 @@ updated_at: 2026-09-28
 >   (krok 0.1) nadal obowiązkowy.
 > - **Baza:** Neon Free zamiast Azure Flexible Server — connection string (`SSL Mode=Require`)
 >   jako sekret Container Apps; założenie projektu Neon to krok ręczny autora.
+> - **Obraz wymaga connection stringa (od F-03, 2026-09-29):** bez `ConnectionStrings__Rewise`
+>   aplikacja celowo nie startuje (`InvalidOperationException` w `Program.cs`), w każdym środowisku.
+>   Pre-flight „`docker run` obrazu → `/health` 200” niżej już tak nie przejdzie — lokalnie robi go
+>   profil Compose `full` (`docker compose --profile full up -d --build`). W kroku 2 sekret
+>   (`--secrets` + `--env-vars ConnectionStrings__Rewise=secretref:...`) musi wejść **razem
+>   z pierwszą rewizją**, inaczej rewizja wpada w pętlę restartów i nigdy nie dostaje ruchu.
 > - **.NET:** kod na .NET 8 od 2026-09-28 (VS 2022) — `net8.0`, obrazy `sdk:8.0`/`aspnet:8.0`,
 >   Swashbuckle zamiast `Microsoft.AspNetCore.OpenApi`, `KnownNetworks` zamiast `KnownIPNetworks`.
 >   Przed pierwszym deployem powrót na `net10.0` i obrazy `sdk:10.0`/`aspnet:10.0` (koniec wsparcia
