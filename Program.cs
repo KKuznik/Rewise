@@ -1,8 +1,10 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.OpenApi;
 using rewise.Api;
+using rewise.Articles;
 using rewise.Data;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -53,6 +55,15 @@ builder.Services.AddScoped<ICurrentAccount>(services => services.GetRequiredServ
 
 builder.Services.AddDbContext<RewiseDbContext>(options =>
     options.UseNpgsql(connectionString).UseSnakeCaseNamingConvention());
+
+// Endpoints read the clock through TimeProvider, never DateTime.UtcNow, so tests can reason about time windows.
+builder.Services.TryAddSingleton(TimeProvider.System);
+
+// Article limits come from configuration (defaults in appsettings.json); a bad value stops startup.
+builder.Services.AddOptions<ArticleOptions>()
+    .BindConfiguration(ArticleOptions.SectionName)
+    .ValidateDataAnnotations()
+    .ValidateOnStart();
 
 // The bearer scheme is the only scheme: the Angular boundary is HTTP plus a bearer token (CLAUDE.md).
 // Default lifetimes: access token 1 h, refresh token 14 days.
@@ -133,6 +144,7 @@ app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 var api = app.MapGroup("/api").RequireAuthorization().AddEndpointFilter<CurrentAccountFilter>();
 api.MapAuthEndpoints();
 api.MapMeEndpoints();
+api.MapArticleEndpoints();
 
 app.Run();
 

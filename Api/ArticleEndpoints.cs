@@ -1,0 +1,230 @@
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using rewise.Articles;
+using rewise.Data;
+
+namespace rewise.Api;
+
+// Nullable on purpose: a missing field reaches the handler and becomes a 400, not a JSON binding failure.
+public sealed record CreateArticleRequest(string? Title, string? Content);
+
+public sealed record ArticleCreatedResponse(Guid Id);
+
+public sealed record ArticleSummaryResponse(Guid Id, string Title, string Status, DateTimeOffset CreatedAt);
+
+public sealed record QuestionResponse(Guid Id, int Position, string Text, IReadOnlyList<string> Options, int CorrectOptionIndex);
+
+public sealed record ArticleDetailsResponse(
+    Guid Id,
+    string Title,
+    string Status,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset? GenerationStartedAt,
+    string? Error,
+    IReadOnlyList<QuestionResponse> Questions);
+
+// Adding a pasted article (FR-004), its generation progress and questions (FR-007), and a manual retry.
+// Every query goes through the filtered DbSets, so a foreign article id reads as "not found" (FR-003).
+// Nothing here calls the model: an added or retried article waits as Queued for the generation worker.
+public static class ArticleEndpoints
+{
+    public static RouteGroupBuilder MapArticleEndpoints(this RouteGroupBuilder api)
+    {
+        var articles = api.MapGroup("/articles");
+
+        articles.MapPost("", CreateAsync);
+        articles.MapGet("", ListAsync);
+        articles.MapGet("/{id:guid}", GetAsync);
+        articles.MapPost("/{id:guid}/retry", RetryAsync);
+
+        return api;
+    }
+
+    private static async Task<Results<Created<ArticleCreatedResponse>, ValidationProblem, ProblemHttpResult>> CreateAsync(
+        CreateArticleRequest request,
+        RewiseDbContext db,
+        IOptions<ArticleOptions> options,
+        TimeProvider time,
+        CancellationToken cancellationToken)
+    {
+        var limits = options.Value;
+        var errors = new Dictionary<string, string[]>();
+
+        var content = request.Content?.Trim() ?? string.Empty;
+        if (content.Length < limits.MinContentLength || content.Length > limits.MaxContentLength)
+        {
+            errors["content"] =
+                [$"Content must be between {limits.MinContentLength} and {limits.MaxContentLength} characters (got {content.Length})."];
+        }
+
+        var title = request.Title?.Trim();
+        if (title is { Length: > 0 } && title.Length > limits.MaxTitleLength)
+        {
+            errors["title"] = [$"Title must be at most {limits.MaxTitleLength} characters."];
+        }
+
+        if (errors.Count > 0)
+        {
+            return TypedResults.ValidationProblem(errors);
+        }
+
+        var now = time.GetUtcNow();
+        if (await CountRecentRequestsAsync(db, now, cancellationToken) >= limits.DailyGenerationLimit)
+        {
+            // Checked before anything is written: over the limit the text is not saved at all.
+            return DailyLimitReached(limits.DailyGenerationLimit);
+        }
+
+        var article = new Article
+        {
+            Title = string.IsNullOrEmpty(title) ? DefaultTitle(content, limits.MaxTitleLength) : title,
+            Content = content,
+            GenerationStatus = GenerationStatus.Queued,
+            GenerationAttempts = 0,
+            CreatedAt = now,
+            UpdatedAt = now,
+        };
+        db.Articles.Add(article);
+        db.GenerationRequests.Add(new GenerationRequest
+        {
+            ArticleId = article.Id,
+            Kind = GenerationRequestKind.Add,
+            RequestedAt = now,
+        });
+
+        // One SaveChanges: the article and its request are saved together; SaveChanges stamps both with the account.
+        await db.SaveChangesAsync(cancellationToken);
+
+        return TypedResults.Created($"/api/articles/{article.Id}", new ArticleCreatedResponse(article.Id));
+    }
+
+    private static async Task<Ok<List<ArticleSummaryResponse>>> ListAsync(
+        RewiseDbContext db, CancellationToken cancellationToken)
+    {
+        // No content: the list only needs enough to find an article again.
+        var rows = await db.Articles
+            .AsNoTracking()
+            .OrderByDescending(a => a.CreatedAt)
+            .ThenByDescending(a => a.Id)
+            .Select(a => new { a.Id, a.Title, a.GenerationStatus, a.CreatedAt })
+            .ToListAsync(cancellationToken);
+
+        return TypedResults.Ok(rows
+            .Select(a => new ArticleSummaryResponse(a.Id, a.Title, a.GenerationStatus.ToString(), a.CreatedAt))
+            .ToList());
+    }
+
+    private static async Task<Results<Ok<ArticleDetailsResponse>, NotFound>> GetAsync(
+        Guid id, RewiseDbContext db, CancellationToken cancellationToken)
+    {
+        var article = await db.Articles
+            .AsNoTracking()
+            .Where(a => a.Id == id)
+            .Select(a => new { a.Id, a.Title, a.GenerationStatus, a.CreatedAt, a.GenerationStartedAt, a.GenerationError })
+            .SingleOrDefaultAsync(cancellationToken);
+
+        // Another account's article is filtered out, so it is indistinguishable from one that does not exist.
+        if (article is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        List<QuestionResponse> questions = [];
+        if (article.GenerationStatus == GenerationStatus.Ready)
+        {
+            questions = await db.Questions
+                .AsNoTracking()
+                .Where(q => q.ArticleId == article.Id)
+                .OrderBy(q => q.Position)
+                .Select(q => new QuestionResponse(q.Id, q.Position, q.Text, q.Options, q.CorrectOptionIndex))
+                .ToListAsync(cancellationToken);
+        }
+
+        return TypedResults.Ok(new ArticleDetailsResponse(
+            article.Id,
+            article.Title,
+            article.GenerationStatus.ToString(),
+            article.CreatedAt,
+            article.GenerationStartedAt,
+            article.GenerationError,
+            questions));
+    }
+
+    private static async Task<Results<Accepted, NotFound, ProblemHttpResult>> RetryAsync(
+        Guid id,
+        RewiseDbContext db,
+        IOptions<ArticleOptions> options,
+        TimeProvider time,
+        CancellationToken cancellationToken)
+    {
+        // Loaded through the filtered set before anything is written: the article_id FK only checks that the
+        // article exists, not whose it is, so a raw id must never become a GenerationRequest.
+        var article = await db.Articles.SingleOrDefaultAsync(a => a.Id == id, cancellationToken);
+        if (article is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        if (article.GenerationStatus != GenerationStatus.Failed)
+        {
+            return TypedResults.Problem(
+                detail: $"Only a failed generation can be retried; the article is {article.GenerationStatus}.",
+                statusCode: StatusCodes.Status409Conflict);
+        }
+
+        var limits = options.Value;
+        var now = time.GetUtcNow();
+        if (await CountRecentRequestsAsync(db, now, cancellationToken) >= limits.DailyGenerationLimit)
+        {
+            return DailyLimitReached(limits.DailyGenerationLimit);
+        }
+
+        // A new request starts from scratch; the content is never touched.
+        article.GenerationStatus = GenerationStatus.Queued;
+        article.GenerationAttempts = 0;
+        article.GenerationError = null;
+        article.GenerationStartedAt = null;
+        article.UpdatedAt = now;
+        db.GenerationRequests.Add(new GenerationRequest
+        {
+            ArticleId = article.Id,
+            Kind = GenerationRequestKind.Retry,
+            RequestedAt = now,
+        });
+
+        await db.SaveChangesAsync(cancellationToken);
+
+        return TypedResults.Accepted($"/api/articles/{article.Id}");
+    }
+
+    // The caller's requests (adds and retries) in the last 24 hours; the query filter scopes the count to the account.
+    private static Task<int> CountRecentRequestsAsync(RewiseDbContext db, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var since = now.AddHours(-24);
+        return db.GenerationRequests.CountAsync(r => r.RequestedAt > since, cancellationToken);
+    }
+
+    private static ProblemHttpResult DailyLimitReached(int limit) =>
+        TypedResults.Problem(
+            title: "Daily generation limit reached",
+            detail: $"An account can request question generation at most {limit} times in 24 hours. Try again later.",
+            statusCode: StatusCodes.Status429TooManyRequests);
+
+    // The first non-empty line of the content, cut to the title limit without splitting a surrogate pair.
+    private static string DefaultTitle(string content, int maxLength)
+    {
+        var line = content
+            .Split('\n')
+            .Select(l => l.Trim())
+            .First(l => l.Length > 0);
+
+        if (line.Length <= maxLength)
+        {
+            return line;
+        }
+
+        var length = char.IsHighSurrogate(line[maxLength - 1]) ? maxLength - 1 : maxLength;
+        return line[..length].TrimEnd();
+    }
+}

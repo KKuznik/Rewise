@@ -54,3 +54,41 @@ POST {{rewise_HostAddress}}/api/auth/logout
 Authorization: Bearer {{accessToken}}
 
 ###
+
+# Adds a pasted article: 201 { "id": ... } with Location; the article waits as Queued for generation.
+# 400 ValidationProblem (keys "content", "title") when the trimmed content is outside 500..60000 characters
+# or the title exceeds 200; 429 when the account made 20 generation requests in the last 24 hours.
+# Without a title, the first non-empty line of the content becomes the title.
+# @name addArticle
+POST {{rewise_HostAddress}}/api/articles
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "title": "Spaced repetition",
+  "content": "Spaced repetition is a learning technique in which material is reviewed at increasing intervals. Each successful recall pushes the next review further into the future, while a failed recall brings it closer. The method relies on the spacing effect: information studied in several sessions spread over time is retained far better than the same information studied in one long session. Flashcard systems implement it by scheduling each card individually, based on how well it was remembered the last time. Over weeks, well-known cards appear rarely and difficult ones often, so review time goes where it is needed most."
+}
+
+###
+
+@articleId = {{addArticle.response.body.$.id}}
+
+# The caller's articles, newest first: 200 [{ id, title, status, createdAt }], no content.
+GET {{rewise_HostAddress}}/api/articles
+Authorization: Bearer {{accessToken}}
+Accept: application/json
+
+###
+
+# Status and progress; questions only when status is Ready. 404 for another account's (or a missing) id.
+GET {{rewise_HostAddress}}/api/articles/{{articleId}}
+Authorization: Bearer {{accessToken}}
+Accept: application/json
+
+###
+
+# Requeues a Failed generation: 202; 409 in any other status; 429 over the daily limit; 404 for a foreign id.
+POST {{rewise_HostAddress}}/api/articles/{{articleId}}/retry
+Authorization: Bearer {{accessToken}}
+
+###

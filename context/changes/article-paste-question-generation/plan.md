@@ -350,26 +350,26 @@ Nowa migracja `AddArticles` tylko dodaje tabele; uruchamiana osobnym krokiem `do
 
 #### Automated
 
-- [x] 1.1 Build bez ostrzeżeń: `dotnet build rewise.sln`
-- [x] 1.2 Migracja stosuje się lokalnie: `dotnet ef database update`
-- [x] 1.3 Brak zaległych zmian modelu: `dotnet ef migrations has-pending-model-changes`
-- [x] 1.4 Testy przechodzą (w tym `ArticleIsolationTests`, `MigrationTests`, `BarrierGuardTests`): `dotnet test rewise.sln`
+- [x] 1.1 Build bez ostrzeżeń: `dotnet build rewise.sln` — c85b961
+- [x] 1.2 Migracja stosuje się lokalnie: `dotnet ef database update` — c85b961
+- [x] 1.3 Brak zaległych zmian modelu: `dotnet ef migrations has-pending-model-changes` — c85b961
+- [x] 1.4 Testy przechodzą (w tym `ArticleIsolationTests`, `MigrationTests`, `BarrierGuardTests`): `dotnet test rewise.sln` — c85b961
 
 #### Manual
 
-- [x] 1.5 W pgAdminie tabele `articles`, `questions`, `generation_requests` mają kolumnę `account_id` z FK i indeksem
+- [x] 1.5 W pgAdminie tabele `articles`, `questions`, `generation_requests` mają kolumnę `account_id` z FK i indeksem — c85b961
 
 ### Phase 2: Endpointy artykułów
 
 #### Automated
 
-- [ ] 2.1 Build bez ostrzeżeń: `dotnet build rewise.sln`
-- [ ] 2.2 Testy przechodzą (w tym `ArticleEndpointsTests`): `dotnet test rewise.sln`
+- [x] 2.1 Build bez ostrzeżeń: `dotnet build rewise.sln`
+- [x] 2.2 Testy przechodzą (w tym `ArticleEndpointsTests`): `dotnet test rewise.sln`
 
 #### Manual
 
-- [ ] 2.3 Przez `rewise.http` (profil `http`): dodanie zwraca 201, szczegóły pokazują `Queued`, drugie konto dostaje 404 na ten sam id
-- [ ] 2.4 Swagger w Development pokazuje nowe endpointy z przyciskiem Authorize
+- [x] 2.3 Przez `rewise.http` (profil `http`): dodanie zwraca 201, szczegóły pokazują `Queued`, drugie konto dostaje 404 na ten sam id
+- [x] 2.4 Swagger w Development pokazuje nowe endpointy z przyciskiem Authorize
 
 ### Phase 3: Generowanie w tle przez OpenAI
 
