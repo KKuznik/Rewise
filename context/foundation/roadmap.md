@@ -41,7 +41,7 @@ Wartościowe artykuły trafiają do zakładek i tam zostają; po kilku tygodniac
 | ---- | --------------------------------- | ------------------------------------------------------------------------------------ | ------------- | --------------------------- | -------- |
 | F-03 | local-dev-environment             | (foundation) API na .NET 8 uruchamia się z VS 2022 i łączy z lokalnym Postgresem w Dockerze | —       | FR-003 (baza), NFR 3        | done |
 | F-01 | api-first-deploy                  | (foundation) API działa pod publicznym adresem i przechodzi produkcyjny przegląd     | S-01…S-07 (faza końcowa) | Otwarte pytanie 5, NFR 3 | deferred |
-| F-02 | frontend-shell                    | (foundation) osobny frontend rozmawia z API wyłącznie przez HTTP                     | —             | Access Control              | ready    |
+| F-02 | frontend-shell                    | (foundation) osobny frontend rozmawia z API wyłącznie przez HTTP                     | —             | Access Control              | done |
 | S-01 | account-registration-and-login    | użytkownik zakłada konto, loguje się, wylogowuje i widzi swoją pustą bibliotekę      | F-02, F-03    | FR-001, FR-002, FR-003      | proposed |
 | S-02 | article-paste-question-generation | użytkownik wkleja artykuł i po wygenerowaniu w tle widzi pytania do niego            | S-01          | US-01, FR-004, FR-007, FR-003 | blocked  |
 | S-03 | post-add-article-test             | użytkownik od razu po dodaniu przechodzi test do artykułu i widzi wynik              | S-02          | US-01, FR-008               | proposed |
@@ -104,7 +104,7 @@ Fundamenty poniżej zakładają ten stan i NIE stawiają tych warstw od nowa.
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** Wydzielony, bo koszt dwóch runtime'ów został w tech-stack.md nazwany wprost i przy ryzyku `time` lepiej zapłacić go osobno, niż dokładać do plasterka z kontami; świadomie minimalny — bez ekranów domenowych, bez hostingu produkcyjnego, bez współdzielonego projektu DTO.
-- **Status:** ready
+- **Status:** done
 
 ### F-03: Lokalne środowisko deweloperskie
 
@@ -267,3 +267,4 @@ Fundamenty poniżej zakładają ten stan i NIE stawiają tych warstw od nowa.
 
 ## Done
 - **F-03: (foundation) projekt celuje w .NET 8 i buduje się w Visual Studio 2022; `docker compose up -d` stawia lokalnego Postgresa; API uruchomione z VS łączy się z nim przez Npgsql, a `dotnet ef database update` przechodzi na pustej bazie.** — Archived 2026-09-29 → `context/archive/2026-09-29-local-dev-environment/`. Lesson: —.
+- **F-02: (foundation) frontend w osobnym katalogu z własnym manifestem pakietów uruchamia się lokalnie i odpytuje `/health` API przez HTTP.** — Archived 2026-09-29 → `context/archive/2026-09-29-frontend-shell/`. Lesson: —.
