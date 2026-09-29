@@ -6,3 +6,6 @@ context/
 *.user
 Dockerfile
 .dockerignore
+.env
+.env.*
+docker-compose.yml

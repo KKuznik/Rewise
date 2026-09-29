@@ -12,6 +12,7 @@ obj/
 # Local secrets — Docker Compose password (CLAUDE.md: tokens live in env vars)
 .env
 .env.*
+!.env.example
 
 # Claude Code machine-local settings
 .claude/settings.local.json
