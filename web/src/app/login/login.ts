@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { Auth } from '../auth/auth';
 
@@ -14,6 +14,9 @@ import { Auth } from '../auth/auth';
 export class Login {
   private readonly auth = inject(Auth);
   private readonly router = inject(Router);
+
+  /** Set by Register when the account was created but the automatic login after it failed. */
+  protected readonly registered = inject(ActivatedRoute).snapshot.queryParamMap.has('registered');
 
   protected readonly form = new FormGroup({
     email: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.email] }),
@@ -35,7 +38,7 @@ export class Login {
       next: () => void this.router.navigateByUrl('/'),
       error: (error: unknown) => {
         this.pending.set(false);
-        // One message for every 401: the API does not say whether the email exists.
+        // One message for every 401: the login response does not say whether the email exists.
         this.error.set(
           error instanceof HttpErrorResponse && error.status === 401
             ? 'Invalid email or password.'

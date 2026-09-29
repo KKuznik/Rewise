@@ -44,6 +44,36 @@ public sealed class AuthTests(ApiFactory api) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Concurrent_registrations_of_one_email_create_one_account_and_return_400_for_the_rest()
+    {
+        var email = ApiFactory.NewEmail();
+
+        var responses = await Task.WhenAll(
+            Enumerable.Range(0, 8).Select(_ => api.RegisterAsync(email, ApiFactory.Password)));
+        try
+        {
+            Assert.Single(responses, r => r.StatusCode == HttpStatusCode.OK);
+            Assert.All(responses.Where(r => r.StatusCode != HttpStatusCode.OK),
+                r => Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode));
+        }
+        finally
+        {
+            foreach (var response in responses)
+            {
+                response.Dispose();
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Email_with_characters_outside_the_default_username_set_can_register()
+    {
+        using var response = await api.RegisterAsync($"o'brien+{Guid.NewGuid():N}@example.test", ApiFactory.Password);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
     public async Task Password_of_11_chars_is_rejected_and_12_chars_accepted()
     {
         using var tooShort = await api.RegisterAsync(ApiFactory.NewEmail(), new string('a', 11));

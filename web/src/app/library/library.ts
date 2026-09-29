@@ -1,8 +1,9 @@
 import { HttpClient } from '@angular/common/http';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
+import { timeout } from 'rxjs';
 
-import { Auth } from '../auth/auth';
+import { API_TIMEOUT_MS, Auth } from '../auth/auth';
 
 interface Me {
   email: string;
@@ -23,7 +24,7 @@ export class Library implements OnInit {
   protected readonly loggingOut = signal(false);
 
   ngOnInit(): void {
-    this.http.get<Me>('/api/me').subscribe({
+    this.http.get<Me>('/api/me').pipe(timeout(API_TIMEOUT_MS)).subscribe({
       next: (me) => this.email.set(me.email),
       error: () => this.loadFailed.set(true),
     });

@@ -42,6 +42,11 @@ updated_at: 2026-09-28
 >   („linked backend”) wymaga planu Standard (do potwierdzenia w F-01). F-01 musi więc wprowadzić adres
 >   bazowy API z konfiguracji — plik environment w buildzie albo runtime `config.json` — doklejany
 >   przez interceptor `HttpClient`; lokalnie zostaje pusty, żeby proxy dalej działało.
+>   **Uwaga (od S-01):** `authInterceptor` (`web/src/app/auth/auth.interceptor.ts`) rozpoznaje wyłącznie
+>   względne `/api…` — dopiero wtedy dokleja token i obsługuje 401. Interceptor adresu bazowego musi więc
+>   stać **po** nim w `withInterceptors([...])` albo `authInterceptor` musi dopasowywać skonfigurowany
+>   origin API; inaczej na produkcji żadne żądanie nie dostanie tokenu. Nie rozszerzać dopasowania na
+>   dowolny origin — token nie może trafić poza API.
 > - **Konta i grupa `/api` (od S-01, 2026-09-29):** grupa, która w „Co już zrobiono → Kod” jeszcze
 >   nie istniała, już jest — `app.MapGroup("/api").RequireAuthorization()` z filtrem konta, schemat
 >   bearer z Identity, `/api/auth/*` i `/api/me`. Tokeny bearer (dostępowy i odświeżający) chroni
@@ -49,6 +54,18 @@ updated_at: 2026-09-28
 >   (`autoConfigureDataProtection`, .NET 8.0.4+), ale utrata lub rotacja kluczy unieważnia wszystkie
 >   wydane tokeny, a każde inne środowisko (np. przenosiny na App Service) wymaga własnego,
 >   trwałego magazynu kluczy — inaczej każda replika i każdy restart wylogowują użytkowników.
+> - **Utwardzenie auth przed publicznym adresem (z impl-review S-01, F8):** lokalnie świadomie pominięte,
+>   w F-01 do rozstrzygnięcia przed pierwszym deployem:
+>   - **Rate limiting per IP na `/api/auth/*`** (wbudowany w .NET 8, `AddRateLimiter`) — dziś go nie ma, a
+>     otwarta rejestracja to wektor kosztowy z rejestru ryzyk. IP klienta pochodzi z `X-Forwarded-For`
+>     (już skonfigurowane `UseForwardedHeaders`).
+>   - **Lockout 5 prób / 5 min** pozwala każdemu trzymać znany e-mail stale zablokowany; rate limiting
+>     go łagodzi — zdecydować, czy lockout zostaje jedyną ochroną przed brute force.
+>   - **Enumeracja kont jest możliwa** (`/register` zwraca `DuplicateUserName`; login dla nieznanego
+>     e-maila odpowiada szybciej) — przyjęte przy otwartej rejestracji, nie polegać na jednym komunikacie
+>     logowania jako ochronie.
+>   - **Refresh token nie jest rotowany** (ważny 14 dni, unieważnia go dopiero logout) — skrócić
+>     `RefreshTokenExpiration` albo przyjąć świadomie, skoro token leży w `localStorage`.
 >
 > Źródło decyzji: `context/foundation/infrastructure.md`, sekcja „Aktualizacja 2026-09-28”.
 

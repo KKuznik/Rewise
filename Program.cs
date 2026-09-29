@@ -66,6 +66,8 @@ builder.Services
     .AddIdentityCore<Account>(options =>
     {
         options.User.RequireUniqueEmail = true;
+        // UserName is the email, already validated as one; the default character list rejects valid addresses (', !, #).
+        options.User.AllowedUserNameCharacters = string.Empty;
         options.SignIn.RequireConfirmedAccount = false;
         options.SignIn.RequireConfirmedEmail = false;
 

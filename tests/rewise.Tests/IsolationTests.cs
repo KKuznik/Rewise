@@ -30,8 +30,30 @@ public sealed class ProbeDbContext(DbContextOptions<ProbeDbContext> options, ICu
     }
 }
 
-public sealed class IsolationTests(PostgresFixture postgres, ApiFactory api)
-    : IClassFixture<PostgresFixture>, IClassFixture<ApiFactory>
+// An owned type under a root that is not owned: the barrier must reject the model, not skip the type.
+public class UnownedProbeRoot
+{
+    public Guid Id { get; set; }
+}
+
+public sealed class OwnedProbeChild : UnownedProbeRoot, IAccountOwned
+{
+    public Guid AccountId { get; set; }
+}
+
+public sealed class MixedHierarchyDbContext(DbContextOptions<MixedHierarchyDbContext> options)
+    : RewiseDbContext(options, new CurrentAccount())
+{
+    protected override void OnModelCreating(ModelBuilder builder)
+    {
+        builder.Entity<UnownedProbeRoot>();
+        builder.Entity<OwnedProbeChild>();
+        base.OnModelCreating(builder);
+    }
+}
+
+// One container: the probe database sits next to the API's migrated one.
+public sealed class IsolationTests(ApiFactory api) : IClassFixture<ApiFactory>
 {
     [Fact]
     public async Task Each_account_sees_only_its_own_probes()
@@ -154,6 +176,20 @@ public sealed class IsolationTests(PostgresFixture postgres, ApiFactory api)
     }
 
     [Fact]
+    public void An_owned_type_under_an_unowned_root_fails_the_model()
+    {
+        // Building the model needs a provider, not a connection.
+        using var db = new MixedHierarchyDbContext(
+            new DbContextOptionsBuilder<MixedHierarchyDbContext>()
+                .UseNpgsql("Host=localhost;Database=unused")
+                .UseSnakeCaseNamingConvention()
+                .Options);
+
+        var error = Assert.Throws<InvalidOperationException>(() => db.Model);
+        Assert.Contains(nameof(OwnedProbeChild), error.Message);
+    }
+
+    [Fact]
     public async Task Me_returns_each_callers_own_email()
     {
         var first = await RegisterAndLoginAsync();
@@ -177,7 +213,7 @@ public sealed class IsolationTests(PostgresFixture postgres, ApiFactory api)
     {
         var db = new ProbeDbContext(
             new DbContextOptionsBuilder<ProbeDbContext>()
-                .UseNpgsql(postgres.GetConnectionString("probes"))
+                .UseNpgsql(api.GetConnectionString("probes"))
                 .UseSnakeCaseNamingConvention()
                 .Options,
             new CurrentAccount { Id = accountId });

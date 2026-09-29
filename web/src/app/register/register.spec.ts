@@ -93,6 +93,18 @@ describe('Register', () => {
     expect(navigate).toHaveBeenCalledWith('/');
   });
 
+  it('sends the user to log in when the account was created but the login after it failed', async () => {
+    fill('me@example.test', 'correct horse battery');
+    await submit();
+
+    httpTesting.expectOne('/api/auth/register').flush(null);
+    httpTesting.expectOne('/api/auth/login').flush(null, { status: 500, statusText: 'Server Error' });
+    await fixture.whenStable();
+
+    expect(navigate).toHaveBeenCalledWith('/login?registered=1');
+    expect(el().querySelector('[role="alert"]')).toBeNull();
+  });
+
   it('shows the duplicate-email message', async () => {
     fill('me@example.test', 'correct horse battery');
     await submit();

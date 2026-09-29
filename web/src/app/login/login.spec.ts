@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Router, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 
 import { Login } from './login';
 
@@ -82,5 +82,34 @@ describe('Login', () => {
 
   it('links to register', () => {
     expect(el().querySelector('a')?.getAttribute('href')).toBe('/register');
+  });
+});
+
+describe('Login after a registration whose automatic login failed', () => {
+  async function render(queryParams: Record<string, string>): Promise<HTMLElement> {
+    await TestBed.configureTestingModule({
+      imports: [Login],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap(queryParams) } } },
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(Login);
+    await fixture.whenStable();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  it('says the account was created', async () => {
+    const el = await render({ registered: '1' });
+
+    expect(el.querySelector('[role="status"]')?.textContent).toContain('Your account was created');
+  });
+
+  it('shows no notice on a plain visit', async () => {
+    const el = await render({});
+
+    expect(el.querySelector('[role="status"]')).toBeNull();
   });
 });

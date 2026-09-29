@@ -3,7 +3,7 @@ import { Component, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 
-import { Auth } from '../auth/auth';
+import { Auth, LoginAfterRegisterError } from '../auth/auth';
 
 /** Matches the API's Identity option (length over composition rules). */
 export const PASSWORD_MIN_LENGTH = 12;
@@ -68,6 +68,11 @@ export class Register {
     this.auth.register(email, password).subscribe({
       next: () => void this.router.navigateByUrl('/'),
       error: (error: unknown) => {
+        // The account exists: retrying here would only say "already exists", so send the user to log in.
+        if (error instanceof LoginAfterRegisterError) {
+          void this.router.navigateByUrl('/login?registered=1');
+          return;
+        }
         this.pending.set(false);
         this.error.set(registrationErrorMessage(error));
       },

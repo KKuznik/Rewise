@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
-import { AUTH_STORAGE_KEY, Auth, AuthTokens } from './auth';
+import { API_TIMEOUT_MS, AUTH_STORAGE_KEY, Auth, AuthTokens } from './auth';
 
 const tokenResponse = (suffix: string) => ({
   tokenType: 'Bearer',
@@ -197,6 +197,44 @@ describe('Auth', () => {
 
     auth.refresh().subscribe();
     httpTesting.expectOne('/api/auth/refresh').flush(tokenResponse('1'));
+  });
+
+  it('a refresh that answers after logout does not restore the session', () => {
+    seed({ accessToken: 'access-0', refreshToken: 'refresh-0', expiresAt: 1 });
+    const auth = setup();
+    let failed = false;
+
+    auth.refresh().subscribe({ error: () => (failed = true) });
+    const refresh = httpTesting.expectOne('/api/auth/refresh');
+
+    auth.logout().subscribe();
+    httpTesting.expectOne('/api/auth/logout').flush(null, { status: 204, statusText: 'No Content' });
+    refresh.flush(tokenResponse('1'));
+
+    expect(failed).toBe(true);
+    expect(auth.isLoggedIn()).toBe(false);
+    expect(localStorage.getItem(AUTH_STORAGE_KEY)).toBeNull();
+  });
+
+  it('login fails when the API does not answer in time', () => {
+    vi.useFakeTimers();
+    try {
+      const auth = setup();
+      let failed = false;
+
+      auth.login('me@example.test', 'correct horse battery').subscribe({ error: () => (failed = true) });
+      const req = httpTesting.expectOne('/api/auth/login');
+
+      vi.advanceTimersByTime(API_TIMEOUT_MS - 1);
+      expect(failed).toBe(false);
+
+      vi.advanceTimersByTime(1);
+      expect(failed).toBe(true);
+      expect(req.cancelled).toBe(true);
+      expect(auth.isLoggedIn()).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('logout posts to the API and clears the tokens', () => {

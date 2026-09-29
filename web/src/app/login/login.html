@@ -1,5 +1,8 @@
 <section class="login">
   <h2>Log in</h2>
+  @if (registered) {
+    <p class="hint" role="status">Your account was created. Log in to continue.</p>
+  }
   <form class="form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
     <label>
       Email

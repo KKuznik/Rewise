@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 using rewise.Data;
 using Testcontainers.PostgreSql;
 using Xunit;
@@ -23,8 +22,4 @@ public sealed class PostgresFixture : IAsyncLifetime
             .UseSnakeCaseNamingConvention()
             .Options,
             new CurrentAccount());
-
-    // The same container under another database name, for contexts that must not share the migrated schema.
-    public string GetConnectionString(string database) =>
-        new NpgsqlConnectionStringBuilder(_postgres.GetConnectionString()) { Database = database }.ConnectionString;
 }

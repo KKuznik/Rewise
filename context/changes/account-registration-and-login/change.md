@@ -1,7 +1,7 @@
 ---
 change_id: account-registration-and-login
 title: Account registration and login
-status: implemented
+status: impl_reviewed
 created: 2026-09-29
 updated: 2026-09-29
 archived_at: null
@@ -15,3 +15,4 @@ archived_at: null
 - 2026-09-29, Phase 2: `AllowAnonymous()` na każdym anonimowym endpoincie, nie na podgrupie `/auth` — w .NET 8 metadane `IAllowAnonymous` wygrywają z `RequireAuthorization()`, więc logout w podgrupie anonimowej nie wymagałby tokenu.
 - 2026-09-29, Phase 3 (prośba autora, poza planem): Swagger (tylko Development) ma schemat `bearer` i przycisk „Authorize” — wklejasz `accessToken` z `POST /api/auth/login`, żeby wołać endpointy wymagające logowania.
 - 2026-09-29, Phase 4: logout po 401 też odświeża token i ponawia wywołanie (bez tego wygasły access token blokowałby unieważnienie refresh tokenu na serwerze); `guestGuard` przekierowuje zalogowanych z `/login` i `/register` na `/`; błąd zapisu do `localStorage` zostawia sesję w pamięci karty (błąd odczytu = wylogowany).
+- 2026-09-29, drobne dodatki poza planem (impl-review F9): serwerowa walidacja formatu e-maila w register (400 `InvalidEmail`, test `Invalid_email_returns_400_InvalidEmail`), test `Me_without_a_token_returns_401`, stan błędu „Could not load your account.” w bibliotece, mapowanie `DuplicateEmail`/`InvalidEmail`/`InvalidUserName` w rejestracji, wspólne style formularzy w `web/src/styles.css`.

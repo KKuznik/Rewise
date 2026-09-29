@@ -49,7 +49,21 @@ public class RewiseDbContext : IdentityUserContext<Account, Guid>
         builder.Entity<IdentityUserToken<Guid>>().ToTable("asp_net_user_tokens");
 
         // Last, so it sees every entity: DbSet discovery and entities a derived context registers before calling base.
-        // Root types only; a query filter belongs on the root of a hierarchy.
+        // Root types only; a query filter belongs on the root of a hierarchy. An owned type under a root that is not
+        // owned would get no barrier at all, so it fails the model instead of being skipped.
+        var unprotected = builder.Model.GetEntityTypes()
+            .Where(type => type.BaseType is not null &&
+                           typeof(IAccountOwned).IsAssignableFrom(type.ClrType) &&
+                           !typeof(IAccountOwned).IsAssignableFrom(type.GetRootType().ClrType))
+            .Select(type => type.DisplayName())
+            .ToList();
+        if (unprotected.Count > 0)
+        {
+            throw new InvalidOperationException(
+                $"{string.Join(", ", unprotected)} implement {nameof(IAccountOwned)} but the root of their hierarchy " +
+                $"does not; put {nameof(IAccountOwned)} on the root so the account barrier applies.");
+        }
+
         var ownedTypes = builder.Model.GetEntityTypes()
             .Where(type => type.BaseType is null && typeof(IAccountOwned).IsAssignableFrom(type.ClrType))
             .Select(type => type.ClrType)

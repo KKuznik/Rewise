@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authentication.BearerToken;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using rewise.Data;
 using Testcontainers.PostgreSql;
 using Xunit;
@@ -48,6 +49,10 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             .UseSnakeCaseNamingConvention()
             .Options,
             new CurrentAccount());
+
+    // The same container under another database name, for contexts that must not share the migrated schema.
+    public string GetConnectionString(string database) =>
+        new NpgsqlConnectionStringBuilder(_postgres.GetConnectionString()) { Database = database }.ConnectionString;
 
     // Random, so tests sharing the container never collide on an email.
     public static string NewEmail() => $"user-{Guid.NewGuid():N}@example.test";
