@@ -1,0 +1,35 @@
+<section class="register">
+  <h2>Register</h2>
+  <form class="form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <label>
+      Email
+      <input type="email" formControlName="email" autocomplete="email" />
+    </label>
+    @if (form.controls.email.touched && form.controls.email.invalid) {
+      <p class="field-error">Enter a valid email address.</p>
+    }
+
+    <label>
+      Password
+      <input
+        type="password"
+        formControlName="password"
+        autocomplete="new-password"
+        aria-describedby="password-hint"
+      />
+    </label>
+    <p class="hint" id="password-hint">At least {{ passwordMinLength }} characters. Any characters count.</p>
+    @if (form.controls.password.touched && form.controls.password.invalid) {
+      <p class="field-error">The password must be at least {{ passwordMinLength }} characters long.</p>
+    }
+
+    @if (error(); as message) {
+      <p class="form-error" role="alert">{{ message }}</p>
+    }
+
+    <button type="submit" [disabled]="pending()">
+      {{ pending() ? 'Creating account…' : 'Create account' }}
+    </button>
+  </form>
+  <p>Already have an account? <a routerLink="/login">Log in</a></p>
+</section>

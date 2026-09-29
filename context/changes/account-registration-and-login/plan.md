@@ -455,27 +455,27 @@ None beyond defaults. Password hashing (PBKDF2, the Identity default) adds tens 
 
 #### Automated
 
-- [x] 3.1 Solution builds with 0 warnings: `dotnet build rewise.sln`
-- [x] 3.2 All tests pass, including `IsolationTests` and the `/api/me` test: `dotnet test rewise.sln`
-- [x] 3.3 The migration drift test still passes: `dotnet test rewise.sln --filter Model_has_no_changes_missing_a_migration`
+- [x] 3.1 Solution builds with 0 warnings: `dotnet build rewise.sln` — 35babfc
+- [x] 3.2 All tests pass, including `IsolationTests` and the `/api/me` test: `dotnet test rewise.sln` — 35babfc
+- [x] 3.3 The migration drift test still passes: `dotnet test rewise.sln --filter Model_has_no_changes_missing_a_migration` — 35babfc
 
 #### Manual
 
-- [x] 3.4 `GET /api/me` with the login token returns the registered email, and without a token returns 401
-- [x] 3.5 The API still starts from VS and logs `Postgres: connected`
+- [x] 3.4 `GET /api/me` with the login token returns the registered email, and without a token returns 401 — 35babfc
+- [x] 3.5 The API still starts from VS and logs `Postgres: connected` — 35babfc
 
 ### Phase 4: Angular screens and docs
 
 #### Automated
 
-- [ ] 4.1 Frontend unit tests pass: `cd web && npm test -- --watch=false`
-- [ ] 4.2 Lint passes: `cd web && npm run lint`
-- [ ] 4.3 Production build passes: `cd web && npm run build`
-- [ ] 4.4 Backend suite still passes: `dotnet test rewise.sln`
+- [x] 4.1 Frontend unit tests pass: `cd web && npm test -- --watch=false`
+- [x] 4.2 Lint passes: `cd web && npm run lint`
+- [x] 4.3 Production build passes: `cd web && npm run build`
+- [x] 4.4 Backend suite still passes: `dotnet test rewise.sln`
 
 #### Manual
 
-- [ ] 4.5 Register a new account → land on the library showing your email and the empty state
-- [ ] 4.6 Reload → still logged in; logout → `/login`; `/` while logged out → `/login`
-- [ ] 4.7 Wrong password → generic error; duplicate email and an 11-char password show their messages
-- [ ] 4.8 Two accounts in two browsers each see their own email on the library
+- [x] 4.5 Register a new account → land on the library showing your email and the empty state
+- [x] 4.6 Reload → still logged in; logout → `/login`; `/` while logged out → `/login`
+- [x] 4.7 Wrong password → generic error; duplicate email and an 11-char password show their messages
+- [x] 4.8 Two accounts in two browsers each see their own email on the library

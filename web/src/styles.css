@@ -1,1 +1,37 @@
-/* You can add global styles to this file, and also import other style files */
+/* Global styles. The login and register forms share these classes. */
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  max-width: 22rem;
+}
+
+.form label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.form input {
+  font: inherit;
+  padding: 0.4rem 0.5rem;
+}
+
+.form button {
+  align-self: flex-start;
+  font: inherit;
+  padding: 0.4rem 1rem;
+}
+
+.field-error,
+.form-error {
+  color: firebrick;
+  margin: 0;
+}
+
+.hint {
+  color: #555;
+  font-size: 0.9em;
+  margin: 0;
+}

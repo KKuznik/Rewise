@@ -42,6 +42,13 @@ updated_at: 2026-09-28
 >   („linked backend”) wymaga planu Standard (do potwierdzenia w F-01). F-01 musi więc wprowadzić adres
 >   bazowy API z konfiguracji — plik environment w buildzie albo runtime `config.json` — doklejany
 >   przez interceptor `HttpClient`; lokalnie zostaje pusty, żeby proxy dalej działało.
+> - **Konta i grupa `/api` (od S-01, 2026-09-29):** grupa, która w „Co już zrobiono → Kod” jeszcze
+>   nie istniała, już jest — `app.MapGroup("/api").RequireAuthorization()` z filtrem konta, schemat
+>   bearer z Identity, `/api/auth/*` i `/api/me`. Tokeny bearer (dostępowy i odświeżający) chroni
+>   **pierścień kluczy Data Protection**: Container Apps konfiguruje go automatycznie
+>   (`autoConfigureDataProtection`, .NET 8.0.4+), ale utrata lub rotacja kluczy unieważnia wszystkie
+>   wydane tokeny, a każde inne środowisko (np. przenosiny na App Service) wymaga własnego,
+>   trwałego magazynu kluczy — inaczej każda replika i każdy restart wylogowują użytkowników.
 >
 > Źródło decyzji: `context/foundation/infrastructure.md`, sekcja „Aktualizacja 2026-09-28”.
 
@@ -102,6 +109,7 @@ Dwie konsekwencje, obie istotne dla komend niżej:
   CLAUDE.md wiąże ją z pierwszym prawdziwym endpointem, a takiego nie ma;
   `RequireAuthorization()` bez zarejestrowanego schematu uwierzytelniania wywraca
   aplikację w runtime. Zakłada ją dopiero pierwszy endpoint domenowy.
+  *Aktualizacja: grupa istnieje od S-01 (konta, schemat bearer) — zob. baner wyżej.*
 - `rewise.http` — przestawiony z `/weatherforecast` na `/health`.
 
 ### Zależności

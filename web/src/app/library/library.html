@@ -1,0 +1,13 @@
+<section class="library">
+  <header class="library-header">
+    <h2>Your library</h2>
+    @if (email(); as address) {
+      <p class="account">Logged in as <strong>{{ address }}</strong></p>
+    } @else if (loadFailed()) {
+      <p class="form-error" role="alert">Could not load your account.</p>
+    }
+    <button type="button" (click)="logout()" [disabled]="loggingOut()">Log out</button>
+  </header>
+
+  <p class="empty">No articles yet</p>
+</section>
