@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
-import { Health, HealthStatus } from './health';
+import { HEALTH_TIMEOUT_MS, Health, HealthStatus } from './health';
 
 describe('Health', () => {
   let service: Health;
@@ -58,5 +58,22 @@ describe('Health', () => {
     httpTesting.expectOne('/health').error(new ProgressEvent('error'));
 
     expect(results).toEqual(['unreachable']);
+  });
+
+  it('returns unreachable when the API does not answer in time', () => {
+    vi.useFakeTimers();
+    try {
+      const results = checkAndCapture();
+      const req = httpTesting.expectOne('/health');
+
+      vi.advanceTimersByTime(HEALTH_TIMEOUT_MS - 1);
+      expect(results).toEqual([]);
+
+      vi.advanceTimersByTime(1);
+      expect(results).toEqual(['unreachable']);
+      expect(req.cancelled).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

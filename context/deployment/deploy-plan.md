@@ -37,6 +37,11 @@ updated_at: 2026-09-28
 >   `/health` i `/api` pod `http://localhost:5084`, a frontend używa względnych adresów. Polityka
 >   CORS w API z originem Static Web Apps czytanym z konfiguracji (nie wpisanym w kod) jest więc
 >   wymaganiem F-01 — bez niej każde wywołanie z przeglądarki na produkcji zostanie zablokowane.
+> - **Adres bazowy API (od frontend-shell, 2026-09-29):** sam CORS nie wystarczy. Względne `/health`
+>   i `/api` na Static Web Apps trafiają do originu SWA, nie do Container Apps, a powiązany backend
+>   („linked backend”) wymaga planu Standard (do potwierdzenia w F-01). F-01 musi więc wprowadzić adres
+>   bazowy API z konfiguracji — plik environment w buildzie albo runtime `config.json` — doklejany
+>   przez interceptor `HttpClient`; lokalnie zostaje pusty, żeby proxy dalej działało.
 >
 > Źródło decyzji: `context/foundation/infrastructure.md`, sekcja „Aktualizacja 2026-09-28”.
 
@@ -282,7 +287,7 @@ po fakcie.
 | --- | --- |
 | 5 — Postgres Flexible Server B1ms | **Zastąpione 2026-09-28: Neon Free.** Istniejąca subskrypcja autora nie ma oferty powitalnej, więc B1ms kosztowałby ok. $14,5/mc od pierwszego dnia. Lokalnie Postgres w Docker Compose (roadmap F-03); projekt Neon zakłada autor ręcznie w fazie końcowej |
 | 6 — Container Apps Job dla FR-007 | Brak kodu wołającego model. Job nie ma ingressu, więc od pierwszej migracji potrzebna tabela stanu generowania, którą odczytuje API |
-| 7 — Angular na Static Web Apps Free | Brak frontendu; granica to HTTP + token bearer, a auth nie istnieje po żadnej stronie |
+| 7 — Angular na Static Web Apps Free | Szkielet frontendu jest w `web/` (frontend-shell, 2026-09-29), ale działa tylko lokalnie przez proxy — hosting wymaga CORS i adresu bazowego API z banera wyżej; granica to HTTP + token bearer, a auth nie istnieje po żadnej stronie |
 | 8 — CI na federated credential OIDC | Projekt nie jest repozytorium git. Service principal: Contributor **ograniczony do `rg-rewise`**, nigdy Owner, nigdy na poziomie subskrypcji; dopasowanie `subject` jest case-sensitive. Ten krok zdejmuje też PAT z kroku 0.6: build w Actions loguje się do GHCR wbudowanym `GITHUB_TOKEN` (`permissions: packages: write`), więc klasyczny token można wtedy unieważnić. Wynik `az role assignment list` zapisać w repo jako punkt odniesienia do audytu |
 
 Do czasu `git init` jedynym mechanizmem cofnięcia jest przełączenie ruchu między
