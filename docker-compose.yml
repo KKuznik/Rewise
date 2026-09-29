@@ -33,6 +33,20 @@ services:
       postgres:
         condition: service_healthy
 
+  # The deployable image against the Compose database: the local stand-in for Container Apps.
+  api:
+    build: .
+    profiles: ["full"]
+    environment:
+      # Configured by environment variable, as Container Apps will do (secretref), never a file.
+      # ASPNETCORE_ENVIRONMENT is deliberately unset: the image default (Production) is what deploys.
+      ConnectionStrings__Rewise: Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
 volumes:
   rewise-pgdata:
   rewise-pgadmin:

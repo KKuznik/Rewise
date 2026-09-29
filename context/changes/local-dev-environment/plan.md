@@ -358,33 +358,33 @@ The Development connectivity check has a short timeout so an absent database del
 
 #### Automated
 
-- [x] 2.1 `dotnet tool restore` succeeds and `dotnet ef --version` reports 8.0.x
-- [x] 2.2 `dotnet build rewise.csproj` with 0 warnings, 0 errors
-- [x] 2.3 No vulnerable packages
-- [x] 2.4 `dotnet ef database update` applies `InitialBaseline`
-- [x] 2.5 Second `dotnet ef database update` is a no-op
-- [x] 2.6 `__EFMigrationsHistory` holds exactly the baseline row
-- [x] 2.7 No `Migrate(` in `Program.cs`
+- [x] 2.1 `dotnet tool restore` succeeds and `dotnet ef --version` reports 8.0.x — 637230a
+- [x] 2.2 `dotnet build rewise.csproj` with 0 warnings, 0 errors — 637230a
+- [x] 2.3 No vulnerable packages — 637230a
+- [x] 2.4 `dotnet ef database update` applies `InitialBaseline` — 637230a
+- [x] 2.5 Second `dotnet ef database update` is a no-op — 637230a
+- [x] 2.6 `__EFMigrationsHistory` holds exactly the baseline row — 637230a
+- [x] 2.7 No `Migrate(` in `Program.cs` — 637230a
 
 #### Manual
 
-- [ ] 2.8 F5 logs "Postgres: connected" and `/health` returns 200
-- [ ] 2.9 With Postgres stopped, F5 logs "NOT connected" and `/health` still 200
-- [ ] 2.10 Missing user-secret fails startup with a message naming `ConnectionStrings:Rewise`
+- [x] 2.8 F5 logs "Postgres: connected" and `/health` returns 200
+- [x] 2.9 With Postgres stopped, F5 logs "NOT connected" and `/health` still 200
+- [x] 2.10 Missing user-secret fails startup with a message naming `ConnectionStrings:Rewise`
 
 ### Phase 3: `full` profile
 
 #### Automated
 
-- [ ] 3.1 `docker compose --profile full up -d --build` starts `api`
-- [ ] 3.2 `/health` on 127.0.0.1:8080 returns 200
-- [ ] 3.3 `/swagger/index.html` returns 404 in the container
-- [ ] 3.4 Container runs as uid 1654
-- [ ] 3.5 Empty `ConnectionStrings__Rewise` makes the container exit with the message
+- [x] 3.1 `docker compose --profile full up -d --build` starts `api`
+- [x] 3.2 `/health` on 127.0.0.1:8080 returns 200
+- [x] 3.3 `/swagger/index.html` returns 404 in the container
+- [x] 3.4 Container runs as uid 1654
+- [x] 3.5 Empty `ConnectionStrings__Rewise` makes the container exit with the message
 
 #### Manual
 
-- [ ] 3.6 `docker compose logs api` shows a clean start
+- [x] 3.6 `docker compose logs api` shows a clean start
 
 ### Phase 4: Integration test project
 
