@@ -41,12 +41,13 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("ConnectionStrings:Rewise", _postgres.GetConnectionString());
     }
 
-    // Same provider and naming convention as Program.cs.
+    // Same provider and naming convention as Program.cs; no current account, as outside a request.
     public RewiseDbContext CreateContext() =>
         new(new DbContextOptionsBuilder<RewiseDbContext>()
             .UseNpgsql(_postgres.GetConnectionString())
             .UseSnakeCaseNamingConvention()
-            .Options);
+            .Options,
+            new CurrentAccount());
 
     // Random, so tests sharing the container never collide on an email.
     public static string NewEmail() => $"user-{Guid.NewGuid():N}@example.test";

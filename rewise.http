@@ -42,6 +42,13 @@ Content-Type: application/json
 
 ###
 
+# The logged-in account: 200 { "email": ... }; 401 without a token.
+GET {{rewise_HostAddress}}/api/me
+Authorization: Bearer {{accessToken}}
+Accept: application/json
+
+###
+
 # Rotates the security stamp: every refresh token issued so far stops working (204).
 POST {{rewise_HostAddress}}/api/auth/logout
 Authorization: Bearer {{accessToken}}

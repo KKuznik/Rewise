@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.OpenApi;
 using rewise.Api;
 using rewise.Data;
 
@@ -10,7 +11,20 @@ var builder = WebApplication.CreateBuilder(args);
 // .NET 8 has no built-in AddOpenApi (that arrives in .NET 9); Swashbuckle is the .NET 8 template's way.
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+builder.Services.AddSwaggerGen(options =>
+{
+    // The "Authorize" button: paste the accessToken from /api/auth/login to call endpoints that need a login.
+    options.AddSecurityDefinition("bearer", new OpenApiSecurityScheme
+    {
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        Description = "accessToken from POST /api/auth/login (without the \"Bearer \" prefix).",
+    });
+    options.AddSecurityRequirement(document => new OpenApiSecurityRequirement
+    {
+        [new OpenApiSecuritySchemeReference("bearer", document)] = [],
+    });
+});
 
 // TLS terminates at the Container Apps ingress, so the app only ever sees plain
 // HTTP. Without this, redirects and the auth cookies for FR-002 misbehave.
@@ -31,6 +45,11 @@ if (string.IsNullOrWhiteSpace(connectionString))
         "Connection string 'ConnectionStrings:Rewise' is not set. Locally, run: " +
         "dotnet user-secrets set \"ConnectionStrings:Rewise\" \"Host=localhost;Port=5432;Database=rewise;Username=...;Password=...\"");
 }
+
+// One per request; the /api group filter sets it, RewiseDbContext scopes owned data by it (FR-003).
+// Outside a request (the startup check below, `dotnet ef`) Id stays null, so owned queries return nothing.
+builder.Services.AddScoped<CurrentAccount>();
+builder.Services.AddScoped<ICurrentAccount>(services => services.GetRequiredService<CurrentAccount>());
 
 builder.Services.AddDbContext<RewiseDbContext>(options =>
     options.UseNpgsql(connectionString).UseSnakeCaseNamingConvention());
@@ -108,8 +127,10 @@ app.UseAuthorization();
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 
 // Everything under /api requires a token; only the auth endpoints opt out.
-var api = app.MapGroup("/api").RequireAuthorization();
+// The filter supplies the caller's account id to every authorized endpoint in the group.
+var api = app.MapGroup("/api").RequireAuthorization().AddEndpointFilter<CurrentAccountFilter>();
 api.MapAuthEndpoints();
+api.MapMeEndpoints();
 
 app.Run();
 

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using rewise.Data;
 using Testcontainers.PostgreSql;
 using Xunit;
@@ -15,10 +16,15 @@ public sealed class PostgresFixture : IAsyncLifetime
 
     public Task DisposeAsync() => _postgres.DisposeAsync().AsTask();
 
-    // Same provider and naming convention as Program.cs.
+    // Same provider and naming convention as Program.cs; no current account, as outside a request.
     public RewiseDbContext CreateContext() =>
         new(new DbContextOptionsBuilder<RewiseDbContext>()
             .UseNpgsql(_postgres.GetConnectionString())
             .UseSnakeCaseNamingConvention()
-            .Options);
+            .Options,
+            new CurrentAccount());
+
+    // The same container under another database name, for contexts that must not share the migrated schema.
+    public string GetConnectionString(string database) =>
+        new NpgsqlConnectionStringBuilder(_postgres.GetConnectionString()) { Database = database }.ConnectionString;
 }

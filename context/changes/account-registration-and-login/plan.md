@@ -442,27 +442,27 @@ None beyond defaults. Password hashing (PBKDF2, the Identity default) adds tens 
 
 #### Automated
 
-- [x] 2.1 Solution builds with 0 warnings: `dotnet build rewise.sln`
-- [x] 2.2 All tests pass, including `AuthTests`: `dotnet test rewise.sln`
-- [x] 2.3 No vulnerable packages: `dotnet list rewise.csproj package --vulnerable --include-transitive`
+- [x] 2.1 Solution builds with 0 warnings: `dotnet build rewise.sln` — 845569b
+- [x] 2.2 All tests pass, including `AuthTests`: `dotnet test rewise.sln` — 845569b
+- [x] 2.3 No vulnerable packages: `dotnet list rewise.csproj package --vulnerable --include-transitive` — 845569b
 
 #### Manual
 
-- [x] 2.4 `rewise.http` register → login → logout → refresh gives 200 → 200 (tokens) → 204 → 401
-- [x] 2.5 `/swagger` in Development lists only `/health` and the four `/api/auth/*` endpoints
+- [x] 2.4 `rewise.http` register → login → logout → refresh gives 200 → 200 (tokens) → 204 → 401 — 845569b
+- [x] 2.5 `/swagger` in Development lists only `/health` and the four `/api/auth/*` endpoints — 845569b
 
 ### Phase 3: Isolation barrier
 
 #### Automated
 
-- [ ] 3.1 Solution builds with 0 warnings: `dotnet build rewise.sln`
-- [ ] 3.2 All tests pass, including `IsolationTests` and the `/api/me` test: `dotnet test rewise.sln`
-- [ ] 3.3 The migration drift test still passes: `dotnet test rewise.sln --filter Model_has_no_changes_missing_a_migration`
+- [x] 3.1 Solution builds with 0 warnings: `dotnet build rewise.sln`
+- [x] 3.2 All tests pass, including `IsolationTests` and the `/api/me` test: `dotnet test rewise.sln`
+- [x] 3.3 The migration drift test still passes: `dotnet test rewise.sln --filter Model_has_no_changes_missing_a_migration`
 
 #### Manual
 
-- [ ] 3.4 `GET /api/me` with the login token returns the registered email, and without a token returns 401
-- [ ] 3.5 The API still starts from VS and logs `Postgres: connected`
+- [x] 3.4 `GET /api/me` with the login token returns the registered email, and without a token returns 401
+- [x] 3.5 The API still starts from VS and logs `Postgres: connected`
 
 ### Phase 4: Angular screens and docs
 
