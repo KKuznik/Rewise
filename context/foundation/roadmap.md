@@ -39,7 +39,7 @@ Wartościowe artykuły trafiają do zakładek i tam zostają; po kilku tygodniac
 
 | ID   | Change ID                         | Outcome (user can …)                                                                 | Prerequisites | PRD refs                    | Status   |
 | ---- | --------------------------------- | ------------------------------------------------------------------------------------ | ------------- | --------------------------- | -------- |
-| F-03 | local-dev-environment             | (foundation) API na .NET 8 uruchamia się z VS 2022 i łączy z lokalnym Postgresem w Dockerze | —       | FR-003 (baza), NFR 3        | in-progress |
+| F-03 | local-dev-environment             | (foundation) API na .NET 8 uruchamia się z VS 2022 i łączy z lokalnym Postgresem w Dockerze | —       | FR-003 (baza), NFR 3        | done |
 | F-01 | api-first-deploy                  | (foundation) API działa pod publicznym adresem i przechodzi produkcyjny przegląd     | S-01…S-07 (faza końcowa) | Otwarte pytanie 5, NFR 3 | deferred |
 | F-02 | frontend-shell                    | (foundation) osobny frontend rozmawia z API wyłącznie przez HTTP                     | —             | Access Control              | ready    |
 | S-01 | account-registration-and-login    | użytkownik zakłada konto, loguje się, wylogowuje i widzi swoją pustą bibliotekę      | F-02, F-03    | FR-001, FR-002, FR-003      | proposed |
@@ -124,7 +124,7 @@ Fundamenty poniżej zakładają ten stan i NIE stawiają tych warstw od nowa.
   - Connection string i prawdziwy klucz modelu w `dotnet user-secrets`. **Zmiana przy planowaniu:** w F-03 tylko connection string (`ConnectionStrings:Rewise`); klucz modelu przesunięty do S-02, bo dostawca modelu jest nierozstrzygnięty (otwarte pytanie 11).
   - Npgsql + EF Core, `dotnet-ef` jako narzędzie lokalne; bez `Database.Migrate()` w `Program.cs`.
 - **Risk:** Wydzielony, bo zmiana wersji .NET i pierwsze podpięcie bazy dotykają każdego kolejnego plasterka. .NET 8 traci wsparcie 2026-11-10, więc kod nie może sięgać po API z .NET 9+ — wtedy powrót na .NET 10 to sama zmiana `TargetFramework` i obrazów.
-- **Status:** in-progress
+- **Status:** done
 
 ## Slices
 
@@ -266,3 +266,4 @@ Fundamenty poniżej zakładają ten stan i NIE stawiają tych warstw od nowa.
 ## Milestone History
 
 ## Done
+- **F-03: (foundation) projekt celuje w .NET 8 i buduje się w Visual Studio 2022; `docker compose up -d` stawia lokalnego Postgresa; API uruchomione z VS łączy się z nim przez Npgsql, a `dotnet ef database update` przechodzi na pustej bazie.** — Archived 2026-09-29 → `context/archive/2026-09-29-local-dev-environment/`. Lesson: —.
