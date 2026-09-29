@@ -9,3 +9,5 @@ Dockerfile
 .env
 .env.*
 docker-compose.yml
+tests/
+rewise.sln
