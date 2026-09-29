@@ -468,14 +468,14 @@ None beyond defaults. Password hashing (PBKDF2, the Identity default) adds tens 
 
 #### Automated
 
-- [x] 4.1 Frontend unit tests pass: `cd web && npm test -- --watch=false`
-- [x] 4.2 Lint passes: `cd web && npm run lint`
-- [x] 4.3 Production build passes: `cd web && npm run build`
-- [x] 4.4 Backend suite still passes: `dotnet test rewise.sln`
+- [x] 4.1 Frontend unit tests pass: `cd web && npm test -- --watch=false` — ef20c48
+- [x] 4.2 Lint passes: `cd web && npm run lint` — ef20c48
+- [x] 4.3 Production build passes: `cd web && npm run build` — ef20c48
+- [x] 4.4 Backend suite still passes: `dotnet test rewise.sln` — ef20c48
 
 #### Manual
 
-- [x] 4.5 Register a new account → land on the library showing your email and the empty state
-- [x] 4.6 Reload → still logged in; logout → `/login`; `/` while logged out → `/login`
-- [x] 4.7 Wrong password → generic error; duplicate email and an 11-char password show their messages
-- [x] 4.8 Two accounts in two browsers each see their own email on the library
+- [x] 4.5 Register a new account → land on the library showing your email and the empty state — ef20c48
+- [x] 4.6 Reload → still logged in; logout → `/login`; `/` while logged out → `/login` — ef20c48
+- [x] 4.7 Wrong password → generic error; duplicate email and an 11-char password show their messages — ef20c48
+- [x] 4.8 Two accounts in two browsers each see their own email on the library — ef20c48
