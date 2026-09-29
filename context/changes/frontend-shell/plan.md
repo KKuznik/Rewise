@@ -264,32 +264,32 @@ None. No schema or data change.
 
 #### Automated
 
-- [x] 1.1 Workspace builds: `npm run build` in `web/`
-- [x] 1.2 Generated tests pass: `npm test -- --watch=false` in `web/`
-- [x] 1.3 No nested repository: `web/.git` does not exist, and `git status` shows `web/` as untracked files of the root repo without `node_modules/`
-- [x] 1.4 Solution still builds with 0 warnings: `dotnet build rewise.sln`
-- [x] 1.5 Publish output carries no frontend files: `dotnet publish rewise.csproj -c Release -o <scratch>` contains no `package.json`, `angular.json` or `tsconfig*.json`
-- [x] 1.6 Solution tests still pass: `dotnet test rewise.sln` (Docker running)
+- [x] 1.1 Workspace builds: `npm run build` in `web/` — e7f8f6f
+- [x] 1.2 Generated tests pass: `npm test -- --watch=false` in `web/` — e7f8f6f
+- [x] 1.3 No nested repository: `web/.git` does not exist, and `git status` shows `web/` as untracked files of the root repo without `node_modules/` — e7f8f6f
+- [x] 1.4 Solution still builds with 0 warnings: `dotnet build rewise.sln` — e7f8f6f
+- [x] 1.5 Publish output carries no frontend files: `dotnet publish rewise.csproj -c Release -o <scratch>` contains no `package.json`, `angular.json` or `tsconfig*.json` — e7f8f6f
+- [x] 1.6 Solution tests still pass: `dotnet test rewise.sln` (Docker running) — e7f8f6f
 
 #### Manual
 
-- [x] 1.7 Visual Studio 2022 opens `rewise.sln` and shows no `web/` files under the `rewise` project
+- [x] 1.7 Visual Studio 2022 opens `rewise.sln` and shows no `web/` files under the `rewise` project — e7f8f6f
 
 ### Phase 2: Health through the proxy, plus quality
 
 #### Automated
 
-- [ ] 2.1 Unit tests pass, including the health service spec: `npm test -- --watch=false` in `web/`
-- [ ] 2.2 Lint passes: `npm run lint` in `web/`
-- [ ] 2.3 Production build passes: `npm run build` in `web/`
-- [ ] 2.4 No high or critical advisories in runtime dependencies: `npm audit --omit=dev --audit-level=high` in `web/`
-- [ ] 2.5 API untouched apart from the exclusion: `git diff --stat` shows no change to `Program.cs`
+- [x] 2.1 Unit tests pass, including the health service spec: `npm test -- --watch=false` in `web/`
+- [x] 2.2 Lint passes: `npm run lint` in `web/`
+- [x] 2.3 Production build passes: `npm run build` in `web/`
+- [x] 2.4 No high or critical advisories in runtime dependencies: `npm audit --omit=dev --audit-level=high` in `web/`
+- [x] 2.5 API untouched apart from the exclusion: `git diff --stat` shows no change to `Program.cs`
 
 #### Manual
 
-- [ ] 2.6 With the API running from VS (`http` profile) and `npm start` in `web/`, `http://localhost:4200` shows "API ok", and the browser's network tab shows `/health` requested from `localhost:4200` (same origin, no CORS error)
-- [ ] 2.7 With the API stopped, reloading shows "API unreachable" (not a blank page or an unhandled error in the console)
-- [ ] 2.8 While the request is pending (for example, with network throttling), "Checking API…" is visible
+- [x] 2.6 With the API running from VS (`http` profile) and `npm start` in `web/`, `http://localhost:4200` shows "API ok", and the browser's network tab shows `/health` requested from `localhost:4200` (same origin, no CORS error)
+- [x] 2.7 With the API stopped, reloading shows "API unreachable" (not a blank page or an unhandled error in the console)
+- [x] 2.8 While the request is pending (for example, with network throttling), "Checking API…" is visible
 
 ### Phase 3: Documentation
 
