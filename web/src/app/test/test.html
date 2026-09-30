@@ -4,7 +4,7 @@
     <p><a routerLink="/">Back to your library</a></p>
   } @else {
     @if (test(); as session) {
-      <h2>{{ session.articleTitle ?? 'Test' }}</h2>
+      <h2>{{ session.articleTitle ?? 'Cross-library session' }}</h2>
 
       @if (current(); as question) {
         <p class="progress">Question {{ index() + 1 }} of {{ session.questions.length }}</p>

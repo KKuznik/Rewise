@@ -1,6 +1,6 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, timeout } from 'rxjs';
+import { Observable, map, timeout } from 'rxjs';
 
 import { API_TIMEOUT_MS } from '../auth/auth';
 
@@ -22,7 +22,7 @@ export interface TestQuestion {
   answer: TestAnswer | null;
 }
 
-/** POST /api/articles/{id}/tests and GET /api/tests/{id}. */
+/** POST /api/articles/{id}/tests, POST /api/sessions and GET /api/tests/{id}. */
 export interface TestSession {
   id: string;
   /** Null for a cross-library session. */
@@ -60,6 +60,42 @@ export function startTestFailure(error: unknown): StartTestFailure {
   return { message: 'Could not start the test. Try again.' };
 }
 
+/** GET /api/sessions/open when a session is open (otherwise 204). */
+interface OpenSession {
+  id: string;
+}
+
+/** The counters of a 409 from POST /api/sessions when the pool is below the threshold. */
+interface SessionShortage {
+  requiredQuestions: number;
+  availableQuestions: number;
+  missingQuestions: number;
+  articlesAwaitingFirstTest: number;
+}
+
+function isSessionShortage(body: unknown): body is SessionShortage {
+  return typeof body === 'object' && body !== null && typeof (body as Partial<SessionShortage>).missingQuestions === 'number';
+}
+
+/** Maps an error of Tests.startSession: 409 with the pool counters (too little material), another 409 or anything else. */
+export function startSessionFailure(error: unknown): { message: string } {
+  if (error instanceof HttpErrorResponse && error.status === 409) {
+    const body: unknown = error.error;
+    if (isSessionShortage(body)) {
+      const shortage = `A session needs ${body.requiredQuestions} questions; you have ${body.availableQuestions} (${body.missingQuestions} missing).`;
+      const awaiting = body.articlesAwaitingFirstTest;
+      return {
+        message:
+          awaiting > 0
+            ? `${shortage} Finish the first test of ${awaiting} ${awaiting === 1 ? 'article' : 'articles'} to add their questions.`
+            : shortage,
+      };
+    }
+    return { message: 'The session could not start right now. Reload the page and try again.' };
+  }
+  return { message: 'Could not start the session. Try again.' };
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -71,6 +107,19 @@ export class Tests {
     return this.http
       .post<TestSession>(`/api/articles/${encodeURIComponent(articleId)}/tests`, null)
       .pipe(timeout(API_TIMEOUT_MS));
+  }
+
+  /** Starts a cross-library session (FR-009), or returns the one still open. */
+  startSession(): Observable<TestSession> {
+    return this.http.post<TestSession>('/api/sessions', null).pipe(timeout(API_TIMEOUT_MS));
+  }
+
+  /** The id of the account's unfinished session, or null when there is none (204). */
+  openSession(): Observable<string | null> {
+    return this.http.get<OpenSession | null>('/api/sessions/open').pipe(
+      timeout(API_TIMEOUT_MS),
+      map((session) => session?.id ?? null),
+    );
   }
 
   get(testId: string): Observable<TestSession> {

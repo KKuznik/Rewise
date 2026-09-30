@@ -2,7 +2,7 @@ import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
-import { AnswerResult, TestSession, Tests, startTestFailure } from './tests';
+import { AnswerResult, TestSession, Tests, startSessionFailure, startTestFailure } from './tests';
 
 const ARTICLE_ID = '11111111-1111-1111-1111-111111111111';
 const TEST_ID = '22222222-2222-2222-2222-222222222222';
@@ -76,6 +76,37 @@ describe('Tests', () => {
 
     expect(received).toEqual(result);
   });
+
+  it('startSession posts to the sessions endpoint and emits the session', () => {
+    let id: string | undefined;
+
+    service.startSession().subscribe((test) => (id = test.id));
+    const req = httpTesting.expectOne('/api/sessions');
+    expect(req.request.method).toBe('POST');
+    req.flush({ ...session, articleId: null, articleTitle: null, isPostAdd: false }, { status: 201, statusText: 'Created' });
+
+    expect(id).toBe(TEST_ID);
+  });
+
+  it('openSession emits the id of the open session', () => {
+    let id: string | null | undefined;
+
+    service.openSession().subscribe((value) => (id = value));
+    const req = httpTesting.expectOne('/api/sessions/open');
+    expect(req.request.method).toBe('GET');
+    req.flush({ id: TEST_ID });
+
+    expect(id).toBe(TEST_ID);
+  });
+
+  it('openSession emits null on 204', () => {
+    let id: string | null | undefined;
+
+    service.openSession().subscribe((value) => (id = value));
+    httpTesting.expectOne('/api/sessions/open').flush(null, { status: 204, statusText: 'No Content' });
+
+    expect(id).toBeNull();
+  });
 });
 
 describe('startTestFailure', () => {
@@ -97,5 +128,62 @@ describe('startTestFailure', () => {
 
   it('asks to try again on an error that is not an HTTP answer (a timeout)', () => {
     expect(startTestFailure(new Error('Timeout'))).toEqual({ message: 'Could not start the test. Try again.' });
+  });
+});
+
+describe('startSessionFailure', () => {
+  const shortage = (articlesAwaitingFirstTest: number) =>
+    new HttpErrorResponse({
+      status: 409,
+      statusText: 'Conflict',
+      error: {
+        status: 409,
+        detail: 'A session needs 10 questions; the library has 4 (6 missing).',
+        requiredQuestions: 10,
+        availableQuestions: 4,
+        missingQuestions: 6,
+        articlesAwaitingFirstTest,
+      },
+    });
+
+  it('says how many questions are missing on a 409 with the counters', () => {
+    expect(startSessionFailure(shortage(0))).toEqual({
+      message: 'A session needs 10 questions; you have 4 (6 missing).',
+    });
+  });
+
+  it('adds the articles waiting for their first test (one article)', () => {
+    expect(startSessionFailure(shortage(1))).toEqual({
+      message:
+        'A session needs 10 questions; you have 4 (6 missing). Finish the first test of 1 article to add their questions.',
+    });
+  });
+
+  it('adds the articles waiting for their first test (several articles)', () => {
+    expect(startSessionFailure(shortage(3))).toEqual({
+      message:
+        'A session needs 10 questions; you have 4 (6 missing). Finish the first test of 3 articles to add their questions.',
+    });
+  });
+
+  it('asks for a reload on a 409 without the counters (a lost race)', () => {
+    const error = new HttpErrorResponse({
+      status: 409,
+      statusText: 'Conflict',
+      error: { status: 409, detail: 'Another session started at the same time; reload the library and try again.' },
+    });
+    expect(startSessionFailure(error)).toEqual({
+      message: 'The session could not start right now. Reload the page and try again.',
+    });
+  });
+
+  it.each([500, 0])('asks to try again on status %d', (status) => {
+    expect(startSessionFailure(new HttpErrorResponse({ status, statusText: 'Error' }))).toEqual({
+      message: 'Could not start the session. Try again.',
+    });
+  });
+
+  it('asks to try again on an error that is not an HTTP answer (a timeout)', () => {
+    expect(startSessionFailure(new Error('Timeout'))).toEqual({ message: 'Could not start the session. Try again.' });
   });
 });

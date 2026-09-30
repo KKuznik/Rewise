@@ -11,6 +11,19 @@
 
   <p><a class="add-article" routerLink="/articles/new">Add article</a></p>
 
+  <div class="session">
+    @if (openSessionId(); as sessionId) {
+      <a class="session-link" [routerLink]="['/tests', sessionId]">Continue session</a>
+    } @else {
+      <button type="button" class="start-session" (click)="startSession()" [disabled]="sessionStarting()">
+        {{ sessionStarting() ? 'Starting…' : 'Start session' }}
+      </button>
+    }
+    @if (sessionError(); as message) {
+      <p class="form-error" role="alert">{{ message }}</p>
+    }
+  </div>
+
   @if (articlesFailed()) {
     <p class="form-error" role="alert">Could not load your articles.</p>
   } @else if (articleList(); as list) {

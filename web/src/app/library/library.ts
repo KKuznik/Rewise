@@ -7,7 +7,7 @@ import { timeout } from 'rxjs';
 
 import { ArticleStatus, ArticleSummary, Articles } from '../articles/articles';
 import { API_TIMEOUT_MS, Auth } from '../auth/auth';
-import { Tests, startTestFailure } from '../tests/tests';
+import { Tests, startSessionFailure, startTestFailure } from '../tests/tests';
 
 interface Me {
   email: string;
@@ -45,6 +45,10 @@ export class Library implements OnInit {
   protected readonly starting = signal<ReadonlySet<string>>(new Set());
   /** A failed start's message, shown under that article's row. */
   protected readonly startErrors = signal<Readonly<Record<string, string>>>({});
+  /** The account's unfinished cross-library session; null when there is none or it could not be read. */
+  protected readonly openSessionId = signal<string | null>(null);
+  protected readonly sessionStarting = signal(false);
+  protected readonly sessionError = signal<string | null>(null);
 
   ngOnInit(): void {
     this.http.get<Me>('/api/me').pipe(timeout(API_TIMEOUT_MS)).subscribe({
@@ -52,6 +56,33 @@ export class Library implements OnInit {
       error: () => this.loadFailed.set(true),
     });
     this.loadArticles();
+    // A failed read just leaves "Start session": the POST resumes an open session anyway.
+    this.tests.openSession().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (id) => this.openSessionId.set(id),
+      error: () => this.openSessionId.set(null),
+    });
+  }
+
+  /** Starts a cross-library session (or gets the one still open) and moves to it (FR-009). */
+  startSession(): void {
+    this.sessionStarting.set(true);
+    this.sessionError.set(null);
+    this.tests
+      .startSession()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (session) =>
+          void this.router.navigateByUrl(`/tests/${session.id}`).then((navigated) => {
+            // A navigation a guard rejects keeps the page: give the button back.
+            if (!navigated) {
+              this.sessionStarting.set(false);
+            }
+          }),
+        error: (error: unknown) => {
+          this.sessionStarting.set(false);
+          this.sessionError.set(startSessionFailure(error).message);
+        },
+      });
   }
 
   /** Starts the article's test (or gets the one still open) and moves to it. */

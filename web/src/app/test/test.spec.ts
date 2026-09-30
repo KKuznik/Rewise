@@ -218,6 +218,31 @@ describe('Test', () => {
     expect(el().textContent).not.toContain('does not affect');
   });
 
+  it('names a session without an article and shows its result with a link to the library', async () => {
+    await load(
+      session({
+        articleId: null,
+        articleTitle: null,
+        isPostAdd: false,
+        completedAt: '2026-09-30T10:05:00Z',
+        correctCount: 2,
+        incorrectCount: 1,
+        questions: [
+          question(1, { selectedOptionIndex: 0, isCorrect: true, correctOptionIndex: 0 }),
+          question(2, { selectedOptionIndex: 1, isCorrect: false, correctOptionIndex: 0 }),
+          question(3, { selectedOptionIndex: 2, isCorrect: true, correctOptionIndex: 2 }),
+        ],
+      }),
+    );
+
+    expect(text('h2')).toBe('Cross-library session');
+    expect(text('.result')).toBe('2 correct, 1 incorrect');
+    expect(el().textContent).not.toContain('does not affect');
+    const back = el().querySelector('a');
+    expect(back?.textContent).toBe('Back to your library');
+    expect(back?.getAttribute('href')).toBe('/');
+  });
+
   it('shows "Test not found" with a link to the library on 404', async () => {
     httpTesting.expectOne(URL).flush(null, { status: 404, statusText: 'Not Found' });
     await fixture.whenStable();

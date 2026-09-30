@@ -213,6 +213,7 @@ Fundamenty poniżej zakładają ten stan i NIE stawiają tych warstw od nowa.
   - Proporcja miejsc dla pytań słabszych i opanowanych (Otwarte pytanie 2) — Owner: autor. Block: no.
 - **Risk:** Rdzeń logiki biznesowej; każde zapytanie zasilające dobór filtruje odpowiedzi „po dodaniu” — pominięcie filtra nie rzuca błędu, tylko po cichu psuje sygnał, więc wymaga testu, nie przeglądu.
 - **Uwaga z S-03 (impl-review F3):** `is_post_add = true` oznacza **pierwszy test artykułu**, niezależnie od tego, kiedy go zrobiono (decyzja autora z planu S-03) — pierwszy test zrobiony tydzień po dodaniu też nie zasila doboru. Dobór w S-06 filtruje `answers.is_post_add = false` i przyjmuje tę definicję; zmiana na okno czasowe byłaby nową decyzją, a nie odtworzeniem wartości dla zapisanych już odpowiedzi.
+- **Uwaga z S-05:** pula sesji obejmuje wyłącznie pytania artykułów `Ready` z **ukończonym** testem post-add — świeżo dodany artykuł wchodzi do sesji dopiero po pierwszym teście. Punktem podmiany jest `ISessionQuestionSelector` (`Sessions/`, dziś `RandomSessionQuestionSelector`): S-06 dostarcza nową implementację, a start sesji, próg (`Sessions:QuestionCount`) i zapis pytań na pozycjach w kolejności selektora zostają bez zmian.
 - **Status:** proposed
 
 ### S-07: Wyłączenie artykułu z losowania
@@ -245,7 +246,7 @@ Fundamenty poniżej zakładają ten stan i NIE stawiają tych warstw od nowa.
 ## Open Roadmap Questions
 
 1. **Przypomnienia o sesji** — nie są ani wymaganiem, ani jawną granicą zakresu. Produkt obiecuje okresowe sprawdzanie się, ale nic nie inicjuje tego momentu poza decyzją użytkownika. — Owner: autor. Block: roadmap-wide (nie blokuje planowania, ale wprost dotyka kryterium głównego).
-2. **Konkretne liczby w regule doboru** — stała liczba pytań w sesji oraz stała proporcja miejsc dla pytań słabszych i opanowanych. — Owner: autor, do ustalenia przy implementacji. Block: S-05, S-06 (nieblokujące).
+2. **Konkretne liczby w regule doboru** — stała liczba pytań w sesji oraz stała proporcja miejsc dla pytań słabszych i opanowanych. **Częściowo rozstrzygnięte w S-05:** sesja ma 10 pytań (`Sessions:QuestionCount`, konfigurowalne); proporcja miejsc zostaje otwarta dla S-06. — Owner: autor, do ustalenia przy implementacji. Block: S-06 (nieblokujące).
 3. **Trwałe usuwanie artykułu** — MVP oferuje wyłącznie wyłączenie z losowania. Czy i kiedy potrzebne jest twarde usunięcie danych. — Owner: autor. Block: —.
 4. **Wskazanie błędnych pytań po sesji** — świadomie odłożone; podsumowanie w v1 to sam licznik. Do rewizji po pierwszym miesiącu używania. — Owner: autor. Block: —.
 5. **Wdrożenie pod publicznym adresem** — rozstrzygnięte w `context/foundation/infrastructure.md` (Azure Container Apps na istniejącej subskrypcji autora, baza na Neon Free — aktualizacja 2026-09-28); odłożone do fazy końcowej. Zostaje na liście do czasu aktualizacji PRD. — Owner: autor. Block: F-01 (tylko wykonanie).
@@ -253,7 +254,7 @@ Fundamenty poniżej zakładają ten stan i NIE stawiają tych warstw od nowa.
 7. **Granica skalowania reguły** — przy bardzo dużej bibliotece pytania opanowane wracałyby zbyt rzadko. Obserwacja, nie decyzja. — Owner: autor. Block: —.
 8. **Brak historyjki dla sesji przekrojowej** — kroki 5–7 mają FR-009 / FR-010 / FR-011, ale nie mają historyjki z blokiem Given/When/Then. — Owner: autor. Block: S-05, S-06 (nieblokujące; warto domknąć przed ich planowaniem).
 9. **Mierzalne progi dla wymagań niefunkcjonalnych** — „oznaka postępu” i „bez zauważalnej zwłoki” są jakościowe. — Owner: autor, do ustalenia przy implementacji. Block: S-02, S-05 (nieblokujące).
-10. **Próg wejścia do sesji przekrojowej** — minimalna liczba pytań uprawniająca do sesji. — Owner: autor, do ustalenia przy implementacji. Block: S-05 (nieblokujące).
+10. ~~**Próg wejścia do sesji przekrojowej** — minimalna liczba pytań uprawniająca do sesji.~~ **Rozstrzygnięte w S-05:** próg = wielkość sesji = 10 pytań (`Sessions:QuestionCount`, konfigurowalne; brak drugiej wartości progu); poniżej progu `POST /api/sessions` zwraca 409 z liczbą brakujących pytań i artykułów czekających na pierwszy test. — Owner: autor. Block: —.
 11. ~~**Dostawca modelu językowego dla FR-007**~~ **Rozstrzygnięte w S-02:** OpenAI (`gpt-4o-mini`), za interfejsem `IQuestionGenerator`; do czasu klucza lokalnie generator przykładowy (`Generation:Generator=Sample`, tylko Development). — Owner: autor. Block: —.
 12. ~~**Limit generowania na konto**~~ **Rozstrzygnięte w S-02:** 20 zleceń generowania (dodanie albo ponowienie) na konto w ciągu 24 h (`Articles:DailyGenerationLimit`); ponad limit 429, zanim cokolwiek zostanie zapisane. Rate limiting per IP na `/api/auth/*` zostaje w F-01. — Owner: autor. Block: —.
 13. **Powrót na .NET 10** — projekt chwilowo na .NET 8 (VS 2022, decyzja 2026-09-28); wsparcie .NET 8 kończy się 2026-11-10. Kiedy i w jakim IDE wracamy? — Owner: autor. Block: F-01.

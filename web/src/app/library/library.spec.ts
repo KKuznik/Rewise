@@ -55,7 +55,13 @@ describe('Library', () => {
 
   const el = () => fixture.nativeElement as HTMLElement;
 
+  /** Every visit reads the open session; most specs have none. */
+  function noOpenSession(): void {
+    httpTesting.expectOne('/api/sessions/open').flush(null, { status: 204, statusText: 'No Content' });
+  }
+
   it('shows the account email and the empty state', async () => {
+    noOpenSession();
     httpTesting.expectOne('/api/me').flush({ email: 'me@example.test' });
     httpTesting.expectOne('/api/articles').flush([]);
     await fixture.whenStable();
@@ -65,6 +71,7 @@ describe('Library', () => {
   });
 
   it('links to adding an article', async () => {
+    noOpenSession();
     httpTesting.expectOne('/api/me').flush({ email: 'me@example.test' });
     httpTesting.expectOne('/api/articles').flush([]);
     await fixture.whenStable();
@@ -75,6 +82,7 @@ describe('Library', () => {
   });
 
   it('lists the articles with a link and a status each', async () => {
+    noOpenSession();
     httpTesting.expectOne('/api/me').flush({ email: 'me@example.test' });
     httpTesting.expectOne('/api/articles').flush([
       articleSummary('a2', 'Generating', { title: 'Second', createdAt: '2026-09-30T11:00:00Z' }),
@@ -94,6 +102,7 @@ describe('Library', () => {
   const text = (node: Element | null | undefined) => node?.textContent?.replace(/\s+/g, ' ').trim();
 
   async function load(articles: ArticleSummary[]): Promise<Element[]> {
+    noOpenSession();
     httpTesting.expectOne('/api/me').flush({ email: 'me@example.test' });
     httpTesting.expectOne('/api/articles').flush(articles);
     await fixture.whenStable();
@@ -211,6 +220,7 @@ describe('Library', () => {
   });
 
   it('shows an error when the articles cannot be loaded', async () => {
+    noOpenSession();
     httpTesting.expectOne('/api/me').flush({ email: 'me@example.test' });
     httpTesting.expectOne('/api/articles').flush(null, { status: 500, statusText: 'Server Error' });
     await fixture.whenStable();
@@ -220,6 +230,7 @@ describe('Library', () => {
   });
 
   it('shows an error when the account cannot be loaded', async () => {
+    noOpenSession();
     httpTesting.expectOne('/api/me').flush(null, { status: 500, statusText: 'Server Error' });
     httpTesting.expectOne('/api/articles').flush([]);
     await fixture.whenStable();
@@ -227,7 +238,123 @@ describe('Library', () => {
     expect(el().querySelector('[role="alert"]')?.textContent).toContain('Could not load your account');
   });
 
+  async function loadWithSession(openSession: { id: string } | null): Promise<void> {
+    httpTesting.expectOne('/api/me').flush({ email: 'me@example.test' });
+    httpTesting.expectOne('/api/articles').flush([]);
+    if (openSession === null) {
+      noOpenSession();
+    } else {
+      httpTesting.expectOne('/api/sessions/open').flush(openSession);
+    }
+    await fixture.whenStable();
+  }
+
+  const sessionButton = () => el().querySelector<HTMLButtonElement>('button.start-session');
+
+  function conflict(body: object | null): void {
+    httpTesting.expectOne('/api/sessions').flush(body, { status: 409, statusText: 'Conflict' });
+  }
+
+  it('offers "Start session" when no session is open, even with no articles', async () => {
+    await loadWithSession(null);
+
+    expect(text(sessionButton())).toBe('Start session');
+    expect(el().querySelector('a.session-link')).toBeNull();
+    expect(el().querySelector('.empty')).not.toBeNull();
+  });
+
+  it('links "Continue session" to the open session without starting one', async () => {
+    await loadWithSession({ id: TEST_ID });
+
+    const link = el().querySelector('a.session-link');
+    expect(text(link)).toBe('Continue session');
+    expect(link?.getAttribute('href')).toBe(`/tests/${TEST_ID}`);
+    expect(sessionButton()).toBeNull();
+    httpTesting.expectNone('/api/sessions');
+  });
+
+  it('offers "Start session" when the open session cannot be read', async () => {
+    httpTesting.expectOne('/api/me').flush({ email: 'me@example.test' });
+    httpTesting.expectOne('/api/articles').flush([]);
+    httpTesting.expectOne('/api/sessions/open').flush(null, { status: 500, statusText: 'Server Error' });
+    await fixture.whenStable();
+
+    expect(text(sessionButton())).toBe('Start session');
+    expect(el().querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('starts the session and moves to it', async () => {
+    await loadWithSession(null);
+
+    sessionButton()?.click();
+    fixture.detectChanges();
+    expect(sessionButton()?.disabled).toBe(true);
+    expect(text(sessionButton())).toBe('Starting…');
+
+    const start = httpTesting.expectOne('/api/sessions');
+    expect(start.request.method).toBe('POST');
+    start.flush({ id: TEST_ID }, { status: 201, statusText: 'Created' });
+    await fixture.whenStable();
+
+    expect(navigate).toHaveBeenCalledWith(`/tests/${TEST_ID}`);
+  });
+
+  it('gives the session button back when the navigation is rejected', async () => {
+    navigate.mockResolvedValue(false);
+    await loadWithSession(null);
+
+    sessionButton()?.click();
+    httpTesting.expectOne('/api/sessions').flush({ id: TEST_ID }, { status: 201, statusText: 'Created' });
+    await fixture.whenStable();
+
+    expect(sessionButton()?.disabled).toBe(false);
+    expect(text(sessionButton())).toBe('Start session');
+  });
+
+  it('shows how much material is missing on a 409 and gives the button back', async () => {
+    await loadWithSession(null);
+
+    sessionButton()?.click();
+    conflict({
+      status: 409,
+      requiredQuestions: 10,
+      availableQuestions: 5,
+      missingQuestions: 5,
+      articlesAwaitingFirstTest: 1,
+    });
+    await fixture.whenStable();
+
+    expect(text(el().querySelector('.session [role="alert"]'))).toBe(
+      'A session needs 10 questions; you have 5 (5 missing). Finish the first test of 1 article to add their questions.',
+    );
+    expect(sessionButton()?.disabled).toBe(false);
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('shows a generic message when the session cannot start and gives the button back', async () => {
+    await loadWithSession(null);
+
+    sessionButton()?.click();
+    httpTesting.expectOne('/api/sessions').flush(null, { status: 500, statusText: 'Server Error' });
+    await fixture.whenStable();
+
+    expect(text(el().querySelector('.session [role="alert"]'))).toBe('Could not start the session. Try again.');
+    expect(sessionButton()?.disabled).toBe(false);
+
+    // A second try clears the old message while it waits.
+    sessionButton()?.click();
+    fixture.detectChanges();
+    expect(el().querySelector('.session [role="alert"]')).toBeNull();
+    conflict({ status: 409, detail: 'Another session started at the same time; reload the library and try again.' });
+    await fixture.whenStable();
+
+    expect(text(el().querySelector('.session [role="alert"]'))).toBe(
+      'The session could not start right now. Reload the page and try again.',
+    );
+  });
+
   it('logs out and goes to /login', async () => {
+    noOpenSession();
     httpTesting.expectOne('/api/me').flush({ email: 'me@example.test' });
     httpTesting.expectOne('/api/articles').flush([]);
     await fixture.whenStable();

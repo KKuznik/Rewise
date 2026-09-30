@@ -13,6 +13,18 @@
   font: inherit;
 }
 
+.session {
+  margin: 1rem 0;
+}
+
+.session button {
+  font: inherit;
+}
+
+.session .form-error {
+  margin: 0.5rem 0 0;
+}
+
 .empty {
   color: #555;
 }
