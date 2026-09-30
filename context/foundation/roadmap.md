@@ -46,7 +46,7 @@ Wartościowe artykuły trafiają do zakładek i tam zostają; po kilku tygodniac
 | S-02 | article-paste-question-generation | użytkownik wkleja artykuł i po wygenerowaniu w tle widzi pytania do niego            | S-01          | US-01, FR-004, FR-007, FR-003 | in-progress |
 | S-03 | post-add-article-test             | użytkownik od razu po dodaniu przechodzi test do artykułu i widzi wynik              | S-02          | US-01, FR-008               | done |
 | S-04 | article-library-list              | użytkownik przegląda listę artykułów i uruchamia test do wybranego                   | S-03          | FR-005, FR-008              | done |
-| S-05 | cross-library-session             | użytkownik jednym przyciskiem uruchamia sesję z całej biblioteki i widzi licznik wyników | S-03       | FR-009, FR-010              | in-progress |
+| S-05 | cross-library-session             | użytkownik jednym przyciskiem uruchamia sesję z całej biblioteki i widzi licznik wyników | S-03       | FR-009, FR-010              | done |
 | S-06 | adaptive-question-selection       | użytkownik w kolejnej sesji dostaje pytania dobrane według swojej historii odpowiedzi | S-05          | FR-011                      | proposed |
 | S-07 | exclude-article-from-draw         | użytkownik wyłącza artykuł z losowania, zachowując historię odpowiedzi               | S-04, S-05    | FR-006                      | proposed |
 
@@ -199,7 +199,7 @@ Fundamenty poniżej zakładają ten stan i NIE stawiają tych warstw od nowa.
   - Czy zimny start przy wejściu do sesji mieści się w „bez zauważalnej zwłoki”? Rozstrzyga pomiar z F-01. — Owner: autor. Block: no.
 - **Risk:** Dobór na tym etapie jest losowy — celowo, żeby przepływ kroków 5–7 zadziałał przed regułą; reguła z historii dochodzi w S-06 i podmienia tylko sposób wyboru pytań, nie sesję.
 - **Uwaga z S-02 (impl-review F5):** pytania sesji — jak w S-03 — bez `correctOptionIndex` w odpowiedzi API; ocena po stronie serwera.
-- **Status:** in-progress
+- **Status:** done
 
 ### S-06: Dobór pytań według historii odpowiedzi
 
@@ -281,3 +281,4 @@ Fundamenty poniżej zakładają ten stan i NIE stawiają tych warstw od nowa.
 - **S-01: użytkownik zakłada konto, loguje się, wylogowuje i po zalogowaniu widzi swoją (pustą) bibliotekę.** — Archived 2026-09-29 → `context/archive/2026-09-29-account-registration-and-login/`. Lesson: Bypassing the account barrier needs a written justification (`context/foundation/lessons.md`).
 - **S-03: użytkownik zaraz po wygenerowaniu pytań przechodzi test do tego artykułu i widzi wynik, a jego odpowiedzi są zapisane jako niezasilające doboru pytań.** — Archived 2026-09-30 → `context/archive/2026-09-30-post-add-article-test/`. Lesson: —.
 - **S-04: użytkownik przegląda listę swoich artykułów i uruchamia test złożony z pytań do wybranego artykułu.** — Archived 2026-09-30 → `context/archive/2026-09-30-article-library-list/`. Lesson: —.
+- **S-05: użytkownik jednym przyciskiem uruchamia sesję o stałej liczbie pytań z całej biblioteki (albo dostaje komunikat, ile materiału brakuje) i po zakończeniu widzi liczbę odpowiedzi poprawnych i błędnych.** — Archived 2026-09-30 → `context/archive/2026-09-30-cross-library-session/`. Lesson: —.
