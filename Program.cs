@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 using Microsoft.OpenApi;
 using rewise.Api;
 using rewise.Articles;
@@ -89,6 +90,10 @@ else
     builder.Services.AddOptions<OpenAiOptions>()
         .BindConfiguration(OpenAiOptions.SectionName)
         .ValidateDataAnnotations()
+        // A model call that outlives the lease would let the article be picked up again while it is still running.
+        .Validate<IOptions<GenerationOptions>>(
+            (openAi, generation) => openAi.TimeoutSeconds < generation.Value.LeaseMinutes * 60,
+            "'OpenAI:TimeoutSeconds' must be shorter than 'Generation:LeaseMinutes'.")
         .ValidateOnStart();
     builder.Services.AddSingleton<IQuestionGenerator, OpenAiQuestionGenerator>();
 }

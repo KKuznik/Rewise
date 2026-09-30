@@ -28,6 +28,10 @@ public sealed class Article : IAccountOwned
     public DateTimeOffset UpdatedAt { get; set; }
 
     public List<Question> Questions { get; set; } = [];
+
+    // Postgres xmin as an optimistic concurrency token: two generation workers (or a worker and a manual retry)
+    // that load the same article cannot both save it; the second gets DbUpdateConcurrencyException.
+    public uint Version { get; set; }
 }
 
 // Stored as a string, so the column reads the same in the database as in code.

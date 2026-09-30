@@ -193,7 +193,17 @@ public static class ArticleEndpoints
             RequestedAt = now,
         });
 
-        await db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // The article changed since it was read (a concurrent retry, or the worker): nothing is saved.
+            return TypedResults.Problem(
+                detail: "The article changed while retrying; reload it and try again.",
+                statusCode: StatusCodes.Status409Conflict);
+        }
 
         return TypedResults.Accepted($"/api/articles/{article.Id}");
     }

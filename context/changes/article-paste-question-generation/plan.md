@@ -389,15 +389,15 @@ Nowa migracja `AddArticles` tylko dodaje tabele; uruchamiana osobnym krokiem `do
 
 #### Automated
 
-- [x] 4.1 Testy frontendu przechodzą: `cd web && npm test -- --watch=false`
-- [x] 4.2 Lint czysty: `cd web && npm run lint`
-- [x] 4.3 Build frontendu: `cd web && npm run build`
-- [x] 4.4 Testy backendu nadal przechodzą: `dotnet test rewise.sln`
+- [x] 4.1 Testy frontendu przechodzą: `cd web && npm test -- --watch=false` — ecedd43
+- [x] 4.2 Lint czysty: `cd web && npm run lint` — ecedd43
+- [x] 4.3 Build frontendu: `cd web && npm run build` — ecedd43
+- [x] 4.4 Testy backendu nadal przechodzą: `dotnet test rewise.sln` — ecedd43
 
 #### Manual
 
-- [x] 4.5 Pełny przepływ w przeglądarce (`npm start` + API z VS): biblioteka → Add article → wklejenie → etapy statusu → pytania z zaznaczoną odpowiedzią
-- [x] 4.6 Zamknięcie karty w trakcie generowania i powrót przez listę w bibliotece pokazuje gotowe pytania
-- [x] 4.7 Za długi tekst i przekroczony limit dzienny dają czytelne komunikaty, a artykuł nie powstaje
+- [x] 4.5 Pełny przepływ w przeglądarce (`npm start` + API z VS): biblioteka → Add article → wklejenie → etapy statusu → pytania z zaznaczoną odpowiedzią — ecedd43
+- [x] 4.6 Zamknięcie karty w trakcie generowania i powrót przez listę w bibliotece pokazuje gotowe pytania — ecedd43
+- [x] 4.7 Za długi tekst i przekroczony limit dzienny dają czytelne komunikaty, a artykuł nie powstaje — ecedd43
 - [ ] 4.8 Artykuł w `Failed` (np. zły klucz) → „Try again” po poprawieniu klucza kończy w `Ready`
-- [x] 4.9 Drugie konto nie widzi artykułu pierwszego na liście ani pod jego adresem
+- [x] 4.9 Drugie konto nie widzi artykułu pierwszego na liście ani pod jego adresem — ecedd43

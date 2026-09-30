@@ -60,6 +60,8 @@ public class RewiseDbContext : IdentityUserContext<Account, Guid>
         {
             article.Property(a => a.Title).HasMaxLength(200);
             article.Property(a => a.GenerationStatus).HasConversion<string>();
+            // A uint row version maps to the xmin system column in Npgsql: no real column, no DDL.
+            article.Property(a => a.Version).IsRowVersion();
             // The generation worker picks the oldest queued (or stale generating) article.
             article.HasIndex(a => new { a.GenerationStatus, a.UpdatedAt });
             // Articles are never deleted in the MVP (FR-006 excludes, it does not delete).

@@ -70,7 +70,7 @@ public sealed class GenerationProcessorTests(ApiFactory api) : IClassFixture<Api
         var requeued = await LoadAsync(owner, id);
         Assert.Equal(GenerationStatus.Queued, requeued.GenerationStatus);
         Assert.Equal(1, requeued.GenerationAttempts);
-        Assert.Equal("Transient", requeued.GenerationError);
+        Assert.Null(requeued.GenerationError);
         Assert.Empty(await QuestionsAsync(owner, id));
 
         Assert.True(await Processor.ProcessNextAsync(CancellationToken.None));
@@ -146,7 +146,7 @@ public sealed class GenerationProcessorTests(ApiFactory api) : IClassFixture<Api
 
         var requeued = await LoadAsync(owner, id);
         Assert.Equal(GenerationStatus.Queued, requeued.GenerationStatus);
-        Assert.Equal("InvalidOutput", requeued.GenerationError);
+        Assert.Null(requeued.GenerationError);
 
         await DrainAsync();
 
@@ -213,6 +213,84 @@ public sealed class GenerationProcessorTests(ApiFactory api) : IClassFixture<Api
         Assert.Equal(ArticleContent, article.Content);
         Assert.Empty(await QuestionsAsync(owner, id));
         Assert.Equal(0, Fake.CallsFor(title));
+    }
+
+    [Fact]
+    public async Task A_failure_after_another_worker_finished_does_not_overwrite_ready()
+    {
+        var owner = await CreateAccountAsync();
+        var title = NewTitle();
+        var id = await SeedArticleAsync(owner, title);
+        // While this worker waits for the model, another one finishes the same article.
+        Fake.Script(title, () =>
+        {
+            FinishAsAnotherWorker(owner, id);
+            return FakeQuestionGenerator.Fail(QuestionGenerationErrorCategory.Transient)();
+        });
+
+        Assert.True(await Processor.ProcessNextAsync(CancellationToken.None));
+
+        var article = await LoadAsync(owner, id);
+        Assert.Equal(GenerationStatus.Ready, article.GenerationStatus);
+        Assert.Null(article.GenerationError);
+        Assert.Equal(3, (await QuestionsAsync(owner, id)).Count);
+    }
+
+    [Fact]
+    public async Task A_success_after_another_worker_finished_keeps_the_first_set()
+    {
+        var owner = await CreateAccountAsync();
+        var title = NewTitle();
+        var id = await SeedArticleAsync(owner, title);
+        Fake.Script(title, () =>
+        {
+            FinishAsAnotherWorker(owner, id);
+            return FakeQuestionGenerator.ValidSet(5);
+        });
+
+        Assert.True(await Processor.ProcessNextAsync(CancellationToken.None));
+
+        var article = await LoadAsync(owner, id);
+        Assert.Equal(GenerationStatus.Ready, article.GenerationStatus);
+        Assert.Equal(3, (await QuestionsAsync(owner, id)).Count);
+    }
+
+    [Fact]
+    public void A_model_timeout_not_shorter_than_the_lease_stops_startup()
+    {
+        using var app = api.WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("Generation:Generator", GenerationOptions.OpenAiGenerator);
+            builder.UseSetting("Generation:LeaseMinutes", "2");
+            builder.UseSetting("OpenAI:TimeoutSeconds", "120");
+        });
+
+        var error = Assert.Throws<OptionsValidationException>(() => app.CreateClient());
+        Assert.Contains("LeaseMinutes", error.Message);
+    }
+
+    [Fact]
+    public async Task A_requeued_article_waits_for_the_retry_delay()
+    {
+        using var delayed = api.WithWebHostBuilder(builder => builder.UseSetting("Generation:RetryDelaySeconds", "30"));
+        var processor = delayed.Services.GetRequiredService<GenerationProcessor>();
+        var owner = await CreateAccountAsync();
+        var title = NewTitle();
+        var id = await SeedArticleAsync(owner, title, attempts: 1);
+
+        // Re-queued a moment ago: not picked up yet.
+        Assert.False(await processor.ProcessNextAsync(CancellationToken.None));
+        Assert.Equal(GenerationStatus.Queued, (await LoadAsync(owner, id)).GenerationStatus);
+
+        await using (var db = api.CreateContext(owner))
+        {
+            var article = await db.Articles.SingleAsync(a => a.Id == id);
+            article.UpdatedAt = DateTimeOffset.UtcNow.AddSeconds(-31);
+            await db.SaveChangesAsync();
+        }
+
+        Assert.True(await processor.ProcessNextAsync(CancellationToken.None));
+        Assert.Equal(GenerationStatus.Ready, (await LoadAsync(owner, id)).GenerationStatus);
     }
 
     [Fact]
@@ -362,6 +440,28 @@ public sealed class GenerationProcessorTests(ApiFactory api) : IClassFixture<Api
         db.Articles.Add(article);
         await db.SaveChangesAsync();
         return article.Id;
+    }
+
+    // A second worker completing the article with its own 3-question set. Synchronous: it runs inside a fake outcome.
+    private void FinishAsAnotherWorker(Guid accountId, Guid articleId)
+    {
+        using var db = api.CreateContext(accountId);
+        var article = db.Articles.Single(a => a.Id == articleId);
+        foreach (var (question, index) in FakeQuestionGenerator.ValidSet(3).Select((q, i) => (q, i)))
+        {
+            article.Questions.Add(new Question
+            {
+                Position = index + 1,
+                Text = question.Text,
+                Options = question.Options.ToList(),
+                CorrectOptionIndex = question.CorrectOptionIndex,
+                CreatedAt = DateTimeOffset.UtcNow,
+            });
+        }
+        article.GenerationStatus = GenerationStatus.Ready;
+        article.GenerationError = null;
+        article.UpdatedAt = DateTimeOffset.UtcNow;
+        db.SaveChanges();
     }
 
     private async Task<Article> LoadAsync(Guid accountId, Guid articleId)

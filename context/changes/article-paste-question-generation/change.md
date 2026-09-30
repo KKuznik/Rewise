@@ -1,7 +1,7 @@
 ---
 change_id: article-paste-question-generation
 title: Article paste question generation
-status: implementing
+status: impl_reviewed
 created: 2026-09-29
 updated: 2026-09-30
 archived_at: null

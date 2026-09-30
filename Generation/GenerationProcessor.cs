@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Npgsql;
 using rewise.Data;
 
 namespace rewise.Generation;
@@ -20,6 +21,7 @@ public sealed class GenerationProcessor(
         var settings = options.Value;
         var now = time.GetUtcNow();
         var staleBefore = now.AddMinutes(-settings.LeaseMinutes);
+        var retryAfter = now.AddSeconds(-settings.RetryDelaySeconds);
 
         // 1. Pick the next job, in a scope without an account.
         Guid articleId;
@@ -31,7 +33,8 @@ public sealed class GenerationProcessor(
                 // barrier-exception: worker picks the next job across accounts; reads only (Id, AccountId), all further work runs scoped to that account
                 .IgnoreQueryFilters()
                 .AsNoTracking()
-                .Where(a => a.GenerationStatus == GenerationStatus.Queued ||
+                .Where(a => (a.GenerationStatus == GenerationStatus.Queued &&
+                             (a.GenerationAttempts == 0 || a.UpdatedAt <= retryAfter)) ||
                             (a.GenerationStatus == GenerationStatus.Generating && a.GenerationStartedAt < staleBefore))
                 .OrderBy(a => a.UpdatedAt)
                 .ThenBy(a => a.Id)
@@ -51,7 +54,7 @@ public sealed class GenerationProcessor(
 
         // Loaded through the barrier: questions are only ever written under an article read as its owner.
         var article = await db.Articles.SingleOrDefaultAsync(a => a.Id == articleId, ct);
-        if (article is null || !IsClaimable(article, staleBefore))
+        if (article is null || !IsClaimable(article, staleBefore, retryAfter))
         {
             // Changed between the two queries (e.g. a manual retry); the next call sees the current state.
             return true;
@@ -69,7 +72,10 @@ public sealed class GenerationProcessor(
         article.GenerationStartedAt = now;
         article.GenerationAttempts++;
         article.UpdatedAt = now;
-        await db.SaveChangesAsync(ct);
+        if (!await TrySaveAsync(db, article, ct))
+        {
+            return true;
+        }
 
         // 3. Generate and validate; the article's content is only read, never changed.
         IReadOnlyList<GeneratedQuestion> questions;
@@ -110,14 +116,42 @@ public sealed class GenerationProcessor(
         article.UpdatedAt = completedAt;
 
         // One SaveChanges: the questions and Ready land together, stamped with the owner's account.
-        await db.SaveChangesAsync(ct);
+        // Not the caller's token: a paid answer is kept even while the host is stopping.
+        if (!await TrySaveAsync(db, article, CancellationToken.None))
+        {
+            return true;
+        }
         logger.LogInformation("Article {ArticleId} ready with {Count} questions (attempt {Attempt})",
             article.Id, questions.Count, article.GenerationAttempts);
         return true;
     }
 
-    private static bool IsClaimable(Article article, DateTimeOffset staleBefore) =>
-        article.GenerationStatus == GenerationStatus.Queued ||
+    // The article's row version (xmin) moved since it was loaded: another worker claimed or finished it, or the
+    // owner retried it. That writer's state stands; this job is dropped without overwriting it.
+    private const string QuestionPositionIndex = "ix_questions_article_id_position";
+
+    private async Task<bool> TrySaveAsync(RewiseDbContext db, Article article, CancellationToken ct)
+    {
+        try
+        {
+            await db.SaveChangesAsync(ct);
+            return true;
+        }
+        // EF inserts the new questions before it updates the article, so a set another worker already saved
+        // surfaces as the (article_id, position) unique index rather than the row version.
+        catch (Exception ex) when (ex is DbUpdateConcurrencyException ||
+                                   ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: QuestionPositionIndex })
+        {
+            logger.LogWarning("Article {ArticleId} was changed by another writer; this generation job is dropped", article.Id);
+            return false;
+        }
+    }
+
+    // A re-queued article (attempts > 0) waits RetryDelaySeconds, so a rate limit or a brief outage is not
+    // retried within milliseconds; a manual retry resets attempts and is picked up at once.
+    private static bool IsClaimable(Article article, DateTimeOffset staleBefore, DateTimeOffset retryAfter) =>
+        (article.GenerationStatus == GenerationStatus.Queued &&
+         (article.GenerationAttempts == 0 || article.UpdatedAt <= retryAfter)) ||
         (article.GenerationStatus == GenerationStatus.Generating && article.GenerationStartedAt < staleBefore);
 
     // 4. Transient/InvalidOutput with attempts left: back to Queued (one automatic retry by default).
@@ -128,7 +162,8 @@ public sealed class GenerationProcessor(
         var retry = category != QuestionGenerationErrorCategory.Permanent && article.GenerationAttempts < settings.MaxAttempts;
 
         article.GenerationStatus = retry ? GenerationStatus.Queued : GenerationStatus.Failed;
-        article.GenerationError = category.ToString();
+        // Only a final failure carries a category; a re-queued article reads as plain Queued (the log keeps the cause).
+        article.GenerationError = retry ? null : category.ToString();
         if (retry)
         {
             article.GenerationStartedAt = null;
@@ -136,7 +171,10 @@ public sealed class GenerationProcessor(
         article.UpdatedAt = time.GetUtcNow();
 
         // Not the caller's token: the outcome is recorded even while the host is stopping.
-        await db.SaveChangesAsync(CancellationToken.None);
+        if (!await TrySaveAsync(db, article, CancellationToken.None))
+        {
+            return;
+        }
         logger.LogWarning("Article {ArticleId} generation failed ({Category}, attempt {Attempt}); now {Status}",
             article.Id, category, article.GenerationAttempts, article.GenerationStatus);
     }

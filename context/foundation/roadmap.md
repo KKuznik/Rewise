@@ -91,6 +91,7 @@ Fundamenty poniżej zakładają ten stan i NIE stawiają tych warstw od nowa.
 - **Unknowns:**
   - Czy wybudzenie bazy Neon (usypia po 5 min) razem z zimnym startem kontenera mieści się w „bez zauważalnej zwłoki”? — Owner: autor. Block: no (rozstrzyga pomiar w tym kroku).
 - **Z S-02 (do planu F-01):** generowanie pytań działa dziś jako `GenerationWorker` (`BackgroundService`) w procesie API; F-01 dodaje punkt wejścia Container Apps Job, który woła ten sam `GenerationProcessor` (i wyłącza worker w API przez `Generation:WorkerEnabled=false`). Klucz modelu wchodzi jako sekret Container Apps `OpenAI__ApiKey` (`secretref`) razem z pierwszą rewizją — bez niego API z generatorem OpenAI nie startuje, a `Generation:Generator=Sample` jest poza Development odrzucany.
+- **Z S-02 impl-review (F6, przed publicznym adresem):** `GET /api/articles` nie ma paginacji ani limitu — dodać limit albo kursor, skoro rejestracja jest otwarta; `GenerationWorker` przy niedostępnej bazie loguje `LogError` z pełnym stosem co `PollIntervalSeconds` — dodać backoff albo dławienie powtarzanych błędów, zanim logi trafią do Log Analytics (próg 5 GB/mc).
 - **Risk:** Plan istnieje w `deploy-plan.md`, ale w chwili wdrożenia wymaga aktualizacji pod Neon i .NET 10. Przesunięcie na koniec oznacza, że problemy platformy (prywatny pakiet obrazu, pętla przekierowań, zimny start) wyjdą dopiero po zbudowaniu całego przepływu — mitygacją jest profil `full` w Compose z F-03, który uruchamia ten sam obraz lokalnie.
 - **Status:** deferred
 
@@ -168,6 +169,7 @@ Fundamenty poniżej zakładają ten stan i NIE stawiają tych warstw od nowa.
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** Pierwsza migracja tabeli odpowiedzi musi od razu nieść rozróżnienie odpowiedzi „po dodaniu” (`is_post_add`) — nie da się go odtworzyć później, a rollback obrazu nie cofa schematu; dlatego ten plasterek poprzedza wszystko, co zapisuje odpowiedzi.
+- **Uwaga z S-02 (impl-review F5):** `GET /api/articles/{id}` zwraca pytania razem z `correctOptionIndex` — to podgląd po wygenerowaniu. Pytania do testu muszą iść osobnym DTO bez poprawnej odpowiedzi, a odpowiedź jest oceniana po stronie serwera; nie używać ponownie endpointu szczegółów artykułu, bo poprawna odpowiedź trafi do przeglądarki przed udzieleniem odpowiedzi.
 - **Status:** proposed
 
 ### S-04: Lista artykułów i test do wybranego
@@ -181,6 +183,7 @@ Fundamenty poniżej zakładają ten stan i NIE stawiają tych warstw od nowa.
 - **Unknowns:** —
 - **Risk:** Mały, ale potrzebny: bez listy nie da się wskazać artykułu do testu ani wyłączyć go z losowania (uzasadnienie FR-005); odpowiedzi z tego testu, w odróżnieniu od S-03, zasilają historię.
 - **Uwaga z S-02:** minimalna lista już istnieje — biblioteka pokazuje artykuły z `GET /api/articles` (tytuł jako link do `/articles/:id` + status, od najnowszych). S-04 dokłada uruchamianie testu do wybranego artykułu i to, czego lista jeszcze nie ma, zamiast stawiać ją od nowa.
+- **Uwaga z S-02 (impl-review F9):** ekran `/articles/:id` czyta id raz z `snapshot`; jeśli S-04 doda nawigację z artykułu do artykułu, przejść na `paramMap` jako observable, bo Angular użyje ponownie komponentu i pokaże poprzedni artykuł.
 - **Status:** proposed
 
 ### S-05: Sesja przekrojowa jednym przyciskiem
@@ -195,6 +198,7 @@ Fundamenty poniżej zakładają ten stan i NIE stawiają tych warstw od nowa.
   - Liczba pytań w sesji i próg wejścia (Otwarte pytania 2 i 10) — Owner: autor. Block: no (plan może przyjąć wartości konfigurowalne i wpisać je przy implementacji).
   - Czy zimny start przy wejściu do sesji mieści się w „bez zauważalnej zwłoki”? Rozstrzyga pomiar z F-01. — Owner: autor. Block: no.
 - **Risk:** Dobór na tym etapie jest losowy — celowo, żeby przepływ kroków 5–7 zadziałał przed regułą; reguła z historii dochodzi w S-06 i podmienia tylko sposób wyboru pytań, nie sesję.
+- **Uwaga z S-02 (impl-review F5):** pytania sesji — jak w S-03 — bez `correctOptionIndex` w odpowiedzi API; ocena po stronie serwera.
 - **Status:** proposed
 
 ### S-06: Dobór pytań według historii odpowiedzi

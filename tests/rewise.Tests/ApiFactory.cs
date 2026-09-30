@@ -50,6 +50,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("OpenAI:ApiKey", "test-key-not-used");
         builder.UseSetting("OpenAI:Model", "test-model");
         builder.UseSetting("Generation:WorkerEnabled", "false");
+        // Processor tests run the automatic retry straight away; the delay itself has its own test.
+        builder.UseSetting("Generation:RetryDelaySeconds", "0");
         builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<IQuestionGenerator>();

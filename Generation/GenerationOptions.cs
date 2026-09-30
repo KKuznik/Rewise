@@ -27,6 +27,10 @@ public sealed class GenerationOptions : IValidatableObject
     [Range(1, 1440)]
     public int LeaseMinutes { get; set; } = 10;
 
+    // How long a re-queued article waits before the automatic retry (after a Transient/InvalidOutput failure).
+    [Range(0, 3600)]
+    public int RetryDelaySeconds { get; set; } = 30;
+
     [Range(1, 100)]
     public int MinQuestions { get; set; } = 5;
 
