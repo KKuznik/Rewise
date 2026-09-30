@@ -313,14 +313,14 @@ Tabele są nowe i puste, więc `is_post_add` nie potrzebuje wartości domyślnej
 
 #### Automated
 
-- [x] 3.1 Testy frontendu przechodzą: `npm test -- --watch=false` (w `web/`)
-- [x] 3.2 Lint czysty: `npm run lint` (w `web/`)
-- [x] 3.3 Build frontendu: `npm run build` (w `web/`)
-- [x] 3.4 Testy backendu nadal przechodzą: `dotnet test rewise.sln`
+- [x] 3.1 Testy frontendu przechodzą: `npm test -- --watch=false` (w `web/`) — 5c807cc
+- [x] 3.2 Lint czysty: `npm run lint` (w `web/`) — 5c807cc
+- [x] 3.3 Build frontendu: `npm run build` (w `web/`) — 5c807cc
+- [x] 3.4 Testy backendu nadal przechodzą: `dotnet test rewise.sln` — 5c807cc
 
 #### Manual
 
-- [x] 3.5 W przeglądarce (API z VS, generator `Sample`): dodanie artykułu → `Ready` → „Start test” → 5 pytań z informacją zwrotną → wynik z notatką post_add → strona artykułu pokazuje wynik
-- [x] 3.6 Zamknięcie karty po 2 odpowiedziach i powrót na stronę artykułu → „Continue test” wznawia od 3. pytania
-- [x] 3.7 W DevTools (Network) odpowiedzi `GET /api/articles/{id}` i `GET /api/tests/{id}` przed udzieleniem odpowiedzi nie zawierają `correctOptionIndex`
-- [x] 3.8 Rytm quizu: przejście do kolejnego pytania bez zauważalnej zwłoki
+- [x] 3.5 W przeglądarce (API z VS, generator `Sample`): dodanie artykułu → `Ready` → „Start test” → 5 pytań z informacją zwrotną → wynik z notatką post_add → strona artykułu pokazuje wynik — 5c807cc
+- [x] 3.6 Zamknięcie karty po 2 odpowiedziach i powrót na stronę artykułu → „Continue test” wznawia od 3. pytania — 5c807cc
+- [x] 3.7 W DevTools (Network) odpowiedzi `GET /api/articles/{id}` i `GET /api/tests/{id}` przed udzieleniem odpowiedzi nie zawierają `correctOptionIndex` — 5c807cc
+- [x] 3.8 Rytm quizu: przejście do kolejnego pytania bez zauważalnej zwłoki — 5c807cc

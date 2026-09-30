@@ -1,7 +1,7 @@
 ---
 change_id: post-add-article-test
 title: Post add article test
-status: implementing
+status: implemented
 created: 2026-09-30
 updated: 2026-09-30
 archived_at: null
