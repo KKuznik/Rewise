@@ -172,6 +172,59 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await db.SaveChangesAsync();
         return article.Id;
     }
+
+    // A test of a seeded article, written as its owner with a chosen clock and score: all the article's questions
+    // are frozen in position order, the first `correct` answered correctly and the next `incorrect` wrongly.
+    // Answers copy is_post_add from the test, as the answer endpoint does.
+    public async Task<Guid> SeedTestSessionAsync(
+        Guid accountId, Guid articleId, bool isPostAdd, DateTimeOffset startedAt, DateTimeOffset? completedAt,
+        int correct, int incorrect)
+    {
+        await using var db = CreateContext(accountId);
+        var questions = await db.Questions
+            .Where(q => q.ArticleId == articleId)
+            .OrderBy(q => q.Position)
+            .ToListAsync();
+        if (questions.Count < correct + incorrect)
+        {
+            throw new ArgumentException($"The article has {questions.Count} questions, fewer than {correct + incorrect} answers.");
+        }
+
+        var session = new TestSession
+        {
+            ArticleId = articleId,
+            IsPostAdd = isPostAdd,
+            StartedAt = startedAt,
+            UpdatedAt = completedAt ?? startedAt,
+            CompletedAt = completedAt,
+        };
+        db.TestSessions.Add(session);
+        for (var i = 0; i < questions.Count; i++)
+        {
+            db.TestSessionQuestions.Add(new TestSessionQuestion
+            {
+                TestSessionId = session.Id,
+                QuestionId = questions[i].Id,
+                Position = i + 1,
+            });
+        }
+        for (var i = 0; i < correct + incorrect; i++)
+        {
+            var question = questions[i];
+            var isCorrect = i < correct;
+            db.Answers.Add(new Answer
+            {
+                TestSessionId = session.Id,
+                QuestionId = question.Id,
+                SelectedOptionIndex = isCorrect ? question.CorrectOptionIndex : (question.CorrectOptionIndex + 1) % 4,
+                IsCorrect = isCorrect,
+                IsPostAdd = session.IsPostAdd,
+                AnsweredAt = completedAt ?? startedAt,
+            });
+        }
+        await db.SaveChangesAsync();
+        return session.Id;
+    }
 }
 
 // A logged-in client plus its account id, for assertions through the barrier.

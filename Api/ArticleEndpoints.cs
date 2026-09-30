@@ -11,11 +11,25 @@ public sealed record CreateArticleRequest(string? Title, string? Content);
 
 public sealed record ArticleCreatedResponse(Guid Id);
 
-public sealed record ArticleSummaryResponse(Guid Id, string Title, string Status, DateTimeOffset CreatedAt);
+// A test of the article that has ended (CompletedAt is set), with its score; IsPostAdd marks the post-add test (FR-008).
+public sealed record CompletedTestSummary(
+    Guid Id, DateTimeOffset CompletedAt, bool IsPostAdd, int CorrectCount, int IncorrectCount);
+
+// OpenTestId is the article's one unfinished test, if any; LastCompletedTest is the latest completed test of any kind.
+public sealed record ArticleSummaryResponse(
+    Guid Id,
+    string Title,
+    string Status,
+    DateTimeOffset CreatedAt,
+    int QuestionCount,
+    Guid? OpenTestId,
+    CompletedTestSummary? LastCompletedTest);
 
 // The article's post-add test (FR-008): CompletedAt is null while it is still in progress.
 public sealed record PostAddTestSummary(Guid Id, DateTimeOffset? CompletedAt, int CorrectCount, int IncorrectCount);
 
+// LastTest is the latest completed test that is not post-add (the post-add one is PostAddTest);
+// CompletedTestCount counts the post-add test too.
 // No questions: the answer key leaves the server only through an answered test question (TestSessionEndpoints).
 public sealed record ArticleDetailsResponse(
     Guid Id,
@@ -25,7 +39,10 @@ public sealed record ArticleDetailsResponse(
     DateTimeOffset? GenerationStartedAt,
     string? Error,
     int QuestionCount,
-    PostAddTestSummary? PostAddTest);
+    PostAddTestSummary? PostAddTest,
+    Guid? OpenTestId,
+    CompletedTestSummary? LastTest,
+    int CompletedTestCount);
 
 // Adding a pasted article (FR-004), its generation progress and question count (FR-007), and a manual retry.
 // Every query goes through the filtered DbSets, so a foreign article id reads as "not found" (FR-003).
@@ -105,16 +122,49 @@ public static class ArticleEndpoints
     private static async Task<Ok<List<ArticleSummaryResponse>>> ListAsync(
         RewiseDbContext db, CancellationToken cancellationToken)
     {
-        // No content: the list only needs enough to find an article again.
+        // No content and no questions: the list only needs enough to find an article again and pick a test.
+        // Test fields are history and are read whatever the status; questions count only once the article is Ready.
         var rows = await db.Articles
             .AsNoTracking()
             .OrderByDescending(a => a.CreatedAt)
             .ThenByDescending(a => a.Id)
-            .Select(a => new { a.Id, a.Title, a.GenerationStatus, a.CreatedAt })
+            .Select(a => new
+            {
+                a.Id,
+                a.Title,
+                a.GenerationStatus,
+                a.CreatedAt,
+                QuestionCount = a.GenerationStatus == GenerationStatus.Ready
+                    ? db.Questions.Count(q => q.ArticleId == a.Id)
+                    : 0,
+                OpenTestId = db.TestSessions
+                    .Where(s => s.ArticleId == a.Id && s.CompletedAt == null)
+                    .Select(s => (Guid?)s.Id)
+                    .FirstOrDefault(),
+                // Inline rather than CompletedTests(...): a method call inside the projection cannot be translated.
+                LastCompletedTest = db.TestSessions
+                    .Where(s => s.ArticleId == a.Id && s.CompletedAt != null)
+                    .OrderByDescending(s => s.CompletedAt)
+                    .ThenByDescending(s => s.Id)
+                    .Select(s => new CompletedTestSummary(
+                        s.Id,
+                        s.CompletedAt ?? default, // never null: completed tests only
+                        s.IsPostAdd,
+                        db.Answers.Count(x => x.TestSessionId == s.Id && x.IsCorrect),
+                        db.Answers.Count(x => x.TestSessionId == s.Id && !x.IsCorrect)))
+                    .FirstOrDefault(),
+            })
             .ToListAsync(cancellationToken);
 
         return TypedResults.Ok(rows
-            .Select(a => new ArticleSummaryResponse(a.Id, a.Title, a.GenerationStatus.ToString(), a.CreatedAt))
+            .Select(a => new ArticleSummaryResponse(
+                a.Id,
+                a.Title,
+                a.GenerationStatus.ToString(),
+                a.CreatedAt,
+                a.QuestionCount,
+                a.OpenTestId,
+                a.LastCompletedTest))
             .ToList());
     }
 
@@ -148,6 +198,25 @@ public static class ArticleEndpoints
                 db.Answers.Count(a => a.TestSessionId == s.Id && !a.IsCorrect)))
             .SingleOrDefaultAsync(cancellationToken);
 
+        // At most one unfinished test per article (ix_test_sessions_article_id_open), post-add or not.
+        var openTestId = await db.TestSessions
+            .AsNoTracking()
+            .Where(s => s.ArticleId == article.Id && s.CompletedAt == null)
+            .Select(s => (Guid?)s.Id)
+            .SingleOrDefaultAsync(cancellationToken);
+
+        var lastTest = await CompletedTests(db, article.Id)
+            .Where(s => !s.IsPostAdd)
+            .Select(s => new CompletedTestSummary(
+                s.Id,
+                s.CompletedAt ?? default, // never null: completed tests only
+                s.IsPostAdd,
+                db.Answers.Count(a => a.TestSessionId == s.Id && a.IsCorrect),
+                db.Answers.Count(a => a.TestSessionId == s.Id && !a.IsCorrect)))
+            .FirstOrDefaultAsync(cancellationToken);
+
+        var completedTestCount = await CompletedTests(db, article.Id).CountAsync(cancellationToken);
+
         return TypedResults.Ok(new ArticleDetailsResponse(
             article.Id,
             article.Title,
@@ -156,7 +225,10 @@ public static class ArticleEndpoints
             article.GenerationStartedAt,
             article.GenerationError,
             questionCount,
-            postAddTest));
+            postAddTest,
+            openTestId,
+            lastTest,
+            completedTestCount));
     }
 
     private static async Task<Results<Accepted, NotFound, ProblemHttpResult>> RetryAsync(
@@ -215,6 +287,14 @@ public static class ArticleEndpoints
 
         return TypedResults.Accepted($"/api/articles/{article.Id}");
     }
+
+    // The article's completed tests, latest first; a tie on CompletedAt goes to the larger id, as on the list.
+    private static IQueryable<TestSession> CompletedTests(RewiseDbContext db, Guid articleId) =>
+        db.TestSessions
+            .AsNoTracking()
+            .Where(s => s.ArticleId == articleId && s.CompletedAt != null)
+            .OrderByDescending(s => s.CompletedAt)
+            .ThenByDescending(s => s.Id);
 
     // The caller's requests (adds and retries) in the last 24 hours; the query filter scopes the count to the account.
     private static Task<int> CountRecentRequestsAsync(RewiseDbContext db, DateTimeOffset now, CancellationToken cancellationToken)

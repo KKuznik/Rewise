@@ -298,6 +298,160 @@ public sealed class ArticleEndpointsTests(ApiFactory api) : IClassFixture<ApiFac
     }
 
     [Fact]
+    public async Task List_counts_questions_only_at_ready_and_has_no_test_fields_before_the_first_test()
+    {
+        using var caller = await CreateAccountAsync();
+        var ready = await SeedArticleAsync(caller.AccountId, GenerationStatus.Ready, questionPositions: [1, 2, 3]);
+        // Questions of a Generating article (e.g. left from an earlier attempt) are never counted.
+        var generating = await SeedArticleAsync(caller.AccountId, GenerationStatus.Generating, questionPositions: [1, 2]);
+
+        using var response = await caller.Client.GetAsync("/api/articles");
+        var json = await response.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var list = JsonDocument.Parse(json);
+        var readyItem = Item(list, ready);
+        Assert.Equal(3, readyItem.GetProperty("questionCount").GetInt32());
+        Assert.Equal(JsonValueKind.Null, readyItem.GetProperty("openTestId").ValueKind);
+        Assert.Equal(JsonValueKind.Null, readyItem.GetProperty("lastCompletedTest").ValueKind);
+        Assert.Equal(0, Item(list, generating).GetProperty("questionCount").GetInt32());
+        AssertNoQuestionsOrAnswerKey(json);
+    }
+
+    [Fact]
+    public async Task List_last_completed_test_is_the_latest_of_any_kind_with_ties_going_to_the_larger_id()
+    {
+        using var caller = await CreateAccountAsync();
+        var start = DateTimeOffset.UtcNow.AddHours(-3);
+
+        // Only a completed post-add test: it is the last one, flagged as post-add, with its score.
+        var postAddOnly = await SeedArticleAsync(caller.AccountId, GenerationStatus.Ready, questionPositions: [1, 2, 3]);
+        var postAddOnlyTest = await SeedTestAsync(caller, postAddOnly, isPostAdd: true, start, start.AddMinutes(5), correct: 2, incorrect: 1);
+
+        // Post-add, then a later practice test: the practice test wins.
+        var practiced = await SeedArticleAsync(caller.AccountId, GenerationStatus.Ready, questionPositions: [1, 2, 3]);
+        await SeedTestAsync(caller, practiced, isPostAdd: true, start, start.AddMinutes(5), correct: 3, incorrect: 0);
+        var practiceTest = await SeedTestAsync(caller, practiced, isPostAdd: false, start.AddHours(1), start.AddHours(1).AddMinutes(5), correct: 1, incorrect: 2);
+
+        // Two tests completed at the same instant: the larger id wins (uuid order is the string order).
+        var tied = await SeedArticleAsync(caller.AccountId, GenerationStatus.Ready, questionPositions: [1, 2, 3]);
+        var tieAt = start.AddHours(2);
+        var tiedFirst = await SeedTestAsync(caller, tied, isPostAdd: true, start, tieAt, correct: 3, incorrect: 0);
+        var tiedSecond = await SeedTestAsync(caller, tied, isPostAdd: false, start.AddHours(1), tieAt, correct: 0, incorrect: 3);
+        var tieWinner = string.CompareOrdinal(tiedFirst.ToString(), tiedSecond.ToString()) > 0 ? tiedFirst : tiedSecond;
+
+        using var list = await caller.Client.GetFromJsonAsync<JsonDocument>("/api/articles");
+
+        Assert.NotNull(list);
+        var onlyPostAdd = Item(list, postAddOnly).GetProperty("lastCompletedTest");
+        Assert.Equal(postAddOnlyTest, onlyPostAdd.GetProperty("id").GetGuid());
+        Assert.True(onlyPostAdd.GetProperty("isPostAdd").GetBoolean());
+        Assert.Equal(2, onlyPostAdd.GetProperty("correctCount").GetInt32());
+        Assert.Equal(1, onlyPostAdd.GetProperty("incorrectCount").GetInt32());
+        Assert.Equal(start.AddMinutes(5), onlyPostAdd.GetProperty("completedAt").GetDateTimeOffset(), TimeSpan.FromMilliseconds(1));
+
+        var latest = Item(list, practiced).GetProperty("lastCompletedTest");
+        Assert.Equal(practiceTest, latest.GetProperty("id").GetGuid());
+        Assert.False(latest.GetProperty("isPostAdd").GetBoolean());
+        Assert.Equal(1, latest.GetProperty("correctCount").GetInt32());
+        Assert.Equal(2, latest.GetProperty("incorrectCount").GetInt32());
+
+        Assert.Equal(tieWinner, Item(list, tied).GetProperty("lastCompletedTest").GetProperty("id").GetGuid());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task List_and_details_carry_the_open_test(bool postAdd)
+    {
+        using var caller = await CreateAccountAsync();
+        var article = await SeedArticleAsync(caller.AccountId, GenerationStatus.Ready, questionPositions: [1, 2, 3]);
+        var start = DateTimeOffset.UtcNow.AddHours(-1);
+        if (!postAdd)
+        {
+            await SeedTestAsync(caller, article, isPostAdd: true, start, start.AddMinutes(5), correct: 3, incorrect: 0);
+        }
+        var open = await SeedTestAsync(caller, article, isPostAdd: postAdd, start.AddMinutes(10), completedAt: null, correct: 1, incorrect: 0);
+
+        using var list = await caller.Client.GetFromJsonAsync<JsonDocument>("/api/articles");
+        using var details = await caller.Client.GetFromJsonAsync<JsonDocument>($"/api/articles/{article}");
+
+        Assert.NotNull(list);
+        Assert.NotNull(details);
+        Assert.Equal(open, Item(list, article).GetProperty("openTestId").GetGuid());
+        Assert.Equal(open, details.RootElement.GetProperty("openTestId").GetGuid());
+        // An open test is not completed, so it is never the last test or counted.
+        Assert.Equal(postAdd ? 0 : 1, details.RootElement.GetProperty("completedTestCount").GetInt32());
+        Assert.Equal(JsonValueKind.Null, details.RootElement.GetProperty("lastTest").ValueKind);
+    }
+
+    [Fact]
+    public async Task Details_last_test_excludes_the_post_add_test_and_the_completed_count_includes_it()
+    {
+        using var caller = await CreateAccountAsync();
+        var start = DateTimeOffset.UtcNow.AddHours(-3);
+        var postAddOnly = await SeedArticleAsync(caller.AccountId, GenerationStatus.Ready, questionPositions: [1, 2, 3]);
+        await SeedTestAsync(caller, postAddOnly, isPostAdd: true, start, start.AddMinutes(5), correct: 3, incorrect: 0);
+        var practiced = await SeedArticleAsync(caller.AccountId, GenerationStatus.Ready, questionPositions: [1, 2, 3]);
+        await SeedTestAsync(caller, practiced, isPostAdd: true, start, start.AddMinutes(5), correct: 3, incorrect: 0);
+        await SeedTestAsync(caller, practiced, isPostAdd: false, start.AddHours(1), start.AddHours(1).AddMinutes(5), correct: 2, incorrect: 1);
+        var later = await SeedTestAsync(caller, practiced, isPostAdd: false, start.AddHours(2), start.AddHours(2).AddMinutes(5), correct: 1, incorrect: 2);
+
+        using var onlyPostAdd = await caller.Client.GetFromJsonAsync<JsonDocument>($"/api/articles/{postAddOnly}");
+        using var response = await caller.Client.GetAsync($"/api/articles/{practiced}");
+        var json = await response.Content.ReadAsStringAsync();
+
+        Assert.NotNull(onlyPostAdd);
+        Assert.Equal(JsonValueKind.Null, onlyPostAdd.RootElement.GetProperty("lastTest").ValueKind);
+        Assert.Equal(1, onlyPostAdd.RootElement.GetProperty("completedTestCount").GetInt32());
+        Assert.Equal(JsonValueKind.Null, onlyPostAdd.RootElement.GetProperty("openTestId").ValueKind);
+
+        using var details = JsonDocument.Parse(json);
+        var lastTest = details.RootElement.GetProperty("lastTest");
+        Assert.Equal(later, lastTest.GetProperty("id").GetGuid());
+        Assert.False(lastTest.GetProperty("isPostAdd").GetBoolean());
+        Assert.Equal(1, lastTest.GetProperty("correctCount").GetInt32());
+        Assert.Equal(2, lastTest.GetProperty("incorrectCount").GetInt32());
+        Assert.Equal(3, details.RootElement.GetProperty("completedTestCount").GetInt32());
+        AssertNoQuestionsOrAnswerKey(json);
+    }
+
+    [Fact]
+    public async Task A_test_started_after_the_post_add_test_shows_as_open_and_then_as_the_last_test()
+    {
+        using var caller = await CreateAccountAsync();
+        var article = await SeedArticleAsync(caller.AccountId, GenerationStatus.Ready, questionPositions: [1, 2]);
+        await CompleteTestThroughApiAsync(caller, article, expectPostAdd: true, correctFirst: true);
+
+        using var started = await caller.Client.PostAsync($"/api/articles/{article}/tests", content: null);
+        Assert.Equal(HttpStatusCode.Created, started.StatusCode);
+        using var test = await started.Content.ReadFromJsonAsync<JsonDocument>();
+        Assert.NotNull(test);
+        Assert.False(test.RootElement.GetProperty("isPostAdd").GetBoolean());
+        var testId = test.RootElement.GetProperty("id").GetGuid();
+
+        using (var open = await caller.Client.GetFromJsonAsync<JsonDocument>($"/api/articles/{article}"))
+        {
+            Assert.NotNull(open);
+            Assert.Equal(testId, open.RootElement.GetProperty("openTestId").GetGuid());
+            Assert.Equal(JsonValueKind.Null, open.RootElement.GetProperty("lastTest").ValueKind);
+        }
+
+        await AnswerAllAsync(caller, test, correctFirst: false);
+
+        using var after = await caller.Client.GetFromJsonAsync<JsonDocument>($"/api/articles/{article}");
+        Assert.NotNull(after);
+        var root = after.RootElement;
+        Assert.Equal(JsonValueKind.Null, root.GetProperty("openTestId").ValueKind);
+        var lastTest = root.GetProperty("lastTest");
+        Assert.Equal(testId, lastTest.GetProperty("id").GetGuid());
+        Assert.Equal(0, lastTest.GetProperty("correctCount").GetInt32());
+        Assert.Equal(2, lastTest.GetProperty("incorrectCount").GetInt32());
+        Assert.Equal(2, root.GetProperty("completedTestCount").GetInt32());
+        Assert.NotEqual(JsonValueKind.Null, root.GetProperty("postAddTest").GetProperty("completedAt").ValueKind);
+    }
+
+    [Fact]
     public async Task Retry_of_a_queued_article_returns_409()
     {
         using var caller = await CreateAccountAsync();
@@ -398,6 +552,50 @@ public sealed class ArticleEndpointsTests(ApiFactory api) : IClassFixture<ApiFac
     private Task<Guid> SeedArticleAsync(
         Guid accountId, GenerationStatus status, DateTimeOffset? createdAt = null, int[]? questionPositions = null) =>
         api.SeedArticleAsync(accountId, status, createdAt, questionPositions);
+
+    private Task<Guid> SeedTestAsync(
+        Caller caller, Guid articleId, bool isPostAdd, DateTimeOffset startedAt, DateTimeOffset? completedAt, int correct, int incorrect) =>
+        api.SeedTestSessionAsync(caller.AccountId, articleId, isPostAdd, startedAt, completedAt, correct, incorrect);
+
+    private static JsonElement Item(JsonDocument list, Guid articleId) =>
+        list.RootElement.EnumerateArray().Single(i => i.GetProperty("id").GetGuid() == articleId);
+
+    // Seeded question texts are "Question {position}"; neither they nor the answer key may leave with an article.
+    private static void AssertNoQuestionsOrAnswerKey(string json)
+    {
+        Assert.DoesNotContain("correctOptionIndex", json, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Question ", json, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"questions\"", json, StringComparison.OrdinalIgnoreCase);
+    }
+
+    // Starts the article's test through the API and answers all of it; returns the test id.
+    private static async Task<Guid> CompleteTestThroughApiAsync(Caller caller, Guid articleId, bool expectPostAdd, bool correctFirst)
+    {
+        using var started = await caller.Client.PostAsync($"/api/articles/{articleId}/tests", content: null);
+        Assert.Equal(HttpStatusCode.Created, started.StatusCode);
+        using var test = await started.Content.ReadFromJsonAsync<JsonDocument>();
+        Assert.NotNull(test);
+        Assert.Equal(expectPostAdd, test.RootElement.GetProperty("isPostAdd").GetBoolean());
+        await AnswerAllAsync(caller, test, correctFirst);
+        return test.RootElement.GetProperty("id").GetGuid();
+    }
+
+    // Seeded question at position p is correct at p % 4: answers the first question correctly when asked,
+    // every other one wrongly.
+    private static async Task AnswerAllAsync(Caller caller, JsonDocument test, bool correctFirst)
+    {
+        var testId = test.RootElement.GetProperty("id").GetGuid();
+        var index = 0;
+        foreach (var question in test.RootElement.GetProperty("questions").EnumerateArray())
+        {
+            var correctIndex = question.GetProperty("position").GetInt32() % 4;
+            var selected = correctFirst && index == 0 ? correctIndex : (correctIndex + 1) % 4;
+            using var answer = await caller.Client.PostAsJsonAsync($"/api/tests/{testId}/answers",
+                new { questionId = question.GetProperty("questionId").GetGuid(), selectedOptionIndex = selected });
+            Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
+            index++;
+        }
+    }
 
     private async Task SeedRequestsAsync(Guid accountId, Guid articleId, int count, DateTimeOffset requestedAt)
     {

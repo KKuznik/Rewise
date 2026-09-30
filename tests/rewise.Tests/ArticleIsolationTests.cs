@@ -1,3 +1,6 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using rewise.Data;
 using Xunit;
@@ -28,6 +31,46 @@ public sealed class ArticleIsolationTests(ApiFactory api) : IClassFixture<ApiFac
         var own = await asA.Articles.Include(x => x.Questions).SingleAsync();
         Assert.Equal(articleOfA, own.Id);
         Assert.Single(own.Questions);
+    }
+
+    [Fact]
+    public async Task List_and_details_carry_only_the_callers_test_summaries()
+    {
+        using var a = await api.CreateCallerAsync();
+        using var b = await api.CreateCallerAsync();
+        var start = DateTimeOffset.UtcNow.AddHours(-2);
+        var articleOfA = await api.SeedArticleAsync(a.AccountId, GenerationStatus.Ready, questionPositions: [1, 2, 3]);
+        var completedOfA = await api.SeedTestSessionAsync(a.AccountId, articleOfA, isPostAdd: true, start, start.AddMinutes(5), 2, 1);
+        var openOfA = await api.SeedTestSessionAsync(a.AccountId, articleOfA, isPostAdd: false, start.AddHours(1), null, 1, 0);
+        var articleOfB = await api.SeedArticleAsync(b.AccountId, GenerationStatus.Ready, questionPositions: [1, 2, 3, 4]);
+        var completedOfB = await api.SeedTestSessionAsync(b.AccountId, articleOfB, isPostAdd: true, start, start.AddMinutes(5), 0, 4);
+        await api.SeedTestSessionAsync(b.AccountId, articleOfB, isPostAdd: false, start.AddMinutes(10), start.AddMinutes(20), 4, 0);
+        var openOfB = await api.SeedTestSessionAsync(b.AccountId, articleOfB, isPostAdd: false, start.AddHours(1), null, 0, 0);
+
+        using var response = await a.Client.GetAsync("/api/articles");
+        var json = await response.Content.ReadAsStringAsync();
+        using var foreignDetails = await a.Client.GetAsync($"/api/articles/{articleOfB}");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var list = JsonDocument.Parse(json);
+        var item = Assert.Single(list.RootElement.EnumerateArray());
+        Assert.Equal(articleOfA, item.GetProperty("id").GetGuid());
+        Assert.Equal(3, item.GetProperty("questionCount").GetInt32());
+        Assert.Equal(openOfA, item.GetProperty("openTestId").GetGuid());
+        var last = item.GetProperty("lastCompletedTest");
+        Assert.Equal(completedOfA, last.GetProperty("id").GetGuid());
+        Assert.Equal(2, last.GetProperty("correctCount").GetInt32());
+        Assert.Equal(1, last.GetProperty("incorrectCount").GetInt32());
+        Assert.DoesNotContain(articleOfB.ToString(), json, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(completedOfB.ToString(), json, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(openOfB.ToString(), json, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(HttpStatusCode.NotFound, foreignDetails.StatusCode);
+
+        using var own = await a.Client.GetFromJsonAsync<JsonDocument>($"/api/articles/{articleOfA}");
+        Assert.NotNull(own);
+        Assert.Equal(openOfA, own.RootElement.GetProperty("openTestId").GetGuid());
+        Assert.Equal(1, own.RootElement.GetProperty("completedTestCount").GetInt32());
+        Assert.Equal(JsonValueKind.Null, own.RootElement.GetProperty("lastTest").ValueKind);
     }
 
     [Fact]
