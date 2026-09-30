@@ -148,6 +148,53 @@ public sealed class CrossLibrarySessionEndpointsTests(ApiFactory api) : IClassFi
     }
 
     [Fact]
+    public async Task Session_takes_every_weak_question_and_ignores_post_add_errors()
+    {
+        // The real WeightedSessionQuestionSelector (this host does not replace it). 15 questions: 7 weak (wrong outside
+        // the post-add test) and 8 wrong only in the post-add test but right afterwards, i.e. mastered. With 7 weak
+        // places the session holds all 7 weak and exactly 3 of the 8, whatever the draw. Were the post-add answers
+        // counted, the 8 would sit at 50% errors, be weak too, and the 7 would rarely all make it.
+        using var caller = await api.CreateCallerAsync();
+        var postAddAt = DateTimeOffset.UtcNow.AddDays(-10);
+        var laterAt = DateTimeOffset.UtcNow.AddDays(-5);
+        var allWeak = await api.SeedArticleAsync(caller.AccountId, GenerationStatus.Ready, questionPositions: [1, 2, 3, 4, 5]);
+        await api.SeedAnswersAsync(caller.AccountId, allWeak, isPostAdd: true, postAddAt, Answers(right: [1, 2, 3, 4, 5]));
+        await api.SeedAnswersAsync(caller.AccountId, allWeak, isPostAdd: false, laterAt, Answers(wrong: [1, 2, 3, 4, 5]));
+        var mixed = await api.SeedArticleAsync(caller.AccountId, GenerationStatus.Ready, questionPositions: [1, 2, 3, 4, 5]);
+        await api.SeedAnswersAsync(caller.AccountId, mixed, isPostAdd: true, postAddAt, Answers(right: [1, 2], wrong: [3, 4, 5]));
+        await api.SeedAnswersAsync(caller.AccountId, mixed, isPostAdd: false, laterAt, Answers(right: [3, 4, 5], wrong: [1, 2]));
+        var postAddErrors = await api.SeedArticleAsync(caller.AccountId, GenerationStatus.Ready, questionPositions: [1, 2, 3, 4, 5]);
+        await api.SeedAnswersAsync(caller.AccountId, postAddErrors, isPostAdd: true, postAddAt, Answers(wrong: [1, 2, 3, 4, 5]));
+        await api.SeedAnswersAsync(caller.AccountId, postAddErrors, isPostAdd: false, laterAt, Answers(right: [1, 2, 3, 4, 5]));
+
+        List<Guid> weak;
+        List<Guid> mastered;
+        await using (var db = api.CreateContext(caller.AccountId))
+        {
+            var questions = await db.Questions
+                .Where(q => q.ArticleId == allWeak || q.ArticleId == mixed || q.ArticleId == postAddErrors)
+                .Select(q => new { q.Id, q.ArticleId, q.Position })
+                .ToListAsync();
+            Assert.Equal(15, questions.Count);
+            weak = questions
+                .Where(q => q.ArticleId == allWeak || (q.ArticleId == mixed && q.Position <= 2))
+                .Select(q => q.Id)
+                .ToList();
+            mastered = questions.Select(q => q.Id).Except(weak).ToList();
+        }
+        Assert.Equal(7, weak.Count);
+        Assert.Equal(8, mastered.Count);
+
+        using var response = await StartSessionAsync(caller);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var ids = (await ReadTestAsync(response)).Questions.Select(q => q.QuestionId).ToList();
+        Assert.Equal(SessionSize, ids.Distinct().Count());
+        Assert.All(weak, id => Assert.Contains(id, ids));
+        Assert.Equal(3, ids.Count(mastered.Contains));
+    }
+
+    [Fact]
     public async Task Start_with_a_larger_pool_picks_distinct_questions_from_the_pool()
     {
         using var caller = await api.CreateCallerAsync();
@@ -406,6 +453,12 @@ public sealed class CrossLibrarySessionEndpointsTests(ApiFactory api) : IClassFi
         await api.SeedTestSessionAsync(caller.AccountId, article, isPostAdd: true, at, completedAt: at, correct: 5, incorrect: 0);
         return article;
     }
+
+    // Per-position results for SeedAnswersAsync.
+    private static Dictionary<int, bool> Answers(int[]? right = null, int[]? wrong = null) =>
+        (right ?? []).Select(p => (Position: p, Correct: true))
+            .Concat((wrong ?? []).Select(p => (Position: p, Correct: false)))
+            .ToDictionary(x => x.Position, x => x.Correct);
 
     private async Task<List<Guid>> PoolAsync(Caller caller, params Guid[] articles)
     {

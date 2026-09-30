@@ -160,7 +160,7 @@ Niefunkcjonalne:
 ## Open Questions
 
 1. **Przypomnienia o sesji** — nie są ani wymaganiem, ani jawną granicą zakresu. Produkt obiecuje okresowe sprawdzanie się, ale nic nie inicjuje tego momentu poza decyzją użytkownika. Właściciel: autor. Blokuje: nie, ale wprost dotyka kryterium głównego (regularne powroty). Ta sama luka została odnotowana jako jedyne ryzyko w cross-checku jakości shape-notes (2026-09-17).
-2. **Konkretne liczby w regule doboru** — stała liczba pytań w sesji oraz stała proporcja miejsc dla pytań słabszych i opanowanych zostały przyjęte jako kształt, bez wartości. Właściciel: autor, do ustalenia przy implementacji.
+2. **Konkretne liczby w regule doboru** — stała liczba pytań w sesji oraz stała proporcja miejsc dla pytań słabszych i opanowanych zostały przyjęte jako kształt, bez wartości. Właściciel: autor, do ustalenia przy implementacji. **Rozstrzygnięte przy implementacji (S-05, S-06):** sesja ma 10 pytań, z czego 7 miejsc przypada pytaniom słabszym, a 3 opanowanym — obie wartości konfigurowalne (`Sessions:QuestionCount`, `Sessions:WeakQuestionShare`); wzór wag (odsetek błędów i czas od ostatniej liczonej odpowiedzi) opisuje plan S-06 (`context/changes/adaptive-question-selection/plan.md`).
 3. **Trwałe usuwanie artykułu** — MVP oferuje wyłącznie wyłączenie z losowania. Czy i kiedy potrzebne jest twarde usunięcie danych. Właściciel: autor.
 4. **Wskazanie błędnych pytań po sesji** — świadomie odłożone; podsumowanie w v1 to sam licznik. Do rewizji po pierwszym miesiącu używania.
 5. **Wdrożenie pod publicznym adresem** — otwarte od pierwotnego opisu pomysłu; nie zostało rozstrzygnięte w tej sesji i nie wpływa na zakres funkcjonalny MVP. Właściciel: autor; naturalne miejsce rozstrzygnięcia to krok wyboru stacku.

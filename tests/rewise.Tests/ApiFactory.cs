@@ -225,6 +225,95 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await db.SaveChangesAsync();
         return session.Id;
     }
+
+    // A completed test of a seeded article with per-question history: all the article's questions are frozen in
+    // position order, and only the positions in `correctByPosition` are answered, right (true) or wrong (false), at
+    // `answeredAt`. Answers copy is_post_add from the test, as the answer endpoint does. Completed, so any number of
+    // non-post-add tests of one article can be seeded (one post-add and one open test per article are the limits).
+    public async Task<Guid> SeedAnswersAsync(
+        Guid accountId, Guid articleId, bool isPostAdd, DateTimeOffset answeredAt,
+        IReadOnlyDictionary<int, bool> correctByPosition)
+    {
+        await using var db = CreateContext(accountId);
+        var questions = await db.Questions
+            .Where(q => q.ArticleId == articleId)
+            .OrderBy(q => q.Position)
+            .ToListAsync();
+
+        var session = new TestSession
+        {
+            ArticleId = articleId,
+            IsPostAdd = isPostAdd,
+            StartedAt = answeredAt,
+            UpdatedAt = answeredAt,
+            CompletedAt = answeredAt,
+        };
+        db.TestSessions.Add(session);
+        for (var i = 0; i < questions.Count; i++)
+        {
+            db.TestSessionQuestions.Add(new TestSessionQuestion
+            {
+                TestSessionId = session.Id,
+                QuestionId = questions[i].Id,
+                Position = i + 1,
+            });
+        }
+        foreach (var (position, isCorrect) in correctByPosition)
+        {
+            var question = questions.SingleOrDefault(q => q.Position == position)
+                ?? throw new ArgumentException($"The article has no question at position {position}.", nameof(correctByPosition));
+            db.Answers.Add(NewAnswer(session, question, isCorrect, answeredAt));
+        }
+        await db.SaveChangesAsync();
+        return session.Id;
+    }
+
+    // A completed cross-library session with the given questions frozen and each answered, right (true) or wrong
+    // (false), at `answeredAt`; never post-add, as the session endpoint writes it.
+    public async Task<Guid> SeedSessionAnswersAsync(
+        Guid accountId, DateTimeOffset answeredAt, IReadOnlyDictionary<Guid, bool> correctByQuestion)
+    {
+        await using var db = CreateContext(accountId);
+        var ids = correctByQuestion.Keys.ToList();
+        var questions = await db.Questions.Where(q => ids.Contains(q.Id)).ToListAsync();
+        if (questions.Count != ids.Count)
+        {
+            throw new ArgumentException("Every question of the session must belong to the account.", nameof(correctByQuestion));
+        }
+
+        var session = new TestSession
+        {
+            ArticleId = null,
+            IsPostAdd = false,
+            StartedAt = answeredAt,
+            UpdatedAt = answeredAt,
+            CompletedAt = answeredAt,
+        };
+        db.TestSessions.Add(session);
+        for (var i = 0; i < questions.Count; i++)
+        {
+            db.TestSessionQuestions.Add(new TestSessionQuestion
+            {
+                TestSessionId = session.Id,
+                QuestionId = questions[i].Id,
+                Position = i + 1,
+            });
+            db.Answers.Add(NewAnswer(session, questions[i], correctByQuestion[questions[i].Id], answeredAt));
+        }
+        await db.SaveChangesAsync();
+        return session.Id;
+    }
+
+    private static Answer NewAnswer(TestSession session, Question question, bool isCorrect, DateTimeOffset answeredAt) =>
+        new()
+        {
+            TestSessionId = session.Id,
+            QuestionId = question.Id,
+            SelectedOptionIndex = isCorrect ? question.CorrectOptionIndex : (question.CorrectOptionIndex + 1) % 4,
+            IsCorrect = isCorrect,
+            IsPostAdd = session.IsPostAdd,
+            AnsweredAt = answeredAt,
+        };
 }
 
 // A logged-in client plus its account id, for assertions through the barrier.

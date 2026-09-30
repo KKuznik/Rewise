@@ -271,27 +271,27 @@ Brak migracji — schemat się nie zmienia. Nowa opcja ma wartość domyślną, 
 
 #### Automated
 
-- [x] 1.1 Build bez ostrzeżeń: `dotnet build rewise.sln`
-- [x] 1.2 Wszystkie testy przechodzą: `dotnet test rewise.sln`
-- [x] 1.3 Testy klasyfikacji i wag przechodzą: `dotnet test rewise.sln --filter FullyQualifiedName~SessionQuestionWeightsTests`
-- [x] 1.4 Testy selektora przechodzą: `dotnet test rewise.sln --filter FullyQualifiedName~WeightedSessionQuestionSelectorTests`
-- [x] 1.5 W repozytorium nie ma już `RandomSessionQuestionSelector`: `grep -rn RandomSessionQuestionSelector --include=*.cs .` nic nie zwraca
+- [x] 1.1 Build bez ostrzeżeń: `dotnet build rewise.sln` — d95b944
+- [x] 1.2 Wszystkie testy przechodzą: `dotnet test rewise.sln` — d95b944
+- [x] 1.3 Testy klasyfikacji i wag przechodzą: `dotnet test rewise.sln --filter FullyQualifiedName~SessionQuestionWeightsTests` — d95b944
+- [x] 1.4 Testy selektora przechodzą: `dotnet test rewise.sln --filter FullyQualifiedName~WeightedSessionQuestionSelectorTests` — d95b944
+- [x] 1.5 W repozytorium nie ma już `RandomSessionQuestionSelector`: `grep -rn RandomSessionQuestionSelector --include=*.cs .` nic nie zwraca — d95b944
 
 #### Manual
 
-- [x] 1.6 Sesja w aplikacji (VS F5 + `npm start`) startuje jak przed zmianą: 10 pytań, wznowienie działa, wynik na końcu
+- [x] 1.6 Sesja w aplikacji (VS F5 + `npm start`) startuje jak przed zmianą: 10 pytań, wznowienie działa, wynik na końcu — d95b944
 
 ### Phase 2: Pula z historią i podpięcie
 
 #### Automated
 
-- [ ] 2.1 Build bez ostrzeżeń: `dotnet build rewise.sln`
-- [ ] 2.2 Wszystkie testy przechodzą, w tym `BarrierGuardTests`: `dotnet test rewise.sln`
-- [ ] 2.3 Testy zapytania historii przechodzą: `dotnet test rewise.sln --filter FullyQualifiedName~SessionPoolTests`
-- [ ] 2.4 Testy endpointu sesji przechodzą: `dotnet test rewise.sln --filter FullyQualifiedName~CrossLibrarySessionEndpointsTests`
+- [x] 2.1 Build bez ostrzeżeń: `dotnet build rewise.sln`
+- [x] 2.2 Wszystkie testy przechodzą, w tym `BarrierGuardTests`: `dotnet test rewise.sln`
+- [x] 2.3 Testy zapytania historii przechodzą: `dotnet test rewise.sln --filter FullyQualifiedName~SessionPoolTests`
+- [x] 2.4 Testy endpointu sesji przechodzą: `dotnet test rewise.sln --filter FullyQualifiedName~CrossLibrarySessionEndpointsTests`
 
 #### Manual
 
-- [ ] 2.5 Po sesji z kilkoma celowo błędnymi odpowiedziami kolejna sesja zawiera większość tych pytań (przy puli większej niż 10)
-- [ ] 2.6 Błędne odpowiedzi w teście post-add nowego artykułu nie sprawiają, że jego pytania dominują w kolejnej sesji
-- [ ] 2.7 Opis w CLAUDE.md i roadmapie zgadza się z kodem
+- [x] 2.5 Po sesji z kilkoma celowo błędnymi odpowiedziami kolejna sesja zawiera większość tych pytań (przy puli większej niż 10)
+- [x] 2.6 Błędne odpowiedzi w teście post-add nowego artykułu nie sprawiają, że jego pytania dominują w kolejnej sesji
+- [x] 2.7 Opis w CLAUDE.md i roadmapie zgadza się z kodem

@@ -41,7 +41,8 @@ public sealed record OpenSessionResponse(Guid Id);
 // the same /api/tests paths. Every query goes through the filtered DbSets, so a foreign article, test, session or
 // question reads as "not found" or never enters the pool (FR-003).
 // The post-add decision is made when the test starts and copied into every answer, never taken from a request;
-// a session is never post-add, so its answers always feed question selection (FR-011).
+// a session is never post-add, so its answers always feed question selection (FR-011). A session picks its questions
+// from the account's answer history without the post-add answers (SessionPool, WeightedSessionQuestionSelector).
 public static class TestSessionEndpoints
 {
     public static RouteGroupBuilder MapTestSessionEndpoints(this RouteGroupBuilder api)
@@ -158,16 +159,9 @@ public static class TestSessionEndpoints
 
         var required = options.Value.QuestionCount;
 
-        // The pool: every question of a Ready article whose post-add test is completed. A freshly added article
-        // joins only after its first test, so a session never measures what was read minutes ago.
-        var pool = await db.Questions
-            .AsNoTracking()
-            .Where(q => db.Articles.Any(a =>
-                a.Id == q.ArticleId &&
-                a.GenerationStatus == GenerationStatus.Ready &&
-                db.TestSessions.Any(s => s.ArticleId == a.Id && s.IsPostAdd && s.CompletedAt != null)))
-            .Select(q => q.Id)
-            .ToListAsync(cancellationToken);
+        // The pool (Ready articles with a completed post-add test) with each question's counted history: answers
+        // from post-add tests are left out of the signal (FR-008, FR-011). The same query sets the threshold count.
+        var pool = await SessionPool.LoadAsync(db, cancellationToken);
         if (pool.Count < required)
         {
             // Ready articles still waiting for a completed first test: finishing it is how the pool grows.
@@ -190,8 +184,8 @@ public static class TestSessionEndpoints
                 });
         }
 
-        // No answer history yet: every candidate is weak with the same weight, so the draw stays uniform.
-        var questionIds = selector.Select(pool.Select(id => new SessionCandidate(id, 0, 0, null, false)).ToList(), required);
+        // FR-011: weak and mastered places, each drawn by weight from the counted history.
+        var questionIds = selector.Select(pool, required);
 
         var now = time.GetUtcNow();
         var session = new TestSession
