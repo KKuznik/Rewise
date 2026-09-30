@@ -360,7 +360,7 @@ public sealed class GenerationProcessorTests(ApiFactory api) : IClassFixture<Api
         while (details.GetProperty("status").GetString() != "Ready" && DateTime.UtcNow < deadline);
 
         Assert.Equal("Ready", details.GetProperty("status").GetString());
-        Assert.Equal(5, details.GetProperty("questions").GetArrayLength());
+        Assert.Equal(5, details.GetProperty("questionCount").GetInt32());
     }
 
     private sealed record Caller(HttpClient Client, Guid AccountId) : IDisposable

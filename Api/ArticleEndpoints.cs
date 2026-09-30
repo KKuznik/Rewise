@@ -13,8 +13,10 @@ public sealed record ArticleCreatedResponse(Guid Id);
 
 public sealed record ArticleSummaryResponse(Guid Id, string Title, string Status, DateTimeOffset CreatedAt);
 
-public sealed record QuestionResponse(Guid Id, int Position, string Text, IReadOnlyList<string> Options, int CorrectOptionIndex);
+// The article's post-add test (FR-008): CompletedAt is null while it is still in progress.
+public sealed record PostAddTestSummary(Guid Id, DateTimeOffset? CompletedAt, int CorrectCount, int IncorrectCount);
 
+// No questions: the answer key leaves the server only through an answered test question (TestSessionEndpoints).
 public sealed record ArticleDetailsResponse(
     Guid Id,
     string Title,
@@ -22,9 +24,10 @@ public sealed record ArticleDetailsResponse(
     DateTimeOffset CreatedAt,
     DateTimeOffset? GenerationStartedAt,
     string? Error,
-    IReadOnlyList<QuestionResponse> Questions);
+    int QuestionCount,
+    PostAddTestSummary? PostAddTest);
 
-// Adding a pasted article (FR-004), its generation progress and questions (FR-007), and a manual retry.
+// Adding a pasted article (FR-004), its generation progress and question count (FR-007), and a manual retry.
 // Every query goes through the filtered DbSets, so a foreign article id reads as "not found" (FR-003).
 // Nothing here calls the model: an added or retried article waits as Queued for the generation worker.
 public static class ArticleEndpoints
@@ -130,16 +133,20 @@ public static class ArticleEndpoints
             return TypedResults.NotFound();
         }
 
-        List<QuestionResponse> questions = [];
-        if (article.GenerationStatus == GenerationStatus.Ready)
-        {
-            questions = await db.Questions
-                .AsNoTracking()
-                .Where(q => q.ArticleId == article.Id)
-                .OrderBy(q => q.Position)
-                .Select(q => new QuestionResponse(q.Id, q.Position, q.Text, q.Options, q.CorrectOptionIndex))
-                .ToListAsync(cancellationToken);
-        }
+        // Questions of an article that is not Ready (e.g. left from an earlier attempt) are never counted.
+        var questionCount = article.GenerationStatus == GenerationStatus.Ready
+            ? await db.Questions.CountAsync(q => q.ArticleId == article.Id, cancellationToken)
+            : 0;
+
+        var postAddTest = await db.TestSessions
+            .AsNoTracking()
+            .Where(s => s.ArticleId == article.Id && s.IsPostAdd)
+            .Select(s => new PostAddTestSummary(
+                s.Id,
+                s.CompletedAt,
+                db.Answers.Count(a => a.TestSessionId == s.Id && a.IsCorrect),
+                db.Answers.Count(a => a.TestSessionId == s.Id && !a.IsCorrect)))
+            .SingleOrDefaultAsync(cancellationToken);
 
         return TypedResults.Ok(new ArticleDetailsResponse(
             article.Id,
@@ -148,7 +155,8 @@ public static class ArticleEndpoints
             article.CreatedAt,
             article.GenerationStartedAt,
             article.GenerationError,
-            questions));
+            questionCount,
+            postAddTest));
     }
 
     private static async Task<Results<Accepted, NotFound, ProblemHttpResult>> RetryAsync(

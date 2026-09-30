@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
-using Microsoft.AspNetCore.Authentication.BearerToken;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -215,37 +214,87 @@ public sealed class ArticleEndpointsTests(ApiFactory api) : IClassFixture<ApiFac
     }
 
     [Fact]
-    public async Task Details_before_ready_have_no_questions()
+    public async Task Details_before_ready_count_no_questions()
     {
         using var caller = await CreateAccountAsync();
-        // Questions of a Generating article (e.g. left from an earlier attempt) are never shown.
+        // Questions of a Generating article (e.g. left from an earlier attempt) are never counted.
         var article = await SeedArticleAsync(caller.AccountId, GenerationStatus.Generating, questionPositions: [1, 2]);
 
         using var details = await caller.Client.GetFromJsonAsync<JsonDocument>($"/api/articles/{article}");
 
         Assert.NotNull(details);
         Assert.Equal("Generating", details.RootElement.GetProperty("status").GetString());
-        Assert.Equal(0, details.RootElement.GetProperty("questions").GetArrayLength());
+        Assert.Equal(0, details.RootElement.GetProperty("questionCount").GetInt32());
         Assert.NotEqual(JsonValueKind.Undefined, details.RootElement.GetProperty("generationStartedAt").ValueKind);
     }
 
     [Fact]
-    public async Task Details_at_ready_return_questions_ordered_by_position()
+    public async Task Details_at_ready_count_questions_without_revealing_them_or_the_answer_key()
     {
         using var caller = await CreateAccountAsync();
         var article = await SeedArticleAsync(caller.AccountId, GenerationStatus.Ready, questionPositions: [3, 1, 2]);
 
-        using var details = await caller.Client.GetFromJsonAsync<JsonDocument>($"/api/articles/{article}");
+        using var response = await caller.Client.GetAsync($"/api/articles/{article}");
+        var json = await response.Content.ReadAsStringAsync();
 
-        Assert.NotNull(details);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var details = JsonDocument.Parse(json);
         var root = details.RootElement;
         Assert.Equal("Ready", root.GetProperty("status").GetString());
         Assert.Equal(JsonValueKind.Null, root.GetProperty("error").ValueKind);
-        var questions = root.GetProperty("questions").EnumerateArray().ToList();
-        Assert.Equal([1, 2, 3], questions.Select(q => q.GetProperty("position").GetInt32()));
-        Assert.All(questions, q => Assert.Equal(4, q.GetProperty("options").GetArrayLength()));
-        Assert.Equal("Question 1", questions[0].GetProperty("text").GetString());
-        Assert.Equal(1, questions[0].GetProperty("correctOptionIndex").GetInt32());
+        Assert.Equal(3, root.GetProperty("questionCount").GetInt32());
+        Assert.False(root.TryGetProperty("questions", out _));
+        Assert.DoesNotContain("correctOptionIndex", json, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Details_carry_the_post_add_test_summary_from_start_to_completion()
+    {
+        using var caller = await CreateAccountAsync();
+        var article = await SeedArticleAsync(caller.AccountId, GenerationStatus.Ready, questionPositions: [1, 2]);
+
+        using (var before = await caller.Client.GetFromJsonAsync<JsonDocument>($"/api/articles/{article}"))
+        {
+            Assert.NotNull(before);
+            Assert.Equal(JsonValueKind.Null, before.RootElement.GetProperty("postAddTest").ValueKind);
+        }
+
+        using var started = await caller.Client.PostAsync($"/api/articles/{article}/tests", content: null);
+        Assert.Equal(HttpStatusCode.Created, started.StatusCode);
+        using var test = await started.Content.ReadFromJsonAsync<JsonDocument>();
+        Assert.NotNull(test);
+        var testId = test.RootElement.GetProperty("id").GetGuid();
+        var questionIds = test.RootElement.GetProperty("questions").EnumerateArray()
+            .Select(q => q.GetProperty("questionId").GetGuid())
+            .ToList();
+
+        using (var inProgress = await caller.Client.GetFromJsonAsync<JsonDocument>($"/api/articles/{article}"))
+        {
+            Assert.NotNull(inProgress);
+            var summary = inProgress.RootElement.GetProperty("postAddTest");
+            Assert.Equal(testId, summary.GetProperty("id").GetGuid());
+            Assert.Equal(JsonValueKind.Null, summary.GetProperty("completedAt").ValueKind);
+        }
+
+        // Position 1 is correct at index 1; position 2 is answered wrongly (its correct index is 2).
+        using (var first = await caller.Client.PostAsJsonAsync($"/api/tests/{testId}/answers",
+                   new { questionId = questionIds[0], selectedOptionIndex = 1 }))
+        {
+            Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        }
+        using (var second = await caller.Client.PostAsJsonAsync($"/api/tests/{testId}/answers",
+                   new { questionId = questionIds[1], selectedOptionIndex = 0 }))
+        {
+            Assert.Equal(HttpStatusCode.OK, second.StatusCode);
+        }
+
+        using var after = await caller.Client.GetFromJsonAsync<JsonDocument>($"/api/articles/{article}");
+        Assert.NotNull(after);
+        var completed = after.RootElement.GetProperty("postAddTest");
+        Assert.Equal(testId, completed.GetProperty("id").GetGuid());
+        Assert.NotEqual(JsonValueKind.Null, completed.GetProperty("completedAt").ValueKind);
+        Assert.Equal(1, completed.GetProperty("correctCount").GetInt32());
+        Assert.Equal(1, completed.GetProperty("incorrectCount").GetInt32());
     }
 
     [Fact]
@@ -332,33 +381,11 @@ public sealed class ArticleEndpointsTests(ApiFactory api) : IClassFixture<ApiFac
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
-    private const string SeededContent = "Seeded article content.";
+    private const string SeededContent = ApiFactory.SeededContent;
 
     private sealed record CreatedDto(Guid Id);
 
-    // A logged-in client plus its account id, for assertions through the barrier.
-    private sealed record Caller(HttpClient Client, Guid AccountId) : IDisposable
-    {
-        public void Dispose() => Client.Dispose();
-    }
-
-    private async Task<Caller> CreateAccountAsync()
-    {
-        var email = ApiFactory.NewEmail();
-        using (var register = await api.RegisterAsync(email, ApiFactory.Password))
-        {
-            register.EnsureSuccessStatusCode();
-        }
-
-        using var login = await api.LoginAsync(email, ApiFactory.Password);
-        login.EnsureSuccessStatusCode();
-        var tokens = await login.Content.ReadFromJsonAsync<AccessTokenResponse>()
-            ?? throw new InvalidOperationException("Login returned no token response.");
-
-        await using var db = api.CreateContext();
-        var accountId = await db.Users.Where(a => a.Email == email).Select(a => a.Id).SingleAsync();
-        return new Caller(api.CreateClient(tokens.AccessToken), accountId);
-    }
+    private Task<Caller> CreateAccountAsync() => api.CreateCallerAsync();
 
     // Words separated by spaces, exactly `length` characters long, with no leading or trailing whitespace.
     private static string Content(int length)
@@ -368,38 +395,9 @@ public sealed class ArticleEndpointsTests(ApiFactory api) : IClassFixture<ApiFac
         return text.TrimEnd().PadRight(length, 'x');
     }
 
-    // An article in a given state, written as its owner, as the generation worker will later do.
-    private async Task<Guid> SeedArticleAsync(
-        Guid accountId, GenerationStatus status, DateTimeOffset? createdAt = null, int[]? questionPositions = null)
-    {
-        var at = createdAt ?? DateTimeOffset.UtcNow;
-        await using var db = api.CreateContext(accountId);
-        var article = new Article
-        {
-            Title = "Seeded",
-            Content = SeededContent,
-            GenerationStatus = status,
-            GenerationAttempts = status == GenerationStatus.Failed ? 2 : 0,
-            GenerationStartedAt = status == GenerationStatus.Queued ? null : at,
-            GenerationError = status == GenerationStatus.Failed ? "Transient" : null,
-            CreatedAt = at,
-            UpdatedAt = at,
-        };
-        foreach (var position in questionPositions ?? [])
-        {
-            article.Questions.Add(new Question
-            {
-                Position = position,
-                Text = $"Question {position}",
-                Options = ["A", "B", "C", "D"],
-                CorrectOptionIndex = position % 4,
-                CreatedAt = at,
-            });
-        }
-        db.Articles.Add(article);
-        await db.SaveChangesAsync();
-        return article.Id;
-    }
+    private Task<Guid> SeedArticleAsync(
+        Guid accountId, GenerationStatus status, DateTimeOffset? createdAt = null, int[]? questionPositions = null) =>
+        api.SeedArticleAsync(accountId, status, createdAt, questionPositions);
 
     private async Task SeedRequestsAsync(Guid accountId, Guid articleId, int count, DateTimeOffset requestedAt)
     {

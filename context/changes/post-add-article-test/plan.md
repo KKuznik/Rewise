@@ -289,25 +289,25 @@ Tabele są nowe i puste, więc `is_post_add` nie potrzebuje wartości domyślnej
 
 #### Automated
 
-- [x] 1.1 Build bez ostrzeżeń: `dotnet build rewise.sln`
-- [x] 1.2 Migracja stosuje się lokalnie: `dotnet ef database update`
-- [x] 1.3 Brak zaległych zmian modelu: `dotnet ef migrations has-pending-model-changes`
-- [x] 1.4 Testy przechodzą (w tym `MigrationTests`, `TestSessionIsolationTests`, `BarrierGuardTests`): `dotnet test rewise.sln`
+- [x] 1.1 Build bez ostrzeżeń: `dotnet build rewise.sln` — aeef901
+- [x] 1.2 Migracja stosuje się lokalnie: `dotnet ef database update` — aeef901
+- [x] 1.3 Brak zaległych zmian modelu: `dotnet ef migrations has-pending-model-changes` — aeef901
+- [x] 1.4 Testy przechodzą (w tym `MigrationTests`, `TestSessionIsolationTests`, `BarrierGuardTests`): `dotnet test rewise.sln` — aeef901
 
 #### Manual
 
-- [x] 1.5 W pgAdminie `answers.is_post_add` jest `boolean NOT NULL` bez domyślnej wartości, a `test_sessions` ma oba indeksy częściowe
+- [x] 1.5 W pgAdminie `answers.is_post_add` jest `boolean NOT NULL` bez domyślnej wartości, a `test_sessions` ma oba indeksy częściowe — aeef901
 
 ### Phase 2: Endpointy testu
 
 #### Automated
 
-- [ ] 2.1 Build bez ostrzeżeń: `dotnet build rewise.sln`
-- [ ] 2.2 Testy przechodzą (w tym `TestSessionEndpointsTests`, `ArticleEndpointsTests`, `BarrierGuardTests`): `dotnet test rewise.sln`
+- [x] 2.1 Build bez ostrzeżeń: `dotnet build rewise.sln`
+- [x] 2.2 Testy przechodzą (w tym `TestSessionEndpointsTests`, `ArticleEndpointsTests`, `BarrierGuardTests`): `dotnet test rewise.sln`
 
 #### Manual
 
-- [ ] 2.3 Przez `rewise.http` lub Swagger: start → odpowiedzi → ukończenie; w pgAdminie odpowiedzi pierwszego testu mają `is_post_add = true`, a drugiego (start po ukończeniu) — `false`
+- [x] 2.3 Przez `rewise.http` lub Swagger: start → odpowiedzi → ukończenie; w pgAdminie odpowiedzi pierwszego testu mają `is_post_add = true`, a drugiego (start po ukończeniu) — `false`
 
 ### Phase 3: Frontend i dokumentacja
 

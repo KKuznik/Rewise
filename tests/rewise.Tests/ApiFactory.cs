@@ -117,4 +117,65 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         var tokens = await RegisterAndLoginAsync();
         return CreateClient(tokens.AccessToken);
     }
+
+    public const string SeededContent = "Seeded article content.";
+
+    // A fresh logged-in account over HTTP, with its id for assertions through the barrier.
+    public async Task<Caller> CreateCallerAsync()
+    {
+        var email = NewEmail();
+        using (var register = await RegisterAsync(email, Password))
+        {
+            register.EnsureSuccessStatusCode();
+        }
+
+        using var login = await LoginAsync(email, Password);
+        login.EnsureSuccessStatusCode();
+        var tokens = await login.Content.ReadFromJsonAsync<AccessTokenResponse>()
+            ?? throw new InvalidOperationException("Login returned no token response.");
+
+        await using var db = CreateContext();
+        var accountId = await db.Users.Where(a => a.Email == email).Select(a => a.Id).SingleAsync();
+        return new Caller(CreateClient(tokens.AccessToken), accountId);
+    }
+
+    // An article in a given state, written as its owner, as the generation worker does.
+    // Question at position p has CorrectOptionIndex p % 4.
+    public async Task<Guid> SeedArticleAsync(
+        Guid accountId, GenerationStatus status, DateTimeOffset? createdAt = null, int[]? questionPositions = null)
+    {
+        var at = createdAt ?? DateTimeOffset.UtcNow;
+        await using var db = CreateContext(accountId);
+        var article = new Article
+        {
+            Title = "Seeded",
+            Content = SeededContent,
+            GenerationStatus = status,
+            GenerationAttempts = status == GenerationStatus.Failed ? 2 : 0,
+            GenerationStartedAt = status == GenerationStatus.Queued ? null : at,
+            GenerationError = status == GenerationStatus.Failed ? "Transient" : null,
+            CreatedAt = at,
+            UpdatedAt = at,
+        };
+        foreach (var position in questionPositions ?? [])
+        {
+            article.Questions.Add(new Question
+            {
+                Position = position,
+                Text = $"Question {position}",
+                Options = ["A", "B", "C", "D"],
+                CorrectOptionIndex = position % 4,
+                CreatedAt = at,
+            });
+        }
+        db.Articles.Add(article);
+        await db.SaveChangesAsync();
+        return article.Id;
+    }
+}
+
+// A logged-in client plus its account id, for assertions through the barrier.
+public sealed record Caller(HttpClient Client, Guid AccountId) : IDisposable
+{
+    public void Dispose() => Client.Dispose();
 }

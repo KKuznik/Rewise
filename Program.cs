@@ -184,6 +184,7 @@ var api = app.MapGroup("/api").RequireAuthorization().AddEndpointFilter<CurrentA
 api.MapAuthEndpoints();
 api.MapMeEndpoints();
 api.MapArticleEndpoints();
+api.MapTestSessionEndpoints();
 
 app.Run();
 
