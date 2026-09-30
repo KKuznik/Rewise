@@ -39,6 +39,12 @@ public class RewiseDbContext : IdentityUserContext<Account, Guid>
 
     public DbSet<GenerationRequest> GenerationRequests => Set<GenerationRequest>();
 
+    public DbSet<TestSession> TestSessions => Set<TestSession>();
+
+    public DbSet<TestSessionQuestion> TestSessionQuestions => Set<TestSessionQuestion>();
+
+    public DbSet<Answer> Answers => Set<Answer>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -79,6 +85,50 @@ public class RewiseDbContext : IdentityUserContext<Account, Guid>
             request.HasOne<Article>().WithMany().HasForeignKey(r => r.ArticleId).OnDelete(DeleteBehavior.Restrict);
             // The daily limit counts an account's requests in the last 24 hours.
             request.HasIndex(r => new { r.AccountId, r.RequestedAt });
+        });
+
+        builder.Entity<TestSession>(session =>
+        {
+            // Same xmin row version as Article: every answer touches the test, so concurrent last answers conflict.
+            session.Property(s => s.Version).IsRowVersion();
+            // Null for a cross-library session (S-05); articles are never deleted.
+            session.HasOne<Article>().WithMany().HasForeignKey(s => s.ArticleId).OnDelete(DeleteBehavior.Restrict);
+            // Partial unique indexes: at most one post-add test per article, and at most one unfinished test per article.
+            // Filters are Postgres SQL over the snake_case column names.
+            // Named indexes: two unnamed indexes over the same column would collapse into one.
+            session.HasIndex(s => s.ArticleId, "PostAddPerArticle")
+                .IsUnique()
+                .HasFilter("is_post_add")
+                .HasDatabaseName("ix_test_sessions_article_id_post_add");
+            session.HasIndex(s => s.ArticleId, "OpenPerArticle")
+                .IsUnique()
+                .HasFilter("completed_at IS NULL")
+                .HasDatabaseName("ix_test_sessions_article_id_open");
+        });
+
+        builder.Entity<TestSessionQuestion>(item =>
+        {
+            item.HasOne<TestSession>().WithMany().HasForeignKey(q => q.TestSessionId).OnDelete(DeleteBehavior.Restrict);
+            item.HasOne<Question>().WithMany().HasForeignKey(q => q.QuestionId).OnDelete(DeleteBehavior.Restrict);
+            item.HasIndex(q => new { q.TestSessionId, q.Position }).IsUnique();
+            // A question appears once per test; also the principal key of the answers' composite foreign key.
+            item.HasAlternateKey(q => new { q.TestSessionId, q.QuestionId });
+        });
+
+        builder.Entity<Answer>(answer =>
+        {
+            // FR-008 / CLAUDE.md: is_post_add boolean not null, copied from the test at write time, never defaulted.
+            answer.Property(a => a.IsPostAdd).IsRequired();
+            // An answer must name one of the test's frozen questions; the database rejects any other pair.
+            answer.HasOne<TestSessionQuestion>()
+                .WithMany()
+                .HasForeignKey(a => new { a.TestSessionId, a.QuestionId })
+                .HasPrincipalKey(q => new { q.TestSessionId, q.QuestionId })
+                .OnDelete(DeleteBehavior.Restrict);
+            // One answer per question of a test.
+            answer.HasIndex(a => new { a.TestSessionId, a.QuestionId }).IsUnique();
+            // Question selection (FR-011) reads an account's answer history per question, excluding post-add answers.
+            answer.HasIndex(a => new { a.AccountId, a.QuestionId, a.IsPostAdd });
         });
 
         // Last, so it sees every entity: DbSet discovery and entities a derived context registers before calling base.

@@ -3,7 +3,7 @@ project: Rewise
 version: 1
 status: draft
 created: 2026-09-23
-updated: 2026-09-29
+updated: 2026-09-30
 prd_version: 1
 main_goal: speed
 top_blocker: time
@@ -44,7 +44,7 @@ Wartościowe artykuły trafiają do zakładek i tam zostają; po kilku tygodniac
 | F-02 | frontend-shell                    | (foundation) osobny frontend rozmawia z API wyłącznie przez HTTP                     | —             | Access Control              | done |
 | S-01 | account-registration-and-login    | użytkownik zakłada konto, loguje się, wylogowuje i widzi swoją pustą bibliotekę      | F-02, F-03    | FR-001, FR-002, FR-003      | done |
 | S-02 | article-paste-question-generation | użytkownik wkleja artykuł i po wygenerowaniu w tle widzi pytania do niego            | S-01          | US-01, FR-004, FR-007, FR-003 | in-progress |
-| S-03 | post-add-article-test             | użytkownik od razu po dodaniu przechodzi test do artykułu i widzi wynik              | S-02          | US-01, FR-008               | proposed |
+| S-03 | post-add-article-test             | użytkownik od razu po dodaniu przechodzi test do artykułu i widzi wynik              | S-02          | US-01, FR-008               | in-progress |
 | S-04 | article-library-list              | użytkownik przegląda listę artykułów i uruchamia test do wybranego                   | S-03          | FR-005, FR-008              | proposed |
 | S-05 | cross-library-session             | użytkownik jednym przyciskiem uruchamia sesję z całej biblioteki i widzi licznik wyników | S-03       | FR-009, FR-010              | proposed |
 | S-06 | adaptive-question-selection       | użytkownik w kolejnej sesji dostaje pytania dobrane według swojej historii odpowiedzi | S-05          | FR-011                      | proposed |
@@ -170,7 +170,7 @@ Fundamenty poniżej zakładają ten stan i NIE stawiają tych warstw od nowa.
 - **Unknowns:** —
 - **Risk:** Pierwsza migracja tabeli odpowiedzi musi od razu nieść rozróżnienie odpowiedzi „po dodaniu” (`is_post_add`) — nie da się go odtworzyć później, a rollback obrazu nie cofa schematu; dlatego ten plasterek poprzedza wszystko, co zapisuje odpowiedzi.
 - **Uwaga z S-02 (impl-review F5):** `GET /api/articles/{id}` zwraca pytania razem z `correctOptionIndex` — to podgląd po wygenerowaniu. Pytania do testu muszą iść osobnym DTO bez poprawnej odpowiedzi, a odpowiedź jest oceniana po stronie serwera; nie używać ponownie endpointu szczegółów artykułu, bo poprawna odpowiedź trafi do przeglądarki przed udzieleniem odpowiedzi.
-- **Status:** proposed
+- **Status:** in-progress
 
 ### S-04: Lista artykułów i test do wybranego
 

@@ -20,9 +20,34 @@ public sealed class MigrationTests(PostgresFixture postgres) : IClassFixture<Pos
         Assert.Contains(applied, id => id.EndsWith("_InitialBaseline", StringComparison.Ordinal));
         Assert.Contains(applied, id => id.EndsWith("_AddAccounts", StringComparison.Ordinal));
         Assert.Contains(applied, id => id.EndsWith("_AddArticles", StringComparison.Ordinal));
+        Assert.Contains(applied, id => id.EndsWith("_AddTestSessions", StringComparison.Ordinal));
 
         var pending = await db.Database.GetPendingMigrationsAsync();
         Assert.Empty(pending);
+    }
+
+    // FR-008 / CLAUDE.md: the post-add distinction cannot be reconstructed later, so the column must exist
+    // as boolean NOT NULL with no default that would hide an answer saved without it.
+    [Fact]
+    public async Task Answers_is_post_add_is_a_non_null_boolean_without_a_default()
+    {
+        await using var db = postgres.CreateContext();
+        await db.Database.MigrateAsync();
+
+        // Test-only raw SQL over information_schema: checks the schema, not owned data access in app code.
+        // The snake_case convention also maps ColumnInfo, so the columns keep their own names.
+        var columns = await db.Database
+            .SqlQuery<ColumnInfo>($"""
+                select data_type, is_nullable, column_default
+                from information_schema.columns
+                where table_schema = current_schema() and table_name = 'answers' and column_name = 'is_post_add'
+                """)
+            .ToListAsync();
+
+        var column = Assert.Single(columns);
+        Assert.Equal("boolean", column.DataType);
+        Assert.Equal("NO", column.IsNullable);
+        Assert.Null(column.ColumnDefault);
     }
 
     // A model change without `dotnet ef migrations add` would pass the test above unnoticed.
@@ -43,5 +68,14 @@ public sealed class MigrationTests(PostgresFixture postgres) : IClassFixture<Pos
             snapshotModel.GetRelationalModel(), currentModel.GetRelationalModel());
 
         Assert.Empty(differences);
+    }
+
+    public sealed class ColumnInfo
+    {
+        public required string DataType { get; init; }
+
+        public required string IsNullable { get; init; }
+
+        public string? ColumnDefault { get; init; }
     }
 }

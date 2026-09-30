@@ -185,6 +185,58 @@ namespace rewise.Migrations
                     b.ToTable("asp_net_users", (string)null);
                 });
 
+            modelBuilder.Entity("rewise.Data.Answer", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AccountId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<DateTimeOffset>("AnsweredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("answered_at");
+
+                    b.Property<bool>("IsCorrect")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_correct");
+
+                    b.Property<bool>("IsPostAdd")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_post_add");
+
+                    b.Property<Guid>("QuestionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("question_id");
+
+                    b.Property<int>("SelectedOptionIndex")
+                        .HasColumnType("integer")
+                        .HasColumnName("selected_option_index");
+
+                    b.Property<Guid>("TestSessionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("test_session_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_answers");
+
+                    b.HasIndex("AccountId")
+                        .HasDatabaseName("ix_answers_account_id");
+
+                    b.HasIndex("TestSessionId", "QuestionId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_answers_test_session_id_question_id");
+
+                    b.HasIndex("AccountId", "QuestionId", "IsPostAdd")
+                        .HasDatabaseName("ix_answers_account_id_question_id_is_post_add");
+
+                    b.ToTable("answers", (string)null);
+                });
+
             modelBuilder.Entity("rewise.Data.Article", b =>
                 {
                     b.Property<Guid>("Id")
@@ -342,6 +394,106 @@ namespace rewise.Migrations
                     b.ToTable("questions", (string)null);
                 });
 
+            modelBuilder.Entity("rewise.Data.TestSession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AccountId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<Guid?>("ArticleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("article_id");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at");
+
+                    b.Property<bool>("IsPostAdd")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_post_add");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_test_sessions");
+
+                    b.HasIndex("AccountId")
+                        .HasDatabaseName("ix_test_sessions_account_id");
+
+                    b.HasIndex(new[] { "ArticleId" }, "OpenPerArticle")
+                        .IsUnique()
+                        .HasDatabaseName("ix_test_sessions_article_id_open")
+                        .HasFilter("completed_at IS NULL");
+
+                    b.HasIndex(new[] { "ArticleId" }, "PostAddPerArticle")
+                        .IsUnique()
+                        .HasDatabaseName("ix_test_sessions_article_id_post_add")
+                        .HasFilter("is_post_add");
+
+                    b.ToTable("test_sessions", (string)null);
+                });
+
+            modelBuilder.Entity("rewise.Data.TestSessionQuestion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AccountId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.Property<Guid>("QuestionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("question_id");
+
+                    b.Property<Guid>("TestSessionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("test_session_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_test_session_questions");
+
+                    b.HasAlternateKey("TestSessionId", "QuestionId")
+                        .HasName("ak_test_session_questions_test_session_id_question_id");
+
+                    b.HasIndex("AccountId")
+                        .HasDatabaseName("ix_test_session_questions_account_id");
+
+                    b.HasIndex("QuestionId")
+                        .HasDatabaseName("ix_test_session_questions_question_id");
+
+                    b.HasIndex("TestSessionId", "Position")
+                        .IsUnique()
+                        .HasDatabaseName("ix_test_session_questions_test_session_id_position");
+
+                    b.ToTable("test_session_questions", (string)null);
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>
                 {
                     b.HasOne("rewise.Data.Account", null)
@@ -370,6 +522,24 @@ namespace rewise.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_asp_net_user_tokens_asp_net_users_user_id");
+                });
+
+            modelBuilder.Entity("rewise.Data.Answer", b =>
+                {
+                    b.HasOne("rewise.Data.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_answers_asp_net_users_account_id");
+
+                    b.HasOne("rewise.Data.TestSessionQuestion", null)
+                        .WithMany()
+                        .HasForeignKey("TestSessionId", "QuestionId")
+                        .HasPrincipalKey("TestSessionId", "QuestionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_answers_test_session_questions_test_session_id_question_id");
                 });
 
             modelBuilder.Entity("rewise.Data.Article", b =>
@@ -414,6 +584,46 @@ namespace rewise.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_questions_articles_article_id");
+                });
+
+            modelBuilder.Entity("rewise.Data.TestSession", b =>
+                {
+                    b.HasOne("rewise.Data.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_test_sessions_asp_net_users_account_id");
+
+                    b.HasOne("rewise.Data.Article", null)
+                        .WithMany()
+                        .HasForeignKey("ArticleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_test_sessions_articles_article_id");
+                });
+
+            modelBuilder.Entity("rewise.Data.TestSessionQuestion", b =>
+                {
+                    b.HasOne("rewise.Data.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_test_session_questions_asp_net_users_account_id");
+
+                    b.HasOne("rewise.Data.Question", null)
+                        .WithMany()
+                        .HasForeignKey("QuestionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_test_session_questions_questions_question_id");
+
+                    b.HasOne("rewise.Data.TestSession", null)
+                        .WithMany()
+                        .HasForeignKey("TestSessionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_test_session_questions_test_sessions_test_session_id");
                 });
 
             modelBuilder.Entity("rewise.Data.Article", b =>
