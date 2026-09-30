@@ -73,8 +73,9 @@ builder.Services.AddOptions<CrossLibrarySessionOptions>()
     .BindConfiguration(CrossLibrarySessionOptions.SectionName)
     .ValidateDataAnnotations()
     .ValidateOnStart();
-// Scoped, not singleton: the history-based selector of S-06 (FR-011) will read answers through RewiseDbContext.
-builder.Services.AddScoped<ISessionQuestionSelector, RandomSessionQuestionSelector>();
+// FR-011 selection rule: a pure function over candidates the endpoint loads, no database access and no request state,
+// so one instance serves every request.
+builder.Services.AddSingleton<ISessionQuestionSelector, WeightedSessionQuestionSelector>();
 
 // FR-007: the model is called only by the generation worker, never from a request.
 // The key comes from configuration (dotnet user-secrets locally); a missing key or model stops startup.

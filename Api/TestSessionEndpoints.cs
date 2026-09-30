@@ -190,7 +190,8 @@ public static class TestSessionEndpoints
                 });
         }
 
-        var questionIds = await selector.SelectAsync(pool, required, cancellationToken);
+        // No answer history yet: every candidate is weak with the same weight, so the draw stays uniform.
+        var questionIds = selector.Select(pool.Select(id => new SessionCandidate(id, 0, 0, null, false)).ToList(), required);
 
         var now = time.GetUtcNow();
         var session = new TestSession
@@ -202,7 +203,7 @@ public static class TestSessionEndpoints
             UpdatedAt = now,
         };
         db.TestSessions.Add(session);
-        // The selector's order is the session order; sorting here would undo the random order.
+        // The selector's order is the session order; sorting here would undo its shuffle.
         for (var i = 0; i < questionIds.Count; i++)
         {
             db.TestSessionQuestions.Add(new TestSessionQuestion

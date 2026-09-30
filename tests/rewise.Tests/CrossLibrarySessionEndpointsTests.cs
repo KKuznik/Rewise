@@ -382,12 +382,8 @@ public sealed class CrossLibrarySessionEndpointsTests(ApiFactory api) : IClassFi
     // Test-only selector: the first `count` ids of the pool in descending order.
     private sealed class DescendingIdSelector : ISessionQuestionSelector
     {
-        public Task<IReadOnlyList<Guid>> SelectAsync(
-            IReadOnlyCollection<Guid> pool, int count, CancellationToken cancellationToken)
-        {
-            IReadOnlyList<Guid> selected = pool.OrderByDescending(id => id).Take(count).ToList();
-            return Task.FromResult(selected);
-        }
+        public IReadOnlyList<Guid> Select(IReadOnlyList<SessionCandidate> candidates, int count) =>
+            candidates.Select(c => c.QuestionId).OrderByDescending(id => id).Take(count).ToList();
     }
 
     private sealed record AnswerDto(int SelectedOptionIndex, bool IsCorrect, int CorrectOptionIndex);

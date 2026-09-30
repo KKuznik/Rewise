@@ -47,7 +47,7 @@ Wartościowe artykuły trafiają do zakładek i tam zostają; po kilku tygodniac
 | S-03 | post-add-article-test             | użytkownik od razu po dodaniu przechodzi test do artykułu i widzi wynik              | S-02          | US-01, FR-008               | done |
 | S-04 | article-library-list              | użytkownik przegląda listę artykułów i uruchamia test do wybranego                   | S-03          | FR-005, FR-008              | done |
 | S-05 | cross-library-session             | użytkownik jednym przyciskiem uruchamia sesję z całej biblioteki i widzi licznik wyników | S-03       | FR-009, FR-010              | done |
-| S-06 | adaptive-question-selection       | użytkownik w kolejnej sesji dostaje pytania dobrane według swojej historii odpowiedzi | S-05          | FR-011                      | proposed |
+| S-06 | adaptive-question-selection       | użytkownik w kolejnej sesji dostaje pytania dobrane według swojej historii odpowiedzi | S-05          | FR-011                      | in-progress |
 | S-07 | exclude-article-from-draw         | użytkownik wyłącza artykuł z losowania, zachowując historię odpowiedzi               | S-04, S-05    | FR-006                      | proposed |
 
 ## Streams
@@ -215,7 +215,7 @@ Fundamenty poniżej zakładają ten stan i NIE stawiają tych warstw od nowa.
 - **Uwaga z S-03 (impl-review F3):** `is_post_add = true` oznacza **pierwszy test artykułu**, niezależnie od tego, kiedy go zrobiono (decyzja autora z planu S-03) — pierwszy test zrobiony tydzień po dodaniu też nie zasila doboru. Dobór w S-06 filtruje `answers.is_post_add = false` i przyjmuje tę definicję; zmiana na okno czasowe byłaby nową decyzją, a nie odtworzeniem wartości dla zapisanych już odpowiedzi.
 - **Uwaga z S-05:** pula sesji obejmuje wyłącznie pytania artykułów `Ready` z **ukończonym** testem post-add — świeżo dodany artykuł wchodzi do sesji dopiero po pierwszym teście. Punktem podmiany jest `ISessionQuestionSelector` (`Sessions/`, dziś `RandomSessionQuestionSelector`): S-06 dostarcza nową implementację, a start sesji, próg (`Sessions:QuestionCount`) i zapis pytań na pozycjach w kolejności selektora zostają bez zmian.
 - **Uwaga z S-05 impl-review (F3):** start sesji wczytuje dziś wszystkie id pytań z puli do pamięci i losuje w C# (`Api/TestSessionEndpoints.cs`) — przy skali MVP to dziesiątki–setki wierszy. Plan S-06 rozstrzyga, czy dobór z historią odpowiedzi zejdzie do SQL, czy zostanie w pamięci z jednym zapytaniem agregującym historię po pytaniu.
-- **Status:** proposed
+- **Status:** in-progress
 
 ### S-07: Wyłączenie artykułu z losowania
 
