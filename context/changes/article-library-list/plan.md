@@ -248,14 +248,14 @@ Brak migracji. DTO rozszerzone wyłącznie o pola dopisane na końcu; frontend i
 
 #### Automated
 
-- [x] 2.1 `npm test -- --watch=false` (w `web/`) przechodzi
-- [x] 2.2 `npm run lint` (w `web/`) bez błędów
-- [x] 2.3 `npm run build` (w `web/`) przechodzi
-- [x] 2.4 `dotnet test rewise.sln` nadal przechodzi
+- [x] 2.1 `npm test -- --watch=false` (w `web/`) przechodzi — 8e66bdd
+- [x] 2.2 `npm run lint` (w `web/`) bez błędów — 8e66bdd
+- [x] 2.3 `npm run build` (w `web/`) przechodzi — 8e66bdd
+- [x] 2.4 `dotnet test rewise.sln` nadal przechodzi — 8e66bdd
 
 #### Manual
 
-- [x] 2.5 Przeglądarka, generator `Sample`: dodać artykuł, przejść test post-add; w bibliotece wiersz pokazuje liczbę pytań i „Last test … (post-add)”
-- [x] 2.6 Z listy „Start test” → nowy test; przerwać w połowie, wrócić do biblioteki → „Continue test” wznawia od pierwszego pytania bez odpowiedzi
-- [x] 2.7 Po ukończeniu testu powtórkowego: ekran wyniku bez notki post-add; ekran artykułu pokazuje wynik post-add, „Last test” i „Completed tests: 2” oraz przycisk „Start test”
-- [x] 2.8 Artykuł w trakcie generowania na liście nie ma akcji testu ani podsumowania
+- [x] 2.5 Przeglądarka, generator `Sample`: dodać artykuł, przejść test post-add; w bibliotece wiersz pokazuje liczbę pytań i „Last test … (post-add)” — 8e66bdd
+- [x] 2.6 Z listy „Start test” → nowy test; przerwać w połowie, wrócić do biblioteki → „Continue test” wznawia od pierwszego pytania bez odpowiedzi — 8e66bdd
+- [x] 2.7 Po ukończeniu testu powtórkowego: ekran wyniku bez notki post-add; ekran artykułu pokazuje wynik post-add, „Last test” i „Completed tests: 2” oraz przycisk „Start test” — 8e66bdd
+- [x] 2.8 Artykuł w trakcie generowania na liście nie ma akcji testu ani podsumowania — 8e66bdd
