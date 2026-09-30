@@ -285,13 +285,13 @@ Brak migracji — schemat się nie zmienia. Nowa opcja ma wartość domyślną, 
 
 #### Automated
 
-- [x] 2.1 Build bez ostrzeżeń: `dotnet build rewise.sln`
-- [x] 2.2 Wszystkie testy przechodzą, w tym `BarrierGuardTests`: `dotnet test rewise.sln`
-- [x] 2.3 Testy zapytania historii przechodzą: `dotnet test rewise.sln --filter FullyQualifiedName~SessionPoolTests`
-- [x] 2.4 Testy endpointu sesji przechodzą: `dotnet test rewise.sln --filter FullyQualifiedName~CrossLibrarySessionEndpointsTests`
+- [x] 2.1 Build bez ostrzeżeń: `dotnet build rewise.sln` — 1c6830c
+- [x] 2.2 Wszystkie testy przechodzą, w tym `BarrierGuardTests`: `dotnet test rewise.sln` — 1c6830c
+- [x] 2.3 Testy zapytania historii przechodzą: `dotnet test rewise.sln --filter FullyQualifiedName~SessionPoolTests` — 1c6830c
+- [x] 2.4 Testy endpointu sesji przechodzą: `dotnet test rewise.sln --filter FullyQualifiedName~CrossLibrarySessionEndpointsTests` — 1c6830c
 
 #### Manual
 
-- [x] 2.5 Po sesji z kilkoma celowo błędnymi odpowiedziami kolejna sesja zawiera większość tych pytań (przy puli większej niż 10)
-- [x] 2.6 Błędne odpowiedzi w teście post-add nowego artykułu nie sprawiają, że jego pytania dominują w kolejnej sesji
-- [x] 2.7 Opis w CLAUDE.md i roadmapie zgadza się z kodem
+- [x] 2.5 Po sesji z kilkoma celowo błędnymi odpowiedziami kolejna sesja zawiera większość tych pytań (przy puli większej niż 10) — 1c6830c
+- [x] 2.6 Błędne odpowiedzi w teście post-add nowego artykułu nie sprawiają, że jego pytania dominują w kolejnej sesji — 1c6830c
+- [x] 2.7 Opis w CLAUDE.md i roadmapie zgadza się z kodem — 1c6830c
