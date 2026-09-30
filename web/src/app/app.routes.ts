@@ -14,6 +14,16 @@ export const routes: Routes = [
     loadComponent: () => import('./register/register').then((m) => m.Register),
   },
   {
+    path: 'articles/new',
+    canActivate: [authGuard],
+    loadComponent: () => import('./article-new/article-new').then((m) => m.ArticleNew),
+  },
+  {
+    path: 'articles/:id',
+    canActivate: [authGuard],
+    loadComponent: () => import('./article/article').then((m) => m.Article),
+  },
+  {
     path: '',
     pathMatch: 'full',
     canActivate: [authGuard],

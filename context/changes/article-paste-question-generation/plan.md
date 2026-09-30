@@ -375,9 +375,9 @@ Nowa migracja `AddArticles` tylko dodaje tabele; uruchamiana osobnym krokiem `do
 
 #### Automated
 
-- [x] 3.1 Build bez ostrzeżeń: `dotnet build rewise.sln`
-- [x] 3.2 Brak podatnych pakietów: `dotnet list package --vulnerable --include-transitive`
-- [x] 3.3 Testy przechodzą (procesor, walidator, end-to-end, `BarrierGuardTests` akceptuje jedyny wyjątek z komentarzem): `dotnet test rewise.sln`
+- [x] 3.1 Build bez ostrzeżeń: `dotnet build rewise.sln` — 1b1f8eb
+- [x] 3.2 Brak podatnych pakietów: `dotnet list package --vulnerable --include-transitive` — 1b1f8eb
+- [x] 3.3 Testy przechodzą (procesor, walidator, end-to-end, `BarrierGuardTests` akceptuje jedyny wyjątek z komentarzem): `dotnet test rewise.sln` — 1b1f8eb
 
 #### Manual
 
@@ -389,15 +389,15 @@ Nowa migracja `AddArticles` tylko dodaje tabele; uruchamiana osobnym krokiem `do
 
 #### Automated
 
-- [ ] 4.1 Testy frontendu przechodzą: `cd web && npm test -- --watch=false`
-- [ ] 4.2 Lint czysty: `cd web && npm run lint`
-- [ ] 4.3 Build frontendu: `cd web && npm run build`
-- [ ] 4.4 Testy backendu nadal przechodzą: `dotnet test rewise.sln`
+- [x] 4.1 Testy frontendu przechodzą: `cd web && npm test -- --watch=false`
+- [x] 4.2 Lint czysty: `cd web && npm run lint`
+- [x] 4.3 Build frontendu: `cd web && npm run build`
+- [x] 4.4 Testy backendu nadal przechodzą: `dotnet test rewise.sln`
 
 #### Manual
 
-- [ ] 4.5 Pełny przepływ w przeglądarce (`npm start` + API z VS): biblioteka → Add article → wklejenie → etapy statusu → pytania z zaznaczoną odpowiedzią
-- [ ] 4.6 Zamknięcie karty w trakcie generowania i powrót przez listę w bibliotece pokazuje gotowe pytania
-- [ ] 4.7 Za długi tekst i przekroczony limit dzienny dają czytelne komunikaty, a artykuł nie powstaje
+- [x] 4.5 Pełny przepływ w przeglądarce (`npm start` + API z VS): biblioteka → Add article → wklejenie → etapy statusu → pytania z zaznaczoną odpowiedzią
+- [x] 4.6 Zamknięcie karty w trakcie generowania i powrót przez listę w bibliotece pokazuje gotowe pytania
+- [x] 4.7 Za długi tekst i przekroczony limit dzienny dają czytelne komunikaty, a artykuł nie powstaje
 - [ ] 4.8 Artykuł w `Failed` (np. zły klucz) → „Try again” po poprawieniu klucza kończy w `Ready`
-- [ ] 4.9 Drugie konto nie widzi artykułu pierwszego na liście ani pod jego adresem
+- [x] 4.9 Drugie konto nie widzi artykułu pierwszego na liście ani pod jego adresem

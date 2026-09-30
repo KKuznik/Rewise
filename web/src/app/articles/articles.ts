@@ -1,0 +1,111 @@
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { Observable, defer, map, repeat, retry, takeWhile, throwError, timeout, timer } from 'rxjs';
+
+import { API_TIMEOUT_MS } from '../auth/auth';
+
+export type ArticleStatus = 'Queued' | 'Generating' | 'Ready' | 'Failed';
+
+/** Why a generation failed, as a category: the API never sends the raw error. */
+export type GenerationError = 'Transient' | 'InvalidOutput' | 'Permanent';
+
+/** One row of GET /api/articles. */
+export interface ArticleSummary {
+  id: string;
+  title: string;
+  status: ArticleStatus;
+  createdAt: string;
+}
+
+export interface ArticleQuestion {
+  id: string;
+  position: number;
+  text: string;
+  /** Always four. */
+  options: string[];
+  correctOptionIndex: number;
+}
+
+/** GET /api/articles/{id}. Questions are present only when the status is Ready. */
+export interface ArticleDetail extends ArticleSummary {
+  generationStartedAt: string | null;
+  error: GenerationError | null;
+  questions: ArticleQuestion[];
+}
+
+/** Matches the API's default `Articles:*` options; the API's validation stays the source of truth. */
+export const ARTICLE_LIMITS = {
+  minContentLength: 500,
+  maxContentLength: 60000,
+  maxTitleLength: 200,
+} as const;
+
+/** Pause between the end of one status request and the start of the next. */
+export const ARTICLE_POLL_MS = 2000;
+
+/** This many failed status requests in a row end the watch with an error. */
+export const WATCH_MAX_CONSECUTIVE_FAILURES = 3;
+
+export function isFinalStatus(status: ArticleStatus): boolean {
+  return status === 'Ready' || status === 'Failed';
+}
+
+/** A 4xx answer (404, 401 after a failed refresh …) will not change by asking again. */
+function isClientError(error: unknown): boolean {
+  return error instanceof HttpErrorResponse && error.status >= 400 && error.status < 500;
+}
+
+@Injectable({
+  providedIn: 'root',
+})
+export class Articles {
+  private readonly http = inject(HttpClient);
+
+  /** Saves the pasted article; generation happens in the background. Emits the new article's id. */
+  add(title: string, content: string): Observable<string> {
+    return this.http
+      .post<{ id: string }>('/api/articles', { title, content })
+      .pipe(
+        timeout(API_TIMEOUT_MS),
+        map((response) => response.id),
+      );
+  }
+
+  list(): Observable<ArticleSummary[]> {
+    return this.http.get<ArticleSummary[]>('/api/articles').pipe(timeout(API_TIMEOUT_MS));
+  }
+
+  get(id: string): Observable<ArticleDetail> {
+    return this.http
+      .get<ArticleDetail>(`/api/articles/${encodeURIComponent(id)}`)
+      .pipe(timeout(API_TIMEOUT_MS));
+  }
+
+  /** Queues a failed article again. */
+  retry(id: string): Observable<void> {
+    return this.http
+      .post(`/api/articles/${encodeURIComponent(id)}/retry`, null)
+      .pipe(
+        timeout(API_TIMEOUT_MS),
+        map(() => undefined),
+      );
+  }
+
+  /**
+   * Polls the article until generation ends: the first request goes out at once, each next one
+   * ARTICLE_POLL_MS after the previous answer (never two at a time). Emits every state and completes
+   * after Ready or Failed. A failed request is tried again after the same pause; three failures in a
+   * row, or any 4xx answer, end the watch with that error.
+   */
+  watch(id: string): Observable<ArticleDetail> {
+    return defer(() => this.get(id)).pipe(
+      // Inside the repeat, so each poll starts with a fresh count: only consecutive failures add up.
+      retry({
+        count: WATCH_MAX_CONSECUTIVE_FAILURES - 1,
+        delay: (error: unknown) => (isClientError(error) ? throwError(() => error) : timer(ARTICLE_POLL_MS)),
+      }),
+      repeat({ delay: ARTICLE_POLL_MS }),
+      takeWhile((article) => !isFinalStatus(article.status), true),
+    );
+  }
+}

@@ -16,3 +16,20 @@
 .empty {
   color: #555;
 }
+
+.articles {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding-left: 1.25rem;
+}
+
+.article-status {
+  color: #555;
+  font-size: 0.9em;
+  margin-left: 0.5rem;
+}
+
+.article-status[data-status='Failed'] {
+  color: firebrick;
+}

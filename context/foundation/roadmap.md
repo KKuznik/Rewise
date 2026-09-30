@@ -43,7 +43,7 @@ Wartościowe artykuły trafiają do zakładek i tam zostają; po kilku tygodniac
 | F-01 | api-first-deploy                  | (foundation) API działa pod publicznym adresem i przechodzi produkcyjny przegląd     | S-01…S-07 (faza końcowa) | Otwarte pytanie 5, NFR 3 | deferred |
 | F-02 | frontend-shell                    | (foundation) osobny frontend rozmawia z API wyłącznie przez HTTP                     | —             | Access Control              | done |
 | S-01 | account-registration-and-login    | użytkownik zakłada konto, loguje się, wylogowuje i widzi swoją pustą bibliotekę      | F-02, F-03    | FR-001, FR-002, FR-003      | done |
-| S-02 | article-paste-question-generation | użytkownik wkleja artykuł i po wygenerowaniu w tle widzi pytania do niego            | S-01          | US-01, FR-004, FR-007, FR-003 | blocked  |
+| S-02 | article-paste-question-generation | użytkownik wkleja artykuł i po wygenerowaniu w tle widzi pytania do niego            | S-01          | US-01, FR-004, FR-007, FR-003 | in-progress |
 | S-03 | post-add-article-test             | użytkownik od razu po dodaniu przechodzi test do artykułu i widzi wynik              | S-02          | US-01, FR-008               | proposed |
 | S-04 | article-library-list              | użytkownik przegląda listę artykułów i uruchamia test do wybranego                   | S-03          | FR-005, FR-008              | proposed |
 | S-05 | cross-library-session             | użytkownik jednym przyciskiem uruchamia sesję z całej biblioteki i widzi licznik wyników | S-03       | FR-009, FR-010              | proposed |
@@ -90,6 +90,7 @@ Fundamenty poniżej zakładają ten stan i NIE stawiają tych warstw od nowa.
   - Krok 0 z `deploy-plan.md` na **istniejącej** subskrypcji autora — budżet z alertami, Azure CLI, `az login`, grupa zasobów, środowisko, token do rejestru obrazów — plus projekt na Neon Free. Operacje wyłącznie ręczne.
 - **Unknowns:**
   - Czy wybudzenie bazy Neon (usypia po 5 min) razem z zimnym startem kontenera mieści się w „bez zauważalnej zwłoki”? — Owner: autor. Block: no (rozstrzyga pomiar w tym kroku).
+- **Z S-02 (do planu F-01):** generowanie pytań działa dziś jako `GenerationWorker` (`BackgroundService`) w procesie API; F-01 dodaje punkt wejścia Container Apps Job, który woła ten sam `GenerationProcessor` (i wyłącza worker w API przez `Generation:WorkerEnabled=false`). Klucz modelu wchodzi jako sekret Container Apps `OpenAI__ApiKey` (`secretref`) razem z pierwszą rewizją — bez niego API z generatorem OpenAI nie startuje, a `Generation:Generator=Sample` jest poza Development odrzucany.
 - **Risk:** Plan istnieje w `deploy-plan.md`, ale w chwili wdrożenia wymaga aktualizacji pod Neon i .NET 10. Przesunięcie na koniec oznacza, że problemy platformy (prywatny pakiet obrazu, pętla przekierowań, zimny start) wyjdą dopiero po zbudowaniu całego przepływu — mitygacją jest profil `full` w Compose z F-03, który uruchamia ten sam obraz lokalnie.
 - **Status:** deferred
 
@@ -151,10 +152,11 @@ Fundamenty poniżej zakładają ten stan i NIE stawiają tych warstw od nowa.
 - **Parallel with:** —
 - **Blockers:** —
 - **Unknowns:**
-  - Który dostawca modelu językowego i jaki koszt wywołań dla FR-007? infrastructure.md wprost wyłącza tę decyzję ze swojego zakresu. — Owner: autor. Block: yes.
-  - Co z artykułem za długim na jedno przetworzenie — odmowa, podział czy pytania z fragmentu z jawnym komunikatem (Otwarte pytanie 6)? — Owner: autor. Block: no.
+  - ~~Który dostawca modelu językowego i jaki koszt wywołań dla FR-007?~~ **Rozstrzygnięte w S-02:** OpenAI (`OpenAI:Model` = `gpt-4o-mini` w `appsettings.json`, klucz wyłącznie w `dotnet user-secrets`), najwyżej 2 próby na zlecenie, bez ponawiania wbudowanego w klienta. — Owner: autor. Block: no.
+  - ~~Co z artykułem za długim na jedno przetworzenie (Otwarte pytanie 6)?~~ **Rozstrzygnięte w S-02:** odmowa — treść poza zakresem 500–60 000 znaków (`Articles:*`) dostaje 400 i nie jest zapisywana; bez dzielenia i bez pytań z fragmentu. — Owner: autor. Block: no.
+- **Odstępstwo od planu (decyzja autora 2026-09-30):** autor nie ma jeszcze klucza OpenAI, więc lokalnie `appsettings.Development.json` ustawia `Generation:Generator` = `Sample` — `SampleQuestionGenerator` zwraca te same 5 stałych pytań dla każdego artykułu po ok. 3 s, bez klucza. Poza Development API z `Sample` nie wystartuje (dlatego profil Compose `full` wymaga prawdziwego klucza w `.env`). Do czasu klucza lokalny przepływ działa na generatorze przykładowym, a ręczne sprawdzenia 3.4–3.6 (jakość pytań z prawdziwym kluczem, zły klucz → `Failed`, restart w trakcie `Generating`) czekają. Po otrzymaniu klucza: `dotnet user-secrets set "OpenAI:ApiKey" "<klucz>"` i przełączenie `Generation:Generator` na `OpenAI`.
 - **Risk:** Najryzykowniejsze miejsce produktu — jeśli pytania wychodzą z wiedzy ogólnej zamiast z tekstu, reszta roadmapy traci sens; do tego trzy twarde reguły naraz: artykuł zapisany przed wywołaniem modelu, generowanie w tle bez ingressu (postęp przez tabelę stanu), klucz modelu z konfiguracji.
-- **Status:** blocked
+- **Status:** in-progress
 
 ### S-03: Test do artykułu zaraz po dodaniu
 
@@ -178,6 +180,7 @@ Fundamenty poniżej zakładają ten stan i NIE stawiają tych warstw od nowa.
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** Mały, ale potrzebny: bez listy nie da się wskazać artykułu do testu ani wyłączyć go z losowania (uzasadnienie FR-005); odpowiedzi z tego testu, w odróżnieniu od S-03, zasilają historię.
+- **Uwaga z S-02:** minimalna lista już istnieje — biblioteka pokazuje artykuły z `GET /api/articles` (tytuł jako link do `/articles/:id` + status, od najnowszych). S-04 dokłada uruchamianie testu do wybranego artykułu i to, czego lista jeszcze nie ma, zamiast stawiać ją od nowa.
 - **Status:** proposed
 
 ### S-05: Sesja przekrojowa jednym przyciskiem
@@ -227,7 +230,7 @@ Fundamenty poniżej zakładają ten stan i NIE stawiają tych warstw od nowa.
 | F-01       | api-first-deploy                  | Pierwsze wdrożenie API pod publicznym adresem                | no                    | Faza końcowa; `deploy-plan.md` do aktualizacji pod Neon i .NET 10 |
 | F-02       | frontend-shell                    | Szkielet frontendu rozmawiający z API przez HTTP             | yes                   | Run `/10x-plan frontend-shell` |
 | S-01       | account-registration-and-login    | Rejestracja, logowanie, wylogowanie i izolacja kont          | no                    | Czeka na F-02 i F-03 |
-| S-02       | article-paste-question-generation | Wklejenie artykułu i generowanie pytań w tle                 | no                    | Zablokowane: wybór dostawcy modelu |
+| S-02       | article-paste-question-generation | Wklejenie artykułu i generowanie pytań w tle                 | no                    | W toku; dostawca rozstrzygnięty (OpenAI), lokalnie generator przykładowy do czasu klucza |
 | S-03       | post-add-article-test             | Test do artykułu zaraz po dodaniu (odpowiedzi poza doborem)  | no                    | Czeka na S-02 |
 | S-04       | article-library-list              | Lista artykułów i test do wybranego                          | no                    | Czeka na S-03 |
 | S-05       | cross-library-session             | Sesja przekrojowa jednym przyciskiem z licznikiem wyników    | no                    | Czeka na S-03 |
@@ -241,13 +244,13 @@ Fundamenty poniżej zakładają ten stan i NIE stawiają tych warstw od nowa.
 3. **Trwałe usuwanie artykułu** — MVP oferuje wyłącznie wyłączenie z losowania. Czy i kiedy potrzebne jest twarde usunięcie danych. — Owner: autor. Block: —.
 4. **Wskazanie błędnych pytań po sesji** — świadomie odłożone; podsumowanie w v1 to sam licznik. Do rewizji po pierwszym miesiącu używania. — Owner: autor. Block: —.
 5. **Wdrożenie pod publicznym adresem** — rozstrzygnięte w `context/foundation/infrastructure.md` (Azure Container Apps na istniejącej subskrypcji autora, baza na Neon Free — aktualizacja 2026-09-28); odłożone do fazy końcowej. Zostaje na liście do czasu aktualizacji PRD. — Owner: autor. Block: F-01 (tylko wykonanie).
-6. **Limit długości wklejanego tekstu** — odmowa, podział czy pytania z fragmentu z jawnym komunikatem. — Owner: autor. Block: S-02 (nieblokujące).
+6. ~~**Limit długości wklejanego tekstu** — odmowa, podział czy pytania z fragmentu z jawnym komunikatem.~~ **Rozstrzygnięte w S-02:** odmowa — 400 poza zakresem 500–60 000 znaków (`Articles:MinContentLength`/`MaxContentLength`), tekst nie jest zapisywany. — Owner: autor. Block: —.
 7. **Granica skalowania reguły** — przy bardzo dużej bibliotece pytania opanowane wracałyby zbyt rzadko. Obserwacja, nie decyzja. — Owner: autor. Block: —.
 8. **Brak historyjki dla sesji przekrojowej** — kroki 5–7 mają FR-009 / FR-010 / FR-011, ale nie mają historyjki z blokiem Given/When/Then. — Owner: autor. Block: S-05, S-06 (nieblokujące; warto domknąć przed ich planowaniem).
 9. **Mierzalne progi dla wymagań niefunkcjonalnych** — „oznaka postępu” i „bez zauważalnej zwłoki” są jakościowe. — Owner: autor, do ustalenia przy implementacji. Block: S-02, S-05 (nieblokujące).
 10. **Próg wejścia do sesji przekrojowej** — minimalna liczba pytań uprawniająca do sesji. — Owner: autor, do ustalenia przy implementacji. Block: S-05 (nieblokujące).
-11. **Dostawca modelu językowego dla FR-007** — nowe pytanie: ani tech-stack.md, ani infrastructure.md go nie rozstrzygają, a od niego zależy koszt, limit długości tekstu i kształt zadania w tle. — Owner: autor. Block: S-02.
-12. **Limit generowania na konto** — nowe pytanie z rejestru ryzyk infrastructure.md: otwarta rejestracja (FR-001) to wektor kosztowy dla grantu i budżetu modelu. — Owner: autor. Block: S-01, S-02 (nieblokujące).
+11. ~~**Dostawca modelu językowego dla FR-007**~~ **Rozstrzygnięte w S-02:** OpenAI (`gpt-4o-mini`), za interfejsem `IQuestionGenerator`; do czasu klucza lokalnie generator przykładowy (`Generation:Generator=Sample`, tylko Development). — Owner: autor. Block: —.
+12. ~~**Limit generowania na konto**~~ **Rozstrzygnięte w S-02:** 20 zleceń generowania (dodanie albo ponowienie) na konto w ciągu 24 h (`Articles:DailyGenerationLimit`); ponad limit 429, zanim cokolwiek zostanie zapisane. Rate limiting per IP na `/api/auth/*` zostaje w F-01. — Owner: autor. Block: —.
 13. **Powrót na .NET 10** — projekt chwilowo na .NET 8 (VS 2022, decyzja 2026-09-28); wsparcie .NET 8 kończy się 2026-11-10. Kiedy i w jakim IDE wracamy? — Owner: autor. Block: F-01.
 
 ## Parked

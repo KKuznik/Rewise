@@ -1,0 +1,37 @@
+<section class="article-new">
+  <h2>Add article</h2>
+  <form class="form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <label>
+      Title (optional)
+      <input type="text" formControlName="title" aria-describedby="title-hint" />
+    </label>
+    <p class="hint" id="title-hint">Up to {{ limits.maxTitleLength }} characters. Left empty, the first line is used.</p>
+    @if (form.controls.title.touched && form.controls.title.invalid) {
+      <p class="field-error">The title can be at most {{ limits.maxTitleLength }} characters long.</p>
+    } @else if (fieldErrors().title; as message) {
+      <p class="field-error">{{ message }}</p>
+    }
+
+    <label>
+      Article text
+      <textarea formControlName="content" rows="16" aria-describedby="content-count"></textarea>
+    </label>
+    <p class="hint" id="content-count">
+      {{ contentLength() }} / {{ limits.maxContentLength }} characters (at least {{ limits.minContentLength }})
+    </p>
+    @if (form.controls.content.touched && form.controls.content.invalid) {
+      <p class="field-error">
+        Paste between {{ limits.minContentLength }} and {{ limits.maxContentLength }} characters of text.
+      </p>
+    } @else if (fieldErrors().content; as message) {
+      <p class="field-error">{{ message }}</p>
+    }
+
+    @if (error(); as message) {
+      <p class="form-error" role="alert">{{ message }}</p>
+    }
+
+    <button type="submit" [disabled]="pending()">{{ pending() ? 'Adding…' : 'Add article' }}</button>
+  </form>
+  <p><a routerLink="/">Back to your library</a></p>
+</section>

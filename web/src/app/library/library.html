@@ -9,5 +9,22 @@
     <button type="button" (click)="logout()" [disabled]="loggingOut()">Log out</button>
   </header>
 
-  <p class="empty">No articles yet</p>
+  <p><a class="add-article" routerLink="/articles/new">Add article</a></p>
+
+  @if (articlesFailed()) {
+    <p class="form-error" role="alert">Could not load your articles.</p>
+  } @else if (articleList(); as list) {
+    @if (list.length === 0) {
+      <p class="empty">No articles yet</p>
+    } @else {
+      <ul class="articles">
+        @for (article of list; track article.id) {
+          <li>
+            <a [routerLink]="['/articles', article.id]">{{ article.title }}</a>
+            <span class="article-status" [attr.data-status]="article.status">{{ statusLabels[article.status] }}</span>
+          </li>
+        }
+      </ul>
+    }
+  }
 </section>

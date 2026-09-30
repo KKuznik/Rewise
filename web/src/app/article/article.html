@@ -1,0 +1,66 @@
+<section class="article">
+  @if (notFound()) {
+    <h2>Article not found</h2>
+    <p><a routerLink="/">Back to your library</a></p>
+  } @else {
+    @if (article(); as current) {
+      <h2>{{ current.title }}</h2>
+      <p class="article-status" [attr.data-status]="current.status" role="status">
+        @switch (current.status) {
+          @case ('Queued') {
+            Waiting in queue…
+          }
+          @case ('Generating') {
+            Generating questions…
+            @if (elapsed(); as time) {
+              ({{ time }})
+            }
+          }
+          @case ('Ready') {
+            Ready
+          }
+          @case ('Failed') {
+            Generation failed
+          }
+        }
+      </p>
+
+      @if (current.status === 'Failed') {
+        <p class="form-error" role="alert">{{ failureMessage() }} Your article is saved.</p>
+        @if (retryError(); as message) {
+          <p class="form-error" role="alert">{{ message }}</p>
+        }
+        <button type="button" (click)="retry()" [disabled]="retrying()">
+          {{ retrying() ? 'Starting…' : 'Try again' }}
+        </button>
+      }
+
+      @if (current.status === 'Ready') {
+        <ol class="questions">
+          @for (question of current.questions; track question.id) {
+            <li class="question">
+              <p class="question-text">{{ question.text }}</p>
+              <ul class="options">
+                @for (option of question.options; track $index) {
+                  <li [class.correct]="$index === question.correctOptionIndex">
+                    {{ option }}
+                    @if ($index === question.correctOptionIndex) {
+                      <strong class="correct-label">(correct answer)</strong>
+                    }
+                  </li>
+                }
+              </ul>
+            </li>
+          }
+        </ol>
+      }
+    } @else if (!loadFailed()) {
+      <p class="article-status" role="status">Loading…</p>
+    }
+
+    @if (loadFailed()) {
+      <p class="form-error" role="alert">Could not load the article. Reload the page to try again.</p>
+    }
+    <p><a routerLink="/">Back to your library</a></p>
+  }
+</section>

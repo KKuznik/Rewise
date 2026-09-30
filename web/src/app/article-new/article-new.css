@@ -1,0 +1,13 @@
+.article-new h2 {
+  margin-top: 0;
+}
+
+.article-new .form {
+  max-width: 48rem;
+}
+
+.article-new textarea {
+  font: inherit;
+  padding: 0.4rem 0.5rem;
+  resize: vertical;
+}
