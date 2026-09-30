@@ -4,8 +4,6 @@ using Microsoft.Extensions.Options;
 using Npgsql;
 using rewise.Data;
 using rewise.Sessions;
-// Microsoft.AspNetCore.Builder (an implicit using) has its own SessionOptions for the session middleware.
-using SessionOptions = rewise.Sessions.SessionOptions;
 
 namespace rewise.Api;
 
@@ -148,7 +146,7 @@ public static class TestSessionEndpoints
     private static async Task<Results<Created<TestSessionResponse>, Ok<TestSessionResponse>, ProblemHttpResult>> StartSessionAsync(
         RewiseDbContext db,
         ISessionQuestionSelector selector,
-        IOptions<SessionOptions> options,
+        IOptions<CrossLibrarySessionOptions> options,
         TimeProvider time,
         CancellationToken cancellationToken)
     {

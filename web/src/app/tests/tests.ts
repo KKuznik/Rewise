@@ -73,8 +73,20 @@ interface SessionShortage {
   articlesAwaitingFirstTest: number;
 }
 
+const SHORTAGE_FIELDS: readonly (keyof SessionShortage)[] = [
+  'requiredQuestions',
+  'availableQuestions',
+  'missingQuestions',
+  'articlesAwaitingFirstTest',
+];
+
+/** All four counters must be numbers: a partial body falls back to the generic 409 message, never to "undefined". */
 function isSessionShortage(body: unknown): body is SessionShortage {
-  return typeof body === 'object' && body !== null && typeof (body as Partial<SessionShortage>).missingQuestions === 'number';
+  if (typeof body !== 'object' || body === null) {
+    return false;
+  }
+  const counters = body as Partial<Record<keyof SessionShortage, unknown>>;
+  return SHORTAGE_FIELDS.every((field) => typeof counters[field] === 'number');
 }
 
 /** Maps an error of Tests.startSession: 409 with the pool counters (too little material), another 409 or anything else. */

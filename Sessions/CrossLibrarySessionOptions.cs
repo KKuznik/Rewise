@@ -4,7 +4,7 @@ namespace rewise.Sessions;
 
 // The cross-library session (FR-009), bound from the "Sessions" section.
 // Validated at startup, so a bad value stops the app instead of surfacing at the first request.
-public sealed class SessionOptions
+public sealed class CrossLibrarySessionOptions
 {
     public const string SectionName = "Sessions";
 

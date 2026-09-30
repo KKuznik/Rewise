@@ -9,8 +9,6 @@ using rewise.Articles;
 using rewise.Data;
 using rewise.Generation;
 using rewise.Sessions;
-// Microsoft.AspNetCore.Builder (an implicit using) has its own SessionOptions for the session middleware.
-using SessionOptions = rewise.Sessions.SessionOptions;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -71,8 +69,8 @@ builder.Services.AddOptions<ArticleOptions>()
     .ValidateOnStart();
 
 // Cross-library session size = entry threshold (FR-009); a bad value stops startup.
-builder.Services.AddOptions<SessionOptions>()
-    .BindConfiguration(SessionOptions.SectionName)
+builder.Services.AddOptions<CrossLibrarySessionOptions>()
+    .BindConfiguration(CrossLibrarySessionOptions.SectionName)
     .ValidateDataAnnotations()
     .ValidateOnStart();
 // Scoped, not singleton: the history-based selector of S-06 (FR-011) will read answers through RewiseDbContext.

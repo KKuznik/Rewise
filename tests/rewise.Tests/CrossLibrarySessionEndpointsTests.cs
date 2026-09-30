@@ -1,8 +1,14 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.AspNetCore.Authentication.BearerToken;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using rewise.Data;
+using rewise.Sessions;
 using Xunit;
 
 namespace rewise.Tests;
@@ -94,6 +100,51 @@ public sealed class CrossLibrarySessionEndpointsTests(ApiFactory api) : IClassFi
         Assert.Equal(id, session.Id);
         Assert.False(session.IsPostAdd);
         Assert.Equal(SessionSize, await db.TestSessionQuestions.CountAsync(q => q.TestSessionId == id));
+    }
+
+    [Fact]
+    public async Task Question_positions_follow_the_selector_order()
+    {
+        // A host whose selector orders the pool by descending id: deterministic, and unlike any order the database
+        // or a stray OrderBy in the endpoint would produce, so a re-sort shows up as a mismatch (S-06 relies on it).
+        await using var app = api.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<ISessionQuestionSelector>();
+            services.AddScoped<ISessionQuestionSelector, DescendingIdSelector>();
+        }));
+        // Registered and logged in through this host, so the bearer token is issued by the host that checks it.
+        var email = ApiFactory.NewEmail();
+        using var anonymous = app.CreateClient();
+        using (var register = await anonymous.PostAsJsonAsync("/api/auth/register", new { email, password = ApiFactory.Password }))
+        {
+            register.EnsureSuccessStatusCode();
+        }
+        using var login = await anonymous.PostAsJsonAsync("/api/auth/login", new { email, password = ApiFactory.Password });
+        login.EnsureSuccessStatusCode();
+        var tokens = await login.Content.ReadFromJsonAsync<AccessTokenResponse>()
+            ?? throw new InvalidOperationException("Login returned no token response.");
+        Guid accountId;
+        await using (var db = api.CreateContext())
+        {
+            accountId = await db.Users.Where(a => a.Email == email).Select(a => a.Id).SingleAsync();
+        }
+        var client = app.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokens.AccessToken);
+        using var caller = new Caller(client, accountId);
+        var articles = new[]
+        {
+            await SeedQualifyingArticleAsync(caller),
+            await SeedQualifyingArticleAsync(caller),
+            await SeedQualifyingArticleAsync(caller),
+        };
+
+        using var response = await StartSessionAsync(caller);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var session = await ReadTestAsync(response);
+        var pool = await PoolAsync(caller, articles);
+        var expected = pool.OrderByDescending(id => id).Take(SessionSize).ToList();
+        Assert.Equal(expected, session.Questions.OrderBy(q => q.Position).Select(q => q.QuestionId).ToList());
     }
 
     [Fact]
@@ -326,6 +377,17 @@ public sealed class CrossLibrarySessionEndpointsTests(ApiFactory api) : IClassFi
         var test = await ReadTestAsync(articleTest);
         Assert.Equal(article, test.ArticleId);
         Assert.False(test.IsPostAdd);
+    }
+
+    // Test-only selector: the first `count` ids of the pool in descending order.
+    private sealed class DescendingIdSelector : ISessionQuestionSelector
+    {
+        public Task<IReadOnlyList<Guid>> SelectAsync(
+            IReadOnlyCollection<Guid> pool, int count, CancellationToken cancellationToken)
+        {
+            IReadOnlyList<Guid> selected = pool.OrderByDescending(id => id).Take(count).ToList();
+            return Task.FromResult(selected);
+        }
     }
 
     private sealed record AnswerDto(int SelectedOptionIndex, bool IsCorrect, int CorrectOptionIndex);

@@ -214,6 +214,7 @@ Fundamenty poniżej zakładają ten stan i NIE stawiają tych warstw od nowa.
 - **Risk:** Rdzeń logiki biznesowej; każde zapytanie zasilające dobór filtruje odpowiedzi „po dodaniu” — pominięcie filtra nie rzuca błędu, tylko po cichu psuje sygnał, więc wymaga testu, nie przeglądu.
 - **Uwaga z S-03 (impl-review F3):** `is_post_add = true` oznacza **pierwszy test artykułu**, niezależnie od tego, kiedy go zrobiono (decyzja autora z planu S-03) — pierwszy test zrobiony tydzień po dodaniu też nie zasila doboru. Dobór w S-06 filtruje `answers.is_post_add = false` i przyjmuje tę definicję; zmiana na okno czasowe byłaby nową decyzją, a nie odtworzeniem wartości dla zapisanych już odpowiedzi.
 - **Uwaga z S-05:** pula sesji obejmuje wyłącznie pytania artykułów `Ready` z **ukończonym** testem post-add — świeżo dodany artykuł wchodzi do sesji dopiero po pierwszym teście. Punktem podmiany jest `ISessionQuestionSelector` (`Sessions/`, dziś `RandomSessionQuestionSelector`): S-06 dostarcza nową implementację, a start sesji, próg (`Sessions:QuestionCount`) i zapis pytań na pozycjach w kolejności selektora zostają bez zmian.
+- **Uwaga z S-05 impl-review (F3):** start sesji wczytuje dziś wszystkie id pytań z puli do pamięci i losuje w C# (`Api/TestSessionEndpoints.cs`) — przy skali MVP to dziesiątki–setki wierszy. Plan S-06 rozstrzyga, czy dobór z historią odpowiedzi zejdzie do SQL, czy zostanie w pamięci z jednym zapytaniem agregującym historię po pytaniu.
 - **Status:** proposed
 
 ### S-07: Wyłączenie artykułu z losowania

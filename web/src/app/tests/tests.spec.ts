@@ -166,6 +166,17 @@ describe('startSessionFailure', () => {
     });
   });
 
+  it('asks for a reload on a 409 with only some of the counters, never showing "undefined"', () => {
+    const error = new HttpErrorResponse({
+      status: 409,
+      statusText: 'Conflict',
+      error: { status: 409, missingQuestions: 6 },
+    });
+    expect(startSessionFailure(error)).toEqual({
+      message: 'The session could not start right now. Reload the page and try again.',
+    });
+  });
+
   it('asks for a reload on a 409 without the counters (a lost race)', () => {
     const error = new HttpErrorResponse({
       status: 409,
