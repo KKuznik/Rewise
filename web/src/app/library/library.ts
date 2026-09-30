@@ -90,7 +90,7 @@ export class Library implements OnInit {
 
   private loadArticles(): void {
     this.articlesFailed.set(false);
-    this.articles.list().subscribe({
+    this.articles.list().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (articles) => this.articleList.set(articles),
       error: () => this.articlesFailed.set(true),
     });
