@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 
 import { AnswerResult, TestQuestion, TestSession, Tests } from '../tests/tests';
@@ -40,6 +41,7 @@ function withAnswer(test: TestSession, questionId: string, selectedOptionIndex: 
 })
 export class Test implements OnInit {
   private readonly tests = inject(Tests);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly id = inject(ActivatedRoute).snapshot.paramMap.get('id') ?? '';
 
   protected readonly test = signal<TestSession | null>(null);
@@ -67,7 +69,7 @@ export class Test implements OnInit {
     }
     this.answering.set(true);
     this.answerError.set(null);
-    this.tests.answer(test.id, question.questionId, optionIndex).subscribe({
+    this.tests.answer(test.id, question.questionId, optionIndex).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (result) => {
         this.answering.set(false);
         this.test.update((state) => (state ? withAnswer(state, question.questionId, optionIndex, result) : state));
@@ -94,7 +96,7 @@ export class Test implements OnInit {
   private load(): void {
     this.loadFailed.set(false);
     this.answerError.set(null);
-    this.tests.get(this.id).subscribe({
+    this.tests.get(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (test) => {
         this.test.set(test);
         this.index.set(firstUnanswered(test));

@@ -300,6 +300,12 @@ przy starcie aplikacji — `Program.cs` nie woła `Database.Migrate()`. Dotyczy 
 w szczególności kolumny `is_post_add`, której rozróżnienia nie da się odtworzyć
 po fakcie.
 
+**Nie cofać schematu poniżej `AddTestSessions` na bazie produkcyjnej bez kopii**
+(od S-03). `Down` tej migracji usuwa tabele `answers`, `test_session_questions`
+i `test_sessions`, czyli całą historię odpowiedzi z `is_post_add` — `dotnet ef
+database update <wcześniejsza-migracja>` na Neonie tylko po zrobieniu brancha
+lub backupu, jako operacja człowieka.
+
 ## Rejestr wdrożeń
 
 | Data | Rewizja | Obraz | Uwagi |

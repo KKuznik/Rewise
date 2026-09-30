@@ -121,6 +121,19 @@ public sealed class TestSessionEndpointsTests(ApiFactory api) : IClassFixture<Ap
     }
 
     [Fact]
+    public async Task Start_of_a_ready_article_without_questions_returns_409_and_blocks_nothing()
+    {
+        using var caller = await api.CreateCallerAsync();
+        var article = await api.SeedArticleAsync(caller.AccountId, GenerationStatus.Ready, questionPositions: []);
+
+        using var response = await StartAsync(caller, article);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        await using var db = api.CreateContext(caller.AccountId);
+        Assert.False(await db.TestSessions.AnyAsync());
+    }
+
+    [Fact]
     public async Task Another_accounts_article_and_test_return_404_for_start_read_and_answer()
     {
         using var owner = await api.CreateCallerAsync();

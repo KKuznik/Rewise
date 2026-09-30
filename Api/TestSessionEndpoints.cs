@@ -80,6 +80,13 @@ public static class TestSessionEndpoints
             .OrderBy(q => q.Position)
             .Select(q => q.Id)
             .ToListAsync(cancellationToken);
+        if (questionIds.Count == 0)
+        {
+            // A test without questions could never complete, and as the article's open test it would block every later one.
+            return TypedResults.Problem(
+                detail: "The article has no questions to test.",
+                statusCode: StatusCodes.Status409Conflict);
+        }
 
         var now = time.GetUtcNow();
         var session = new TestSession
@@ -139,9 +146,10 @@ public static class TestSessionEndpoints
         {
             errors["questionId"] = ["A question id is required."];
         }
-        if (request.SelectedOptionIndex is not (>= 0 and <= 3))
+        // The upper bound depends on the question's options, checked once the question is loaded.
+        if (request.SelectedOptionIndex is not >= 0)
         {
-            errors["selectedOptionIndex"] = ["The selected option index must be between 0 and 3."];
+            errors["selectedOptionIndex"] = ["The selected option index must not be negative."];
         }
         if (request.QuestionId is not { } questionId || request.SelectedOptionIndex is not { } selected || errors.Count > 0)
         {
@@ -162,19 +170,29 @@ public static class TestSessionEndpoints
         }
 
         // Scored against the question frozen into this test, never against anything the request says.
-        var correctOptionIndex = await (
+        var scored = await (
                 from item in db.TestSessionQuestions
                 where item.TestSessionId == session.Id && item.QuestionId == questionId
                 join question in db.Questions on item.QuestionId equals question.Id
-                select (int?)question.CorrectOptionIndex)
+                select new { question.CorrectOptionIndex, OptionCount = question.Options.Count })
             .SingleOrDefaultAsync(cancellationToken);
-        if (correctOptionIndex is not { } correct)
+        if (scored is null)
         {
             return TypedResults.ValidationProblem(new Dictionary<string, string[]>
             {
                 ["questionId"] = ["The question is not part of this test."],
             });
         }
+
+        if (selected >= scored.OptionCount)
+        {
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["selectedOptionIndex"] = [$"The selected option index must be between 0 and {scored.OptionCount - 1}."],
+            });
+        }
+
+        var correct = scored.CorrectOptionIndex;
 
         var previous = await db.Answers
             .AsNoTracking()

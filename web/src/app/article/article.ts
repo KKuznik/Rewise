@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subscription } from 'rxjs';
 
 import { ArticleDetail, Articles, GenerationError } from '../articles/articles';
@@ -29,6 +30,7 @@ export class Article implements OnInit {
   private readonly articles = inject(Articles);
   private readonly tests = inject(Tests);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly id = inject(ActivatedRoute).snapshot.paramMap.get('id') ?? '';
 
   private watching: Subscription | null = null;
@@ -55,7 +57,7 @@ export class Article implements OnInit {
 
   constructor() {
     // Polling ends with the component.
-    inject(DestroyRef).onDestroy(() => this.watching?.unsubscribe());
+    this.destroyRef.onDestroy(() => this.watching?.unsubscribe());
   }
 
   ngOnInit(): void {
@@ -90,19 +92,30 @@ export class Article implements OnInit {
   startTest(): void {
     this.starting.set(true);
     this.startError.set(null);
-    this.tests.start(this.id).subscribe({
-      next: (test) => void this.router.navigateByUrl(`/tests/${test.id}`),
-      error: (error: unknown) => {
-        this.starting.set(false);
-        if (error instanceof HttpErrorResponse && error.status === 404) {
-          this.notFound.set(true);
-        } else if (error instanceof HttpErrorResponse && error.status === 409) {
-          this.startError.set('The test could not start right now. Reload the page and try again.');
-        } else {
-          this.startError.set('Could not start the test. Try again.');
-        }
-      },
-    });
+    this.tests
+      .start(this.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (test) =>
+          void this.router.navigateByUrl(`/tests/${test.id}`).then((navigated) => {
+            // A navigation a guard rejects keeps the page: give the button back.
+            if (!navigated) {
+              this.starting.set(false);
+            }
+          }),
+        error: (error: unknown) => {
+          this.starting.set(false);
+          if (error instanceof HttpErrorResponse && error.status === 404) {
+            this.notFound.set(true);
+          } else if (error instanceof HttpErrorResponse && error.status === 409) {
+            this.startError.set(
+              'The test could not start right now. Reload the page and try again.',
+            );
+          } else {
+            this.startError.set('Could not start the test. Try again.');
+          }
+        },
+      });
   }
 
   private watch(): void {

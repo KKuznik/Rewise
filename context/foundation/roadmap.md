@@ -212,6 +212,7 @@ Fundamenty poniżej zakładają ten stan i NIE stawiają tych warstw od nowa.
 - **Unknowns:**
   - Proporcja miejsc dla pytań słabszych i opanowanych (Otwarte pytanie 2) — Owner: autor. Block: no.
 - **Risk:** Rdzeń logiki biznesowej; każde zapytanie zasilające dobór filtruje odpowiedzi „po dodaniu” — pominięcie filtra nie rzuca błędu, tylko po cichu psuje sygnał, więc wymaga testu, nie przeglądu.
+- **Uwaga z S-03 (impl-review F3):** `is_post_add = true` oznacza **pierwszy test artykułu**, niezależnie od tego, kiedy go zrobiono (decyzja autora z planu S-03) — pierwszy test zrobiony tydzień po dodaniu też nie zasila doboru. Dobór w S-06 filtruje `answers.is_post_add = false` i przyjmuje tę definicję; zmiana na okno czasowe byłaby nową decyzją, a nie odtworzeniem wartości dla zapisanych już odpowiedzi.
 - **Status:** proposed
 
 ### S-07: Wyłączenie artykułu z losowania

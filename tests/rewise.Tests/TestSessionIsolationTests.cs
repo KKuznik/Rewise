@@ -151,6 +151,42 @@ public sealed class TestSessionIsolationTests(ApiFactory api) : IClassFixture<Ap
         AssertViolation(error, PostgresErrorCodes.UniqueViolation, "ix_answers_test_session_id_question_id");
     }
 
+    [Fact]
+    public async Task Two_concurrent_answers_to_one_test_conflict_on_its_row_version()
+    {
+        var a = await CreateAccountAsync();
+        var (articleId, first, second) = await AddArticleWithQuestionsAsync(a);
+        Guid sessionId;
+        await using (var db = api.CreateContext(a))
+        {
+            var session = NewSession(articleId, isPostAdd: true);
+            db.TestSessions.Add(session);
+            db.TestSessionQuestions.Add(new TestSessionQuestion { TestSessionId = session.Id, QuestionId = first, Position = 1 });
+            db.TestSessionQuestions.Add(new TestSessionQuestion { TestSessionId = session.Id, QuestionId = second, Position = 2 });
+            await db.SaveChangesAsync();
+            sessionId = session.Id;
+        }
+
+        // Both requests read the test before either saves, as two tabs answering its last two questions would.
+        await using var winner = api.CreateContext(a);
+        await using var loser = api.CreateContext(a);
+        var asWinner = await winner.TestSessions.SingleAsync(s => s.Id == sessionId);
+        var asLoser = await loser.TestSessions.SingleAsync(s => s.Id == sessionId);
+
+        winner.Answers.Add(NewAnswer(sessionId, first));
+        asWinner.UpdatedAt = DateTimeOffset.UtcNow;
+        await winner.SaveChangesAsync();
+
+        loser.Answers.Add(NewAnswer(sessionId, second));
+        asLoser.UpdatedAt = DateTimeOffset.UtcNow;
+        asLoser.CompletedAt = DateTimeOffset.UtcNow;
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => loser.SaveChangesAsync());
+
+        await using var check = api.CreateContext(a);
+        Assert.Equal([first], await check.Answers.Where(x => x.TestSessionId == sessionId).Select(x => x.QuestionId).ToListAsync());
+        Assert.Null((await check.TestSessions.SingleAsync(s => s.Id == sessionId)).CompletedAt);
+    }
+
     private static void AssertViolation(DbUpdateException error, string sqlState, string constraint)
     {
         var postgres = Assert.IsType<PostgresException>(error.InnerException);
