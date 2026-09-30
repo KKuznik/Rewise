@@ -166,7 +166,7 @@ public sealed class WeightedSessionQuestionSelectorTests
     [Fact]
     public void Candidates_without_history_are_drawn_uniformly()
     {
-        // The phase 1 endpoint input: all weak, all weighing 0.6. 10 of 20 per draw, so each is expected Draws / 2 times.
+        // Candidates with no counted history (e.g. a library right after its first tests): all weak, all weighing 0.6. 10 of 20 per draw, so each is expected Draws / 2 times.
         var candidates = NewWeak(20);
         var selector = NewSelector();
         var hits = candidates.ToDictionary(c => c.QuestionId, _ => 0);

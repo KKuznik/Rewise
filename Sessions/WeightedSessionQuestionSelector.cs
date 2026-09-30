@@ -11,16 +11,22 @@ public sealed class WeightedSessionQuestionSelector : ISessionQuestionSelector
     private readonly TimeProvider _time;
     private readonly Random _random;
 
-    // `random` is for tests (a seeded Random); null means Random.Shared, which is safe to share across requests.
-    public WeightedSessionQuestionSelector(
-        IOptions<CrossLibrarySessionOptions> options, TimeProvider time, Random? random = null)
+    // The only constructor DI can see: always Random.Shared, which is safe to share across requests in a singleton.
+    public WeightedSessionQuestionSelector(IOptions<CrossLibrarySessionOptions> options, TimeProvider time)
+        : this(options, time, Random.Shared)
+    {
+    }
+
+    // For tests only (a seeded Random, not thread-safe); internal, so a Random registered in DI can never reach it.
+    internal WeightedSessionQuestionSelector(IOptions<CrossLibrarySessionOptions> options, TimeProvider time, Random random)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(time);
+        ArgumentNullException.ThrowIfNull(random);
 
         _options = options.Value;
         _time = time;
-        _random = random ?? Random.Shared;
+        _random = random;
     }
 
     public IReadOnlyList<Guid> Select(IReadOnlyList<SessionCandidate> candidates, int count)

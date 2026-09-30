@@ -22,4 +22,9 @@
     <PackageReference Include="Swashbuckle.AspNetCore" Version="10.2.3" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Test-only seams stay internal, e.g. the seeded-Random constructor of WeightedSessionQuestionSelector. -->
+    <InternalsVisibleTo Include="rewise.Tests" />
+  </ItemGroup>
+
 </Project>

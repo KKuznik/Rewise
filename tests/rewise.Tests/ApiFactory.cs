@@ -230,6 +230,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     // position order, and only the positions in `correctByPosition` are answered, right (true) or wrong (false), at
     // `answeredAt`. Answers copy is_post_add from the test, as the answer endpoint does. Completed, so any number of
     // non-post-add tests of one article can be seeded (one post-add and one open test per article are the limits).
+    // Deliberately "completed with only some answers", a state the answer endpoint never produces: it exists only to
+    // shape the pool's answer history, so do not use it where a test reads a test's result or answer counts.
     public async Task<Guid> SeedAnswersAsync(
         Guid accountId, Guid articleId, bool isPostAdd, DateTimeOffset answeredAt,
         IReadOnlyDictionary<int, bool> correctByPosition)
