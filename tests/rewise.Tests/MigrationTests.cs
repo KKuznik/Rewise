@@ -21,6 +21,7 @@ public sealed class MigrationTests(PostgresFixture postgres) : IClassFixture<Pos
         Assert.Contains(applied, id => id.EndsWith("_AddAccounts", StringComparison.Ordinal));
         Assert.Contains(applied, id => id.EndsWith("_AddArticles", StringComparison.Ordinal));
         Assert.Contains(applied, id => id.EndsWith("_AddTestSessions", StringComparison.Ordinal));
+        Assert.Contains(applied, id => id.EndsWith("_AddCrossLibrarySessions", StringComparison.Ordinal));
 
         var pending = await db.Database.GetPendingMigrationsAsync();
         Assert.Empty(pending);

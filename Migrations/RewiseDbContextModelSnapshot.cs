@@ -443,12 +443,20 @@ namespace rewise.Migrations
                         .HasDatabaseName("ix_test_sessions_article_id_open")
                         .HasFilter("completed_at IS NULL");
 
+                    b.HasIndex(new[] { "AccountId" }, "OpenSessionPerAccount")
+                        .IsUnique()
+                        .HasDatabaseName("ix_test_sessions_account_id_open_session")
+                        .HasFilter("article_id IS NULL AND completed_at IS NULL");
+
                     b.HasIndex(new[] { "ArticleId" }, "PostAddPerArticle")
                         .IsUnique()
                         .HasDatabaseName("ix_test_sessions_article_id_post_add")
                         .HasFilter("is_post_add");
 
-                    b.ToTable("test_sessions", (string)null);
+                    b.ToTable("test_sessions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_test_sessions_session_not_post_add", "article_id IS NOT NULL OR NOT is_post_add");
+                        });
                 });
 
             modelBuilder.Entity("rewise.Data.TestSessionQuestion", b =>

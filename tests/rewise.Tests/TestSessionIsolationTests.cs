@@ -124,6 +124,73 @@ public sealed class TestSessionIsolationTests(ApiFactory api) : IClassFixture<Ap
     }
 
     [Fact]
+    public async Task A_second_open_session_for_an_account_is_rejected_by_the_database()
+    {
+        var a = await CreateAccountAsync();
+
+        await using (var db = api.CreateContext(a))
+        {
+            db.TestSessions.Add(NewSession(articleId: null, isPostAdd: false));
+            await db.SaveChangesAsync();
+        }
+
+        await using (var db = api.CreateContext(a))
+        {
+            db.TestSessions.Add(NewSession(articleId: null, isPostAdd: false));
+
+            var error = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+            AssertViolation(error, PostgresErrorCodes.UniqueViolation, "ix_test_sessions_account_id_open_session");
+        }
+
+        // A completed session is outside the partial index, so the account can open the next one.
+        await using (var db = api.CreateContext(a))
+        {
+            var open = await db.TestSessions.SingleAsync(s => s.ArticleId == null);
+            open.CompletedAt = DateTimeOffset.UtcNow;
+            await db.SaveChangesAsync();
+        }
+
+        await using (var db = api.CreateContext(a))
+        {
+            db.TestSessions.Add(NewSession(articleId: null, isPostAdd: false));
+            await db.SaveChangesAsync();
+            Assert.Equal(2, await db.TestSessions.CountAsync(s => s.ArticleId == null));
+        }
+    }
+
+    [Fact]
+    public async Task Two_accounts_can_each_have_an_open_session()
+    {
+        var a = await CreateAccountAsync();
+        var b = await CreateAccountAsync();
+
+        await using (var asA = api.CreateContext(a))
+        {
+            asA.TestSessions.Add(NewSession(articleId: null, isPostAdd: false));
+            await asA.SaveChangesAsync();
+        }
+
+        await using (var asB = api.CreateContext(b))
+        {
+            asB.TestSessions.Add(NewSession(articleId: null, isPostAdd: false));
+            await asB.SaveChangesAsync();
+            Assert.Equal(1, await asB.TestSessions.CountAsync());
+        }
+    }
+
+    [Fact]
+    public async Task A_post_add_session_without_an_article_is_rejected_by_the_database()
+    {
+        var a = await CreateAccountAsync();
+
+        await using var db = api.CreateContext(a);
+        db.TestSessions.Add(NewSession(articleId: null, isPostAdd: true));
+
+        var error = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+        AssertViolation(error, PostgresErrorCodes.CheckViolation, "ck_test_sessions_session_not_post_add");
+    }
+
+    [Fact]
     public async Task An_answer_to_a_question_outside_the_test_is_rejected_by_the_database()
     {
         var a = await CreateAccountAsync();
@@ -194,7 +261,8 @@ public sealed class TestSessionIsolationTests(ApiFactory api) : IClassFixture<Ap
         Assert.Equal(constraint, postgres.ConstraintName);
     }
 
-    private static TestSession NewSession(Guid articleId, bool isPostAdd)
+    // A null article is a cross-library session (S-05).
+    private static TestSession NewSession(Guid? articleId, bool isPostAdd)
     {
         var now = DateTimeOffset.UtcNow;
         return new TestSession { ArticleId = articleId, IsPostAdd = isPostAdd, StartedAt = now, UpdatedAt = now };

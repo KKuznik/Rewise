@@ -1,7 +1,11 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Npgsql;
 using rewise.Data;
+using rewise.Sessions;
+// Microsoft.AspNetCore.Builder (an implicit using) has its own SessionOptions for the session middleware.
+using SessionOptions = rewise.Sessions.SessionOptions;
 
 namespace rewise.Api;
 
@@ -15,7 +19,8 @@ public sealed record TestAnswerResponse(int SelectedOptionIndex, bool IsCorrect,
 public sealed record TestQuestionResponse(
     Guid QuestionId, int Position, string Text, IReadOnlyList<string> Options, TestAnswerResponse? Answer);
 
-// ArticleId and ArticleTitle are null for a cross-library session (S-05).
+// The state of a test of one article or of a cross-library session (FR-009); both share one shape and one flow.
+// ArticleId and ArticleTitle are null for a cross-library session, whose IsPostAdd is always false.
 public sealed record TestSessionResponse(
     Guid Id,
     Guid? ArticleId,
@@ -30,14 +35,23 @@ public sealed record TestSessionResponse(
 public sealed record AnswerResultResponse(
     bool IsCorrect, int CorrectOptionIndex, bool Completed, int CorrectCount, int IncorrectCount);
 
-// A test of one article (FR-008): start or resume, read its state without the answer key, answer one question.
-// Every query goes through the filtered DbSets, so a foreign article or test reads as "not found" (FR-003).
-// The post-add decision is made when the test starts and copied into every answer, never taken from a request.
+// The account's unfinished cross-library session, for the library's "Continue session".
+public sealed record OpenSessionResponse(Guid Id);
+
+// A test of one article (FR-008) or a cross-library session (FR-009): start or resume, read its state without the
+// answer key, answer one question. A session is a TestSession without an article, so reading and answering it take
+// the same /api/tests paths. Every query goes through the filtered DbSets, so a foreign article, test, session or
+// question reads as "not found" or never enters the pool (FR-003).
+// The post-add decision is made when the test starts and copied into every answer, never taken from a request;
+// a session is never post-add, so its answers always feed question selection (FR-011).
 public static class TestSessionEndpoints
 {
     public static RouteGroupBuilder MapTestSessionEndpoints(this RouteGroupBuilder api)
     {
         api.MapPost("/articles/{id:guid}/tests", StartAsync);
+
+        api.MapPost("/sessions", StartSessionAsync);
+        api.MapGet("/sessions/open", GetOpenSessionAsync);
 
         var tests = api.MapGroup("/tests");
         tests.MapGet("/{id:guid}", GetAsync);
@@ -129,6 +143,106 @@ public static class TestSessionEndpoints
 
         return TypedResults.Created($"/api/tests/{session.Id}", await LoadExistingStateAsync(db, session.Id, cancellationToken));
     }
+
+    // FR-009: resume the open session, or refuse with the pool counters below the threshold, or start a new one.
+    private static async Task<Results<Created<TestSessionResponse>, Ok<TestSessionResponse>, ProblemHttpResult>> StartSessionAsync(
+        RewiseDbContext db,
+        ISessionQuestionSelector selector,
+        IOptions<SessionOptions> options,
+        TimeProvider time,
+        CancellationToken cancellationToken)
+    {
+        // Open session first, pool second: its questions are frozen, so it can be finished even if the pool shrank.
+        if (await FindOpenSessionAsync(db, cancellationToken) is { } openId)
+        {
+            return TypedResults.Ok(await LoadExistingStateAsync(db, openId, cancellationToken));
+        }
+
+        var required = options.Value.QuestionCount;
+
+        // The pool: every question of a Ready article whose post-add test is completed. A freshly added article
+        // joins only after its first test, so a session never measures what was read minutes ago.
+        var pool = await db.Questions
+            .AsNoTracking()
+            .Where(q => db.Articles.Any(a =>
+                a.Id == q.ArticleId &&
+                a.GenerationStatus == GenerationStatus.Ready &&
+                db.TestSessions.Any(s => s.ArticleId == a.Id && s.IsPostAdd && s.CompletedAt != null)))
+            .Select(q => q.Id)
+            .ToListAsync(cancellationToken);
+        if (pool.Count < required)
+        {
+            // Ready articles still waiting for a completed first test: finishing it is how the pool grows.
+            var awaitingFirstTest = await db.Articles
+                .AsNoTracking()
+                .CountAsync(a =>
+                    a.GenerationStatus == GenerationStatus.Ready &&
+                    !db.TestSessions.Any(s => s.ArticleId == a.Id && s.IsPostAdd && s.CompletedAt != null),
+                    cancellationToken);
+            var missing = required - pool.Count;
+            return TypedResults.Problem(
+                detail: $"A session needs {required} questions; the library has {pool.Count} ({missing} missing).",
+                statusCode: StatusCodes.Status409Conflict,
+                extensions: new Dictionary<string, object?>
+                {
+                    ["requiredQuestions"] = required,
+                    ["availableQuestions"] = pool.Count,
+                    ["missingQuestions"] = missing,
+                    ["articlesAwaitingFirstTest"] = awaitingFirstTest,
+                });
+        }
+
+        var questionIds = await selector.SelectAsync(pool, required, cancellationToken);
+
+        var now = time.GetUtcNow();
+        var session = new TestSession
+        {
+            ArticleId = null,
+            // A constant, never from the request: only an article's first test is post-add (FR-008).
+            IsPostAdd = false,
+            StartedAt = now,
+            UpdatedAt = now,
+        };
+        db.TestSessions.Add(session);
+        // The selector's order is the session order; sorting here would undo the random order.
+        for (var i = 0; i < questionIds.Count; i++)
+        {
+            db.TestSessionQuestions.Add(new TestSessionQuestion
+            {
+                TestSessionId = session.Id,
+                QuestionId = questionIds[i],
+                Position = i + 1,
+            });
+        }
+
+        try
+        {
+            // One SaveChanges: the session and its frozen questions are saved together.
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (IsUniqueViolation(ex, "ix_test_sessions_account_id_open_session"))
+        {
+            // A concurrent start (another tab) won the partial unique index; its session is the one to continue.
+            // Decided by the index, not by the read above, so an account never holds two open sessions.
+            db.ChangeTracker.Clear();
+            if (await FindOpenSessionAsync(db, cancellationToken) is { } winnerId)
+            {
+                return TypedResults.Ok(await LoadExistingStateAsync(db, winnerId, cancellationToken));
+            }
+
+            return TypedResults.Problem(
+                detail: "Another session started at the same time; reload the library and try again.",
+                statusCode: StatusCodes.Status409Conflict);
+        }
+
+        return TypedResults.Created($"/api/tests/{session.Id}", await LoadExistingStateAsync(db, session.Id, cancellationToken));
+    }
+
+    private static async Task<Results<Ok<OpenSessionResponse>, NoContent>> GetOpenSessionAsync(
+        RewiseDbContext db, CancellationToken cancellationToken) =>
+        await FindOpenSessionAsync(db, cancellationToken) is { } id
+            ? TypedResults.Ok(new OpenSessionResponse(id))
+            : TypedResults.NoContent();
 
     private static async Task<Results<Ok<TestSessionResponse>, NotFound>> GetAsync(
         Guid id, RewiseDbContext db, CancellationToken cancellationToken)
@@ -251,6 +365,14 @@ public static class TestSessionEndpoints
         db.TestSessions
             .AsNoTracking()
             .Where(s => s.ArticleId == articleId && s.CompletedAt == null)
+            .Select(s => (Guid?)s.Id)
+            .SingleOrDefaultAsync(cancellationToken);
+
+    // At most one per account (ix_test_sessions_account_id_open_session); the query filter keeps it the caller's own.
+    private static Task<Guid?> FindOpenSessionAsync(RewiseDbContext db, CancellationToken cancellationToken) =>
+        db.TestSessions
+            .AsNoTracking()
+            .Where(s => s.ArticleId == null && s.CompletedAt == null)
             .Select(s => (Guid?)s.Id)
             .SingleOrDefaultAsync(cancellationToken);
 

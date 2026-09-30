@@ -133,3 +133,41 @@ Content-Type: application/json
 }
 
 ###
+
+# The account's unfinished cross-library session: 200 { "id": ... }, or 204 without a body when there is none.
+GET {{rewise_HostAddress}}/api/sessions/open
+Authorization: Bearer {{accessToken}}
+Accept: application/json
+
+###
+
+# Starts a cross-library session (FR-009): 201 with Location /api/tests/{id} and the session state (articleId and
+# articleTitle null, isPostAdd false, Sessions:QuestionCount questions in random order); 200 with the unfinished
+# session when one exists (resume, whatever the pool). The pool is every question of a Ready article whose
+# post-add test is completed. Below the threshold: 409 ProblemDetails with requiredQuestions, availableQuestions,
+# missingQuestions and articlesAwaitingFirstTest. The session is then read and answered through /api/tests/{id}.
+# @name startSession
+POST {{rewise_HostAddress}}/api/sessions
+Authorization: Bearer {{accessToken}}
+Accept: application/json
+
+###
+
+@sessionId = {{startSession.response.body.$.id}}
+
+GET {{rewise_HostAddress}}/api/tests/{{sessionId}}
+Authorization: Bearer {{accessToken}}
+Accept: application/json
+
+###
+
+POST {{rewise_HostAddress}}/api/tests/{{sessionId}}/answers
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "questionId": "{{startSession.response.body.$.questions[0].questionId}}",
+  "selectedOptionIndex": 0
+}
+
+###

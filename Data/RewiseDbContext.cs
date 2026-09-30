@@ -104,6 +104,16 @@ public class RewiseDbContext : IdentityUserContext<Account, Guid>
                 .IsUnique()
                 .HasFilter("completed_at IS NULL")
                 .HasDatabaseName("ix_test_sessions_article_id_open");
+            // At most one unfinished cross-library session per account (S-05): the index, not a read in the endpoint,
+            // decides a race between two starts. The per-article indexes above never see a NULL article_id.
+            session.HasIndex(s => s.AccountId, "OpenSessionPerAccount")
+                .IsUnique()
+                .HasFilter("article_id IS NULL AND completed_at IS NULL")
+                .HasDatabaseName("ix_test_sessions_account_id_open_session");
+            // Post-add is the first test of an article (FR-008); a session without an article can never carry the flag,
+            // so its answers always count as history for question selection (FR-011).
+            session.ToTable(t => t.HasCheckConstraint(
+                "ck_test_sessions_session_not_post_add", "article_id IS NOT NULL OR NOT is_post_add"));
         });
 
         builder.Entity<TestSessionQuestion>(item =>
