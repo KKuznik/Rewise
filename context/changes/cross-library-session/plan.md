@@ -286,21 +286,21 @@ Pula to jedno zapytanie po pytaniach z podzapytaniem `EXISTS` po `test_sessions`
 
 #### Manual
 
-- [x] 1.5 Przez `rewise.http` albo Swagger: przy puli < 10 `POST /api/sessions` zwraca 409 z czterema licznikami; po dojściu do 10 zwraca 201; drugi POST zwraca 200 z tym samym id
-- [x] 1.6 W pgAdmin/psql: nowa sesja ma `article_id IS NULL`, `is_post_add = false`, a jej odpowiedzi `is_post_add = false`
+- [x] 1.5 Przez `rewise.http` albo Swagger: przy puli < 10 `POST /api/sessions` zwraca 409 z czterema licznikami; po dojściu do 10 zwraca 201; drugi POST zwraca 200 z tym samym id — b06db1d
+- [x] 1.6 W pgAdmin/psql: nowa sesja ma `article_id IS NULL`, `is_post_add = false`, a jej odpowiedzi `is_post_add = false` — b06db1d
 
 ### Phase 2: Frontend i dokumentacja — przycisk sesji, komunikat o brakach, wynik
 
 #### Automated
 
-- [x] 2.1 Testy frontendu przechodzą: `npm test -- --watch=false` (w `web/`)
-- [x] 2.2 Lint bez błędów: `npm run lint` (w `web/`)
-- [x] 2.3 Build produkcyjny przechodzi: `npm run build` (w `web/`)
-- [x] 2.4 Testy backendu nadal przechodzą: `dotnet test rewise.sln`
+- [x] 2.1 Testy frontendu przechodzą: `npm test -- --watch=false` (w `web/`) — b06db1d
+- [x] 2.2 Lint bez błędów: `npm run lint` (w `web/`) — b06db1d
+- [x] 2.3 Build produkcyjny przechodzi: `npm run build` (w `web/`) — b06db1d
+- [x] 2.4 Testy backendu nadal przechodzą: `dotnet test rewise.sln` — b06db1d
 
 #### Manual
 
-- [x] 2.5 Na generatorze `Sample`: po dodaniu jednego artykułu i ukończeniu jego testu po dodaniu „Start session” pokazuje komunikat „you have 5 (5 missing)”; po drugim artykule bez testu komunikat dopisuje „Finish the first test of 1 article”
-- [x] 2.6 Po ukończeniu testu po dodaniu drugiego artykułu „Start session” otwiera sesję 10 pytań z nagłówkiem „Cross-library session”; przerwanie i powrót do biblioteki pokazuje „Continue session”, który wznawia od pierwszego pytania bez odpowiedzi
-- [x] 2.7 Ekran końca sesji pokazuje „X correct, Y incorrect” i link do biblioteki; biblioteka znów pokazuje „Start session”, a podsumowania artykułów („Last test”) nie zmieniły się od sesji
-- [x] 2.8 Drugie konto w innej przeglądarce/oknie prywatnym nie widzi sesji pierwszego (`/tests/{id}` pierwszego → „Test not found”)
+- [x] 2.5 Na generatorze `Sample`: po dodaniu jednego artykułu i ukończeniu jego testu po dodaniu „Start session” pokazuje komunikat „you have 5 (5 missing)”; po drugim artykule bez testu komunikat dopisuje „Finish the first test of 1 article” — b06db1d
+- [x] 2.6 Po ukończeniu testu po dodaniu drugiego artykułu „Start session” otwiera sesję 10 pytań z nagłówkiem „Cross-library session”; przerwanie i powrót do biblioteki pokazuje „Continue session”, który wznawia od pierwszego pytania bez odpowiedzi — b06db1d
+- [x] 2.7 Ekran końca sesji pokazuje „X correct, Y incorrect” i link do biblioteki; biblioteka znów pokazuje „Start session”, a podsumowania artykułów („Last test”) nie zmieniły się od sesji — b06db1d
+- [x] 2.8 Drugie konto w innej przeglądarce/oknie prywatnym nie widzi sesji pierwszego (`/tests/{id}` pierwszego → „Test not found”) — b06db1d
