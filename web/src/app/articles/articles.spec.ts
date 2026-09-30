@@ -15,7 +15,8 @@ function articleDetail(status: ArticleStatus, overrides: Partial<ArticleDetail> 
     createdAt: '2026-09-30T10:00:00Z',
     generationStartedAt: null,
     error: null,
-    questions: [],
+    questionCount: 0,
+    postAddTest: null,
     ...overrides,
   };
 }

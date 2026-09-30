@@ -24,6 +24,11 @@ export const routes: Routes = [
     loadComponent: () => import('./article/article').then((m) => m.Article),
   },
   {
+    path: 'tests/:id',
+    canActivate: [authGuard],
+    loadComponent: () => import('./test/test').then((m) => m.Test),
+  },
+  {
     path: '',
     pathMatch: 'full',
     canActivate: [authGuard],

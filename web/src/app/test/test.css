@@ -1,0 +1,56 @@
+.test h2 {
+  margin-top: 0;
+}
+
+.test button {
+  font: inherit;
+  padding: 0.4rem 1rem;
+}
+
+.progress {
+  color: #555;
+  font-size: 0.9em;
+}
+
+.question-text {
+  font-weight: 600;
+  max-width: 48rem;
+}
+
+.options {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  list-style: none;
+  margin: 0 0 1rem;
+  max-width: 48rem;
+  padding: 0;
+}
+
+.options .option {
+  text-align: left;
+  width: 100%;
+}
+
+.options .option.selected {
+  border-color: firebrick;
+  color: firebrick;
+}
+
+.options .option.correct {
+  border-color: green;
+  color: green;
+}
+
+.feedback[data-correct='true'] {
+  color: green;
+}
+
+.feedback[data-correct='false'] {
+  color: firebrick;
+}
+
+.result {
+  font-size: 1.2em;
+  font-weight: 600;
+}

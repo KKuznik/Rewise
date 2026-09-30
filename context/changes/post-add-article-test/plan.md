@@ -302,25 +302,25 @@ Tabele są nowe i puste, więc `is_post_add` nie potrzebuje wartości domyślnej
 
 #### Automated
 
-- [x] 2.1 Build bez ostrzeżeń: `dotnet build rewise.sln`
-- [x] 2.2 Testy przechodzą (w tym `TestSessionEndpointsTests`, `ArticleEndpointsTests`, `BarrierGuardTests`): `dotnet test rewise.sln`
+- [x] 2.1 Build bez ostrzeżeń: `dotnet build rewise.sln` — 345da4b
+- [x] 2.2 Testy przechodzą (w tym `TestSessionEndpointsTests`, `ArticleEndpointsTests`, `BarrierGuardTests`): `dotnet test rewise.sln` — 345da4b
 
 #### Manual
 
-- [x] 2.3 Przez `rewise.http` lub Swagger: start → odpowiedzi → ukończenie; w pgAdminie odpowiedzi pierwszego testu mają `is_post_add = true`, a drugiego (start po ukończeniu) — `false`
+- [x] 2.3 Przez `rewise.http` lub Swagger: start → odpowiedzi → ukończenie; w pgAdminie odpowiedzi pierwszego testu mają `is_post_add = true`, a drugiego (start po ukończeniu) — `false` — 345da4b
 
 ### Phase 3: Frontend i dokumentacja
 
 #### Automated
 
-- [ ] 3.1 Testy frontendu przechodzą: `npm test -- --watch=false` (w `web/`)
-- [ ] 3.2 Lint czysty: `npm run lint` (w `web/`)
-- [ ] 3.3 Build frontendu: `npm run build` (w `web/`)
-- [ ] 3.4 Testy backendu nadal przechodzą: `dotnet test rewise.sln`
+- [x] 3.1 Testy frontendu przechodzą: `npm test -- --watch=false` (w `web/`)
+- [x] 3.2 Lint czysty: `npm run lint` (w `web/`)
+- [x] 3.3 Build frontendu: `npm run build` (w `web/`)
+- [x] 3.4 Testy backendu nadal przechodzą: `dotnet test rewise.sln`
 
 #### Manual
 
-- [ ] 3.5 W przeglądarce (API z VS, generator `Sample`): dodanie artykułu → `Ready` → „Start test” → 5 pytań z informacją zwrotną → wynik z notatką post_add → strona artykułu pokazuje wynik
-- [ ] 3.6 Zamknięcie karty po 2 odpowiedziach i powrót na stronę artykułu → „Continue test” wznawia od 3. pytania
-- [ ] 3.7 W DevTools (Network) odpowiedzi `GET /api/articles/{id}` i `GET /api/tests/{id}` przed udzieleniem odpowiedzi nie zawierają `correctOptionIndex`
-- [ ] 3.8 Rytm quizu: przejście do kolejnego pytania bez zauważalnej zwłoki
+- [x] 3.5 W przeglądarce (API z VS, generator `Sample`): dodanie artykułu → `Ready` → „Start test” → 5 pytań z informacją zwrotną → wynik z notatką post_add → strona artykułu pokazuje wynik
+- [x] 3.6 Zamknięcie karty po 2 odpowiedziach i powrót na stronę artykułu → „Continue test” wznawia od 3. pytania
+- [x] 3.7 W DevTools (Network) odpowiedzi `GET /api/articles/{id}` i `GET /api/tests/{id}` przed udzieleniem odpowiedzi nie zawierają `correctOptionIndex`
+- [x] 3.8 Rytm quizu: przejście do kolejnego pytania bez zauważalnej zwłoki

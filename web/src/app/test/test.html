@@ -1,0 +1,66 @@
+<section class="test">
+  @if (notFound()) {
+    <h2>Test not found</h2>
+    <p><a routerLink="/">Back to your library</a></p>
+  } @else {
+    @if (test(); as session) {
+      <h2>{{ session.articleTitle ?? 'Test' }}</h2>
+
+      @if (current(); as question) {
+        <p class="progress">Question {{ index() + 1 }} of {{ session.questions.length }}</p>
+        <p class="question-text">{{ question.text }}</p>
+        <ul class="options">
+          @for (option of question.options; track $index) {
+            <li>
+              <button
+                type="button"
+                class="option"
+                [class.correct]="question.answer?.correctOptionIndex === $index"
+                [class.selected]="question.answer?.selectedOptionIndex === $index"
+                [disabled]="answering() || question.answer !== null"
+                (click)="choose($index)"
+              >
+                {{ option }}
+                @if (question.answer?.correctOptionIndex === $index) {
+                  <strong class="option-label">(correct answer)</strong>
+                } @else if (question.answer?.selectedOptionIndex === $index) {
+                  <strong class="option-label">(your answer)</strong>
+                }
+              </button>
+            </li>
+          }
+        </ul>
+
+        @if (answerError(); as message) {
+          <p class="form-error" role="alert">{{ message }}</p>
+        }
+
+        @if (question.answer; as answer) {
+          <p class="feedback" [attr.data-correct]="answer.isCorrect" role="status">
+            {{ answer.isCorrect ? 'Correct' : 'Incorrect' }}
+          </p>
+          <button type="button" class="next" (click)="next()">{{ isLast() ? 'See result' : 'Next' }}</button>
+        }
+      } @else {
+        <p class="result" role="status">{{ session.correctCount }} correct, {{ session.incorrectCount }} incorrect</p>
+        @if (session.isPostAdd) {
+          <p class="hint">
+            This was the test right after adding the article: its result does not affect which questions you get in
+            future sessions.
+          </p>
+        }
+        @if (session.articleId; as articleId) {
+          <p><a [routerLink]="['/articles', articleId]">Back to the article</a></p>
+        } @else {
+          <p><a routerLink="/">Back to your library</a></p>
+        }
+      }
+    } @else if (!loadFailed()) {
+      <p role="status">Loading…</p>
+    }
+
+    @if (loadFailed()) {
+      <p class="form-error" role="alert">Could not load the test. Reload the page to try again.</p>
+    }
+  }
+</section>

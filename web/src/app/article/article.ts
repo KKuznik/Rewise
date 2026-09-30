@@ -1,9 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 
 import { ArticleDetail, Articles, GenerationError } from '../articles/articles';
+import { Tests } from '../tests/tests';
 
 const FAILURE_MESSAGES: Record<GenerationError, string> = {
   Transient: 'The question generator could not be reached.',
@@ -26,6 +27,8 @@ export function formatElapsed(seconds: number): string {
 })
 export class Article implements OnInit {
   private readonly articles = inject(Articles);
+  private readonly tests = inject(Tests);
+  private readonly router = inject(Router);
   private readonly id = inject(ActivatedRoute).snapshot.paramMap.get('id') ?? '';
 
   private watching: Subscription | null = null;
@@ -35,6 +38,8 @@ export class Article implements OnInit {
   protected readonly loadFailed = signal(false);
   protected readonly retrying = signal(false);
   protected readonly retryError = signal<string | null>(null);
+  protected readonly starting = signal(false);
+  protected readonly startError = signal<string | null>(null);
   /** Client time of the last status answer: the elapsed time moves on with each poll. */
   private readonly checkedAt = signal(Date.now());
 
@@ -76,6 +81,25 @@ export class Article implements OnInit {
           this.notFound.set(true);
         } else {
           this.retryError.set('Could not start the generation again. Try again.');
+        }
+      },
+    });
+  }
+
+  /** Starts the article's test (or gets the one still open) and moves to it. */
+  startTest(): void {
+    this.starting.set(true);
+    this.startError.set(null);
+    this.tests.start(this.id).subscribe({
+      next: (test) => void this.router.navigateByUrl(`/tests/${test.id}`),
+      error: (error: unknown) => {
+        this.starting.set(false);
+        if (error instanceof HttpErrorResponse && error.status === 404) {
+          this.notFound.set(true);
+        } else if (error instanceof HttpErrorResponse && error.status === 409) {
+          this.startError.set('The test could not start right now. Reload the page and try again.');
+        } else {
+          this.startError.set('Could not start the test. Try again.');
         }
       },
     });

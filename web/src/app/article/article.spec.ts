@@ -1,13 +1,14 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 
 import { ArticleDetail, ArticleStatus } from '../articles/articles';
 import { Article, formatElapsed } from './article';
 
 const ID = '11111111-1111-1111-1111-111111111111';
 const URL = `/api/articles/${ID}`;
+const TEST_ID = '22222222-2222-2222-2222-222222222222';
 
 function articleDetail(status: ArticleStatus, overrides: Partial<ArticleDetail> = {}): ArticleDetail {
   return {
@@ -17,17 +18,13 @@ function articleDetail(status: ArticleStatus, overrides: Partial<ArticleDetail> 
     createdAt: '2026-09-30T10:00:00Z',
     generationStartedAt: null,
     error: null,
-    questions: [],
+    questionCount: 0,
+    postAddTest: null,
     ...overrides,
   };
 }
 
-const readyArticle = articleDetail('Ready', {
-  questions: [
-    { id: 'q1', position: 1, text: 'What is spaced?', options: ['A', 'B', 'C', 'D'], correctOptionIndex: 2 },
-    { id: 'q2', position: 2, text: 'Why repeat?', options: ['E', 'F', 'G', 'H'], correctOptionIndex: 0 },
-  ],
-});
+const readyArticle = articleDetail('Ready', { questionCount: 5 });
 
 describe('formatElapsed', () => {
   it.each([
@@ -87,18 +84,68 @@ describe('Article', () => {
     expect(status()).toBe('Generating questions… (42 s)');
   });
 
-  it('shows the questions with the correct answer marked', async () => {
+  it('offers "Start test" for a ready article and never shows its questions or options', async () => {
     await answer(readyArticle);
 
     expect(status()).toBe('Ready');
-    const questions = el().querySelectorAll('.question');
-    expect(questions).toHaveLength(2);
-    expect(questions[0].querySelector('.question-text')?.textContent).toBe('What is spaced?');
-    expect(questions[0].querySelectorAll('.options li')).toHaveLength(4);
-    const correct = questions[0].querySelectorAll('.options li.correct');
-    expect(correct).toHaveLength(1);
-    expect(correct[0].textContent).toContain('C');
-    expect(correct[0].textContent).toContain('(correct answer)');
+    expect(el().querySelector('.question-count')?.textContent?.trim()).toBe('5 questions');
+    expect(el().querySelector('button')?.textContent?.trim()).toBe('Start test');
+    // No question text, no option and no answer key reach the article page.
+    expect(el().querySelectorAll('.question, .options, .options li, .correct')).toHaveLength(0);
+    expect(el().textContent).not.toContain('correct answer');
+  });
+
+  it('starts the test and moves to it', async () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    await answer(readyArticle);
+
+    el().querySelector<HTMLButtonElement>('button')?.click();
+    const start = httpTesting.expectOne(`${URL}/tests`);
+    expect(start.request.method).toBe('POST');
+    start.flush({ id: TEST_ID }, { status: 201, statusText: 'Created' });
+    await fixture.whenStable();
+
+    expect(navigate).toHaveBeenCalledWith(`/tests/${TEST_ID}`);
+  });
+
+  it('shows an error when the test cannot start', async () => {
+    await answer(readyArticle);
+
+    el().querySelector<HTMLButtonElement>('button')?.click();
+    httpTesting.expectOne(`${URL}/tests`).flush(null, { status: 500, statusText: 'Server Error' });
+    await fixture.whenStable();
+
+    expect(el().querySelector('[role="alert"]')?.textContent).toContain('Could not start the test');
+    expect(el().querySelector<HTMLButtonElement>('button')?.disabled).toBe(false);
+  });
+
+  it('offers "Continue test" while the post-add test is open', async () => {
+    await answer(
+      articleDetail('Ready', {
+        questionCount: 5,
+        postAddTest: { id: TEST_ID, completedAt: null, correctCount: 1, incorrectCount: 1 },
+      }),
+    );
+
+    const link = el().querySelector('a.test-link');
+    expect(link?.textContent?.trim()).toBe('Continue test');
+    expect(link?.getAttribute('href')).toBe(`/tests/${TEST_ID}`);
+    expect(el().querySelector('button')).toBeNull();
+  });
+
+  it('shows the result of a completed post-add test', async () => {
+    await answer(
+      articleDetail('Ready', {
+        questionCount: 5,
+        postAddTest: { id: TEST_ID, completedAt: '2026-09-30T10:05:00Z', correctCount: 3, incorrectCount: 2 },
+      }),
+    );
+
+    expect(el().querySelector('.post-add-result')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'Post-add test: 3 correct, 2 incorrect',
+    );
+    expect(el().querySelector('a.test-link')).toBeNull();
+    expect(el().querySelector('button')).toBeNull();
   });
 
   it('shows the failure and retries into a new watch', async () => {
@@ -115,7 +162,7 @@ describe('Article', () => {
 
     await answer(readyArticle);
     expect(status()).toBe('Ready');
-    expect(el().querySelectorAll('.question')).toHaveLength(2);
+    expect(el().querySelector('.question-count')?.textContent?.trim()).toBe('5 questions');
   });
 
   it('shows the daily limit message when a retry gets 429', async () => {

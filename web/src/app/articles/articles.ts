@@ -17,20 +17,23 @@ export interface ArticleSummary {
   createdAt: string;
 }
 
-export interface ArticleQuestion {
+/** The article's post-add test (FR-008): its result, or where to continue it. */
+export interface PostAddTestSummary {
   id: string;
-  position: number;
-  text: string;
-  /** Always four. */
-  options: string[];
-  correctOptionIndex: number;
+  /** Null while the test is still open. */
+  completedAt: string | null;
+  correctCount: number;
+  incorrectCount: number;
 }
 
-/** GET /api/articles/{id}. Questions are present only when the status is Ready. */
+/** GET /api/articles/{id}. Never carries the questions or their answer key: those come through a test. */
 export interface ArticleDetail extends ArticleSummary {
   generationStartedAt: string | null;
   error: GenerationError | null;
-  questions: ArticleQuestion[];
+  /** Zero until the status is Ready. */
+  questionCount: number;
+  /** Null until the first test of the article starts. */
+  postAddTest: PostAddTestSummary | null;
 }
 
 /** Matches the API's default `Articles:*` options; the API's validation stays the source of truth. */

@@ -36,23 +36,23 @@
       }
 
       @if (current.status === 'Ready') {
-        <ol class="questions">
-          @for (question of current.questions; track question.id) {
-            <li class="question">
-              <p class="question-text">{{ question.text }}</p>
-              <ul class="options">
-                @for (option of question.options; track $index) {
-                  <li [class.correct]="$index === question.correctOptionIndex">
-                    {{ option }}
-                    @if ($index === question.correctOptionIndex) {
-                      <strong class="correct-label">(correct answer)</strong>
-                    }
-                  </li>
-                }
-              </ul>
-            </li>
+        <p class="question-count">{{ current.questionCount }} {{ current.questionCount === 1 ? 'question' : 'questions' }}</p>
+        @if (current.postAddTest; as postAdd) {
+          @if (postAdd.completedAt === null) {
+            <p><a class="test-link" [routerLink]="['/tests', postAdd.id]">Continue test</a></p>
+          } @else {
+            <p class="post-add-result">
+              Post-add test: {{ postAdd.correctCount }} correct, {{ postAdd.incorrectCount }} incorrect
+            </p>
           }
-        </ol>
+        } @else {
+          @if (startError(); as message) {
+            <p class="form-error" role="alert">{{ message }}</p>
+          }
+          <button type="button" (click)="startTest()" [disabled]="starting()">
+            {{ starting() ? 'Starting…' : 'Start test' }}
+          </button>
+        }
       }
     } @else if (!loadFailed()) {
       <p class="article-status" role="status">Loading…</p>
