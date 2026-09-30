@@ -3,9 +3,13 @@ using System.Net.Http.Json;
 using Microsoft.AspNetCore.Authentication.BearerToken;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 using rewise.Data;
+using rewise.Generation;
 using Testcontainers.PostgreSql;
 using Xunit;
 
@@ -40,6 +44,18 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         // Program.cs reads the connection string before builder.Build(); ConfigureAppConfiguration
         // would arrive too late with minimal hosting, UseSetting does not.
         builder.UseSetting("ConnectionStrings:Rewise", _postgres.GetConnectionString());
+
+        // No test talks to OpenAI: fake settings pass ValidateOnStart, and the generator is the scriptable fake.
+        // The worker is off, so API tests stay deterministic; processor tests call GenerationProcessor directly.
+        builder.UseSetting("OpenAI:ApiKey", "test-key-not-used");
+        builder.UseSetting("OpenAI:Model", "test-model");
+        builder.UseSetting("Generation:WorkerEnabled", "false");
+        builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<IQuestionGenerator>();
+            services.AddSingleton<FakeQuestionGenerator>();
+            services.AddSingleton<IQuestionGenerator>(sp => sp.GetRequiredService<FakeQuestionGenerator>());
+        });
     }
 
     // Same provider and naming convention as Program.cs; no current account, as outside a request.

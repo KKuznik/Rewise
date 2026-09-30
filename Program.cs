@@ -6,6 +6,7 @@ using Microsoft.OpenApi;
 using rewise.Api;
 using rewise.Articles;
 using rewise.Data;
+using rewise.Generation;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -64,6 +65,39 @@ builder.Services.AddOptions<ArticleOptions>()
     .BindConfiguration(ArticleOptions.SectionName)
     .ValidateDataAnnotations()
     .ValidateOnStart();
+
+// FR-007: the model is called only by the generation worker, never from a request.
+// The key comes from configuration (dotnet user-secrets locally); a missing key or model stops startup.
+builder.Services.AddOptions<GenerationOptions>()
+    .BindConfiguration(GenerationOptions.SectionName)
+    .ValidateDataAnnotations()
+    .ValidateOnStart();
+var generator = builder.Configuration.GetValue(
+    $"{GenerationOptions.SectionName}:{nameof(GenerationOptions.Generator)}", GenerationOptions.OpenAiGenerator);
+if (string.Equals(generator, GenerationOptions.SampleGenerator, StringComparison.OrdinalIgnoreCase))
+{
+    // Fixed sample questions while no model key is available; never outside Development.
+    if (!builder.Environment.IsDevelopment())
+    {
+        throw new InvalidOperationException(
+            $"'Generation:Generator' is '{GenerationOptions.SampleGenerator}', which is allowed only in Development.");
+    }
+    builder.Services.AddSingleton<IQuestionGenerator, SampleQuestionGenerator>();
+}
+else
+{
+    builder.Services.AddOptions<OpenAiOptions>()
+        .BindConfiguration(OpenAiOptions.SectionName)
+        .ValidateDataAnnotations()
+        .ValidateOnStart();
+    builder.Services.AddSingleton<IQuestionGenerator, OpenAiQuestionGenerator>();
+}
+builder.Services.AddSingleton<GenerationProcessor>();
+// One worker instance (local phase); F-01 replaces it with a Container Apps Job calling the same GenerationProcessor.
+if (builder.Configuration.GetValue($"{GenerationOptions.SectionName}:{nameof(GenerationOptions.WorkerEnabled)}", true))
+{
+    builder.Services.AddHostedService<GenerationWorker>();
+}
 
 // The bearer scheme is the only scheme: the Angular boundary is HTTP plus a bearer token (CLAUDE.md).
 // Default lifetimes: access token 1 h, refresh token 14 days.

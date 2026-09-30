@@ -363,21 +363,21 @@ Nowa migracja `AddArticles` tylko dodaje tabele; uruchamiana osobnym krokiem `do
 
 #### Automated
 
-- [x] 2.1 Build bez ostrzeżeń: `dotnet build rewise.sln`
-- [x] 2.2 Testy przechodzą (w tym `ArticleEndpointsTests`): `dotnet test rewise.sln`
+- [x] 2.1 Build bez ostrzeżeń: `dotnet build rewise.sln` — 719f93f
+- [x] 2.2 Testy przechodzą (w tym `ArticleEndpointsTests`): `dotnet test rewise.sln` — 719f93f
 
 #### Manual
 
-- [x] 2.3 Przez `rewise.http` (profil `http`): dodanie zwraca 201, szczegóły pokazują `Queued`, drugie konto dostaje 404 na ten sam id
-- [x] 2.4 Swagger w Development pokazuje nowe endpointy z przyciskiem Authorize
+- [x] 2.3 Przez `rewise.http` (profil `http`): dodanie zwraca 201, szczegóły pokazują `Queued`, drugie konto dostaje 404 na ten sam id — 719f93f
+- [x] 2.4 Swagger w Development pokazuje nowe endpointy z przyciskiem Authorize — 719f93f
 
 ### Phase 3: Generowanie w tle przez OpenAI
 
 #### Automated
 
-- [ ] 3.1 Build bez ostrzeżeń: `dotnet build rewise.sln`
-- [ ] 3.2 Brak podatnych pakietów: `dotnet list package --vulnerable --include-transitive`
-- [ ] 3.3 Testy przechodzą (procesor, walidator, end-to-end, `BarrierGuardTests` akceptuje jedyny wyjątek z komentarzem): `dotnet test rewise.sln`
+- [x] 3.1 Build bez ostrzeżeń: `dotnet build rewise.sln`
+- [x] 3.2 Brak podatnych pakietów: `dotnet list package --vulnerable --include-transitive`
+- [x] 3.3 Testy przechodzą (procesor, walidator, end-to-end, `BarrierGuardTests` akceptuje jedyny wyjątek z komentarzem): `dotnet test rewise.sln`
 
 #### Manual
 
