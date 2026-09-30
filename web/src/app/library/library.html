@@ -22,6 +22,36 @@
           <li>
             <a [routerLink]="['/articles', article.id]">{{ article.title }}</a>
             <span class="article-status" [attr.data-status]="article.status">{{ statusLabels[article.status] }}</span>
+            @if (article.status === 'Ready') {
+              <div class="article-practice">
+                <span class="question-count">
+                  {{ article.questionCount }} {{ article.questionCount === 1 ? 'question' : 'questions' }}
+                </span>
+                @if (article.lastCompletedTest; as last) {
+                  <span class="last-test">
+                    Last test: {{ last.correctCount }} correct, {{ last.incorrectCount }} incorrect ·
+                    {{ last.completedAt | date }}{{ last.isPostAdd ? ' (post-add)' : '' }}
+                  </span>
+                } @else {
+                  <span class="last-test">Not tested yet</span>
+                }
+                @if (article.openTestId; as testId) {
+                  <a class="test-link" [routerLink]="['/tests', testId]">Continue test</a>
+                } @else {
+                  <button
+                    type="button"
+                    class="start-test"
+                    (click)="startTest(article.id)"
+                    [disabled]="starting().has(article.id)"
+                  >
+                    {{ starting().has(article.id) ? 'Starting…' : 'Start test' }}
+                  </button>
+                }
+              </div>
+              @if (startErrors()[article.id]; as message) {
+                <p class="form-error" role="alert">{{ message }}</p>
+              }
+            }
           </li>
         }
       </ul>

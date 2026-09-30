@@ -33,3 +33,21 @@
 .article-status[data-status='Failed'] {
   color: firebrick;
 }
+
+.article-practice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 1rem;
+  margin-top: 0.25rem;
+  color: #555;
+  font-size: 0.9em;
+}
+
+.article-practice button {
+  font: inherit;
+}
+
+.articles .form-error {
+  margin: 0.25rem 0 0;
+}

@@ -9,12 +9,28 @@ export type ArticleStatus = 'Queued' | 'Generating' | 'Ready' | 'Failed';
 /** Why a generation failed, as a category: the API never sends the raw error. */
 export type GenerationError = 'Transient' | 'InvalidOutput' | 'Permanent';
 
+/** A completed test of the article (post-add or not) and its score. */
+export interface CompletedTestSummary {
+  id: string;
+  completedAt: string;
+  /** The article's first test (FR-008). */
+  isPostAdd: boolean;
+  correctCount: number;
+  incorrectCount: number;
+}
+
 /** One row of GET /api/articles. */
 export interface ArticleSummary {
   id: string;
   title: string;
   status: ArticleStatus;
   createdAt: string;
+  /** Zero until the status is Ready. */
+  questionCount: number;
+  /** The article's one unfinished test (post-add or not): continue it instead of starting a new one. */
+  openTestId: string | null;
+  /** The latest completed test of any kind, the post-add one included. */
+  lastCompletedTest: CompletedTestSummary | null;
 }
 
 /** The article's post-add test (FR-008): its result, or where to continue it. */
@@ -27,13 +43,15 @@ export interface PostAddTestSummary {
 }
 
 /** GET /api/articles/{id}. Never carries the questions or their answer key: those come through a test. */
-export interface ArticleDetail extends ArticleSummary {
+export interface ArticleDetail extends Omit<ArticleSummary, 'lastCompletedTest'> {
   generationStartedAt: string | null;
   error: GenerationError | null;
-  /** Zero until the status is Ready. */
-  questionCount: number;
   /** Null until the first test of the article starts. */
   postAddTest: PostAddTestSummary | null;
+  /** The latest completed test that is not post-add: the post-add one is postAddTest. */
+  lastTest: CompletedTestSummary | null;
+  /** Completed tests of the article, the post-add one included. */
+  completedTestCount: number;
 }
 
 /** Matches the API's default `Articles:*` options; the API's validation stays the source of truth. */

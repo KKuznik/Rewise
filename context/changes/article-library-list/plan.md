@@ -236,26 +236,26 @@ Brak migracji. DTO rozszerzone wyłącznie o pola dopisane na końcu; frontend i
 
 #### Automated
 
-- [x] 1.1 `dotnet build rewise.sln` bez ostrzeżeń
-- [x] 1.2 `dotnet test rewise.sln` przechodzi, w tym nowe przypadki listy, szczegółów i izolacji
-- [x] 1.3 `BarrierGuardTests` przechodzi bez nowych wyjątków `// barrier-exception:`
+- [x] 1.1 `dotnet build rewise.sln` bez ostrzeżeń — 324c09c
+- [x] 1.2 `dotnet test rewise.sln` przechodzi, w tym nowe przypadki listy, szczegółów i izolacji — 324c09c
+- [x] 1.3 `BarrierGuardTests` przechodzi bez nowych wyjątków `// barrier-exception:` — 324c09c
 
 #### Manual
 
-- [x] 1.4 Swagger (`/swagger`, Development): `GET /api/articles` i `GET /api/articles/{id}` pokazują nowe pola dla artykułu z ukończonym testem post-add i otwartym testem powtórkowym
+- [x] 1.4 Swagger (`/swagger`, Development): `GET /api/articles` i `GET /api/articles/{id}` pokazują nowe pola dla artykułu z ukończonym testem post-add i otwartym testem powtórkowym — 324c09c
 
 ### Phase 2: Frontend i dokumentacja
 
 #### Automated
 
-- [ ] 2.1 `npm test -- --watch=false` (w `web/`) przechodzi
-- [ ] 2.2 `npm run lint` (w `web/`) bez błędów
-- [ ] 2.3 `npm run build` (w `web/`) przechodzi
-- [ ] 2.4 `dotnet test rewise.sln` nadal przechodzi
+- [x] 2.1 `npm test -- --watch=false` (w `web/`) przechodzi
+- [x] 2.2 `npm run lint` (w `web/`) bez błędów
+- [x] 2.3 `npm run build` (w `web/`) przechodzi
+- [x] 2.4 `dotnet test rewise.sln` nadal przechodzi
 
 #### Manual
 
-- [ ] 2.5 Przeglądarka, generator `Sample`: dodać artykuł, przejść test post-add; w bibliotece wiersz pokazuje liczbę pytań i „Last test … (post-add)”
-- [ ] 2.6 Z listy „Start test” → nowy test; przerwać w połowie, wrócić do biblioteki → „Continue test” wznawia od pierwszego pytania bez odpowiedzi
-- [ ] 2.7 Po ukończeniu testu powtórkowego: ekran wyniku bez notki post-add; ekran artykułu pokazuje wynik post-add, „Last test” i „Completed tests: 2” oraz przycisk „Start test”
-- [ ] 2.8 Artykuł w trakcie generowania na liście nie ma akcji testu ani podsumowania
+- [x] 2.5 Przeglądarka, generator `Sample`: dodać artykuł, przejść test post-add; w bibliotece wiersz pokazuje liczbę pytań i „Last test … (post-add)”
+- [x] 2.6 Z listy „Start test” → nowy test; przerwać w połowie, wrócić do biblioteki → „Continue test” wznawia od pierwszego pytania bez odpowiedzi
+- [x] 2.7 Po ukończeniu testu powtórkowego: ekran wyniku bez notki post-add; ekran artykułu pokazuje wynik post-add, „Last test” i „Completed tests: 2” oraz przycisk „Start test”
+- [x] 2.8 Artykuł w trakcie generowania na liście nie ma akcji testu ani podsumowania

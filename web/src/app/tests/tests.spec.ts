@@ -1,8 +1,8 @@
-import { provideHttpClient } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
-import { AnswerResult, TestSession, Tests } from './tests';
+import { AnswerResult, TestSession, Tests, startTestFailure } from './tests';
 
 const ARTICLE_ID = '11111111-1111-1111-1111-111111111111';
 const TEST_ID = '22222222-2222-2222-2222-222222222222';
@@ -75,5 +75,27 @@ describe('Tests', () => {
     req.flush(result);
 
     expect(received).toEqual(result);
+  });
+});
+
+describe('startTestFailure', () => {
+  const httpError = (status: number) => new HttpErrorResponse({ status, statusText: 'Error' });
+
+  it('reads 404 as a missing article', () => {
+    expect(startTestFailure(httpError(404))).toBe('not-found');
+  });
+
+  it('asks for a reload on 409', () => {
+    expect(startTestFailure(httpError(409))).toEqual({
+      message: 'The test could not start right now. Reload the page and try again.',
+    });
+  });
+
+  it.each([500, 0])('asks to try again on status %d', (status) => {
+    expect(startTestFailure(httpError(status))).toEqual({ message: 'Could not start the test. Try again.' });
+  });
+
+  it('asks to try again on an error that is not an HTTP answer (a timeout)', () => {
+    expect(startTestFailure(new Error('Timeout'))).toEqual({ message: 'Could not start the test. Try again.' });
   });
 });

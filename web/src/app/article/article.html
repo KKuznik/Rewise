@@ -38,13 +38,22 @@
       @if (current.status === 'Ready') {
         <p class="question-count">{{ current.questionCount }} {{ current.questionCount === 1 ? 'question' : 'questions' }}</p>
         @if (current.postAddTest; as postAdd) {
-          @if (postAdd.completedAt === null) {
-            <p><a class="test-link" [routerLink]="['/tests', postAdd.id]">Continue test</a></p>
-          } @else {
+          @if (postAdd.completedAt !== null) {
             <p class="post-add-result">
               Post-add test: {{ postAdd.correctCount }} correct, {{ postAdd.incorrectCount }} incorrect
             </p>
           }
+        }
+        @if (current.lastTest; as last) {
+          <p class="last-test">
+            Last test: {{ last.correctCount }} correct, {{ last.incorrectCount }} incorrect · {{ last.completedAt | date }}
+          </p>
+        }
+        @if (current.completedTestCount > 0) {
+          <p class="completed-tests">Completed tests: {{ current.completedTestCount }}</p>
+        }
+        @if (current.openTestId; as testId) {
+          <p><a class="test-link" [routerLink]="['/tests', testId]">Continue test</a></p>
         } @else {
           @if (startError(); as message) {
             <p class="form-error" role="alert">{{ message }}</p>

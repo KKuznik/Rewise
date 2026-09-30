@@ -73,14 +73,19 @@ Content-Type: application/json
 
 @articleId = {{addArticle.response.body.$.id}}
 
-# The caller's articles, newest first: 200 [{ id, title, status, createdAt }], no content.
+# The caller's articles, newest first: 200 [{ id, title, status, createdAt, questionCount, openTestId,
+# lastCompletedTest }], no content. questionCount is 0 until Ready; openTestId is the one unfinished test
+# (post-add or not); lastCompletedTest { id, completedAt, isPostAdd, correctCount, incorrectCount } is the latest
+# completed test of any kind, the post-add one included.
 GET {{rewise_HostAddress}}/api/articles
 Authorization: Bearer {{accessToken}}
 Accept: application/json
 
 ###
 
-# Status and progress, questionCount (0 until Ready) and the postAddTest summary (null before the first test).
+# Status and progress, questionCount (0 until Ready) and the postAddTest summary (null before the first test);
+# openTestId (the unfinished test), lastTest (the latest completed test that is not post-add, same shape as
+# lastCompletedTest in the list) and completedTestCount (the post-add test included).
 # The questions themselves come only through a test. 404 for another account's (or a missing) id.
 GET {{rewise_HostAddress}}/api/articles/{{articleId}}
 Authorization: Bearer {{accessToken}}
@@ -95,7 +100,8 @@ Authorization: Bearer {{accessToken}}
 ###
 
 # Starts a test of a Ready article: 201 with Location /api/tests/{id} and the test state; 200 with the
-# unfinished test when one exists (resume). The article's first test is the post-add one (isPostAdd).
+# unfinished test when one exists (resume). The article's first test is the post-add one (isPostAdd); every
+# later test, and its answers, has isPostAdd = false.
 # 409 when the article is not Ready; 404 for a foreign id.
 # @name startTest
 POST {{rewise_HostAddress}}/api/articles/{{articleId}}/tests

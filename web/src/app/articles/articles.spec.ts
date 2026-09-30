@@ -2,7 +2,7 @@ import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
-import { ARTICLE_POLL_MS, ArticleDetail, ArticleStatus, Articles } from './articles';
+import { ARTICLE_POLL_MS, ArticleDetail, ArticleStatus, ArticleSummary, Articles } from './articles';
 
 const ID = '11111111-1111-1111-1111-111111111111';
 const URL = `/api/articles/${ID}`;
@@ -16,7 +16,10 @@ function articleDetail(status: ArticleStatus, overrides: Partial<ArticleDetail> 
     generationStartedAt: null,
     error: null,
     questionCount: 0,
+    openTestId: null,
     postAddTest: null,
+    lastTest: null,
+    completedTestCount: 0,
     ...overrides,
   };
 }
@@ -49,15 +52,28 @@ describe('Articles', () => {
     expect(id).toBe(ID);
   });
 
-  it('list gets the articles', () => {
-    let count: number | undefined;
+  it('list gets the articles with their test summary', () => {
+    const row: ArticleSummary = {
+      id: ID,
+      title: 't',
+      status: 'Ready',
+      createdAt: '2026-09-30T10:00:00Z',
+      questionCount: 5,
+      openTestId: null,
+      lastCompletedTest: {
+        id: '22222222-2222-2222-2222-222222222222',
+        completedAt: '2026-09-30T10:05:00Z',
+        isPostAdd: true,
+        correctCount: 4,
+        incorrectCount: 1,
+      },
+    };
+    let received: ArticleSummary[] | undefined;
 
-    service.list().subscribe((articles) => (count = articles.length));
-    httpTesting
-      .expectOne('/api/articles')
-      .flush([{ id: ID, title: 't', status: 'Ready', createdAt: '2026-09-30T10:00:00Z' }]);
+    service.list().subscribe((articles) => (received = articles));
+    httpTesting.expectOne('/api/articles').flush([row]);
 
-    expect(count).toBe(1);
+    expect(received).toEqual([row]);
   });
 
   it('retry posts to the retry endpoint', () => {

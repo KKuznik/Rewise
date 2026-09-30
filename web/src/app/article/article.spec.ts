@@ -9,6 +9,7 @@ import { Article, formatElapsed } from './article';
 const ID = '11111111-1111-1111-1111-111111111111';
 const URL = `/api/articles/${ID}`;
 const TEST_ID = '22222222-2222-2222-2222-222222222222';
+const OPEN_TEST_ID = '33333333-3333-3333-3333-333333333333';
 
 function articleDetail(status: ArticleStatus, overrides: Partial<ArticleDetail> = {}): ArticleDetail {
   return {
@@ -19,7 +20,10 @@ function articleDetail(status: ArticleStatus, overrides: Partial<ArticleDetail> 
     generationStartedAt: null,
     error: null,
     questionCount: 0,
+    openTestId: null,
     postAddTest: null,
+    lastTest: null,
+    completedTestCount: 0,
     ...overrides,
   };
 }
@@ -90,6 +94,7 @@ describe('Article', () => {
     expect(status()).toBe('Ready');
     expect(el().querySelector('.question-count')?.textContent?.trim()).toBe('5 questions');
     expect(el().querySelector('button')?.textContent?.trim()).toBe('Start test');
+    expect(el().querySelector('.completed-tests')).toBeNull();
     // No question text, no option and no answer key reach the article page.
     expect(el().querySelectorAll('.question, .options, .options li, .correct')).toHaveLength(0);
     expect(el().textContent).not.toContain('correct answer');
@@ -123,6 +128,7 @@ describe('Article', () => {
     await answer(
       articleDetail('Ready', {
         questionCount: 5,
+        openTestId: TEST_ID,
         postAddTest: { id: TEST_ID, completedAt: null, correctCount: 1, incorrectCount: 1 },
       }),
     );
@@ -131,21 +137,75 @@ describe('Article', () => {
     expect(link?.textContent?.trim()).toBe('Continue test');
     expect(link?.getAttribute('href')).toBe(`/tests/${TEST_ID}`);
     expect(el().querySelector('button')).toBeNull();
+    expect(el().querySelector('.post-add-result')).toBeNull();
   });
 
-  it('shows the result of a completed post-add test', async () => {
+  it('shows the result of a completed post-add test and offers the next test', async () => {
     await answer(
       articleDetail('Ready', {
         questionCount: 5,
         postAddTest: { id: TEST_ID, completedAt: '2026-09-30T10:05:00Z', correctCount: 3, incorrectCount: 2 },
+        completedTestCount: 1,
       }),
     );
 
     expect(el().querySelector('.post-add-result')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
       'Post-add test: 3 correct, 2 incorrect',
     );
+    expect(el().querySelector('.last-test')).toBeNull();
+    expect(el().querySelector('.completed-tests')?.textContent?.trim()).toBe('Completed tests: 1');
     expect(el().querySelector('a.test-link')).toBeNull();
+    expect(el().querySelector('button')?.textContent?.trim()).toBe('Start test');
+  });
+
+  it('offers "Continue test" while a later test is open', async () => {
+    await answer(
+      articleDetail('Ready', {
+        questionCount: 5,
+        openTestId: OPEN_TEST_ID,
+        postAddTest: { id: TEST_ID, completedAt: '2026-09-30T10:05:00Z', correctCount: 3, incorrectCount: 2 },
+        completedTestCount: 1,
+      }),
+    );
+
+    const link = el().querySelector('a.test-link');
+    expect(link?.textContent?.trim()).toBe('Continue test');
+    expect(link?.getAttribute('href')).toBe(`/tests/${OPEN_TEST_ID}`);
+    expect(el().querySelector('.post-add-result')).not.toBeNull();
     expect(el().querySelector('button')).toBeNull();
+  });
+
+  it('shows the last test and the number of completed tests', async () => {
+    await answer(
+      articleDetail('Ready', {
+        questionCount: 5,
+        postAddTest: { id: TEST_ID, completedAt: '2026-09-30T10:05:00Z', correctCount: 3, incorrectCount: 2 },
+        lastTest: {
+          id: OPEN_TEST_ID,
+          completedAt: '2026-09-30T12:00:00Z',
+          isPostAdd: false,
+          correctCount: 4,
+          incorrectCount: 1,
+        },
+        completedTestCount: 2,
+      }),
+    );
+
+    expect(el().querySelector('.last-test')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'Last test: 4 correct, 1 incorrect · Sep 30, 2026',
+    );
+    expect(el().querySelector('.completed-tests')?.textContent?.trim()).toBe('Completed tests: 2');
+    expect(el().querySelector('button')?.textContent?.trim()).toBe('Start test');
+  });
+
+  it('shows "Article not found" when the test start gets 404', async () => {
+    await answer(readyArticle);
+
+    el().querySelector<HTMLButtonElement>('button')?.click();
+    httpTesting.expectOne(`${URL}/tests`).flush(null, { status: 404, statusText: 'Not Found' });
+    await fixture.whenStable();
+
+    expect(el().querySelector('h2')?.textContent).toBe('Article not found');
   });
 
   it('shows the failure and retries into a new watch', async () => {

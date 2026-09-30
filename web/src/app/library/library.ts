@@ -1,10 +1,13 @@
+import { DatePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { timeout } from 'rxjs';
 
 import { ArticleStatus, ArticleSummary, Articles } from '../articles/articles';
 import { API_TIMEOUT_MS, Auth } from '../auth/auth';
+import { Tests, startTestFailure } from '../tests/tests';
 
 interface Me {
   email: string;
@@ -19,7 +22,7 @@ const STATUS_LABELS: Record<ArticleStatus, string> = {
 
 @Component({
   selector: 'app-library',
-  imports: [RouterLink],
+  imports: [DatePipe, RouterLink],
   templateUrl: './library.html',
   styleUrl: './library.css',
 })
@@ -27,7 +30,9 @@ export class Library implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(Auth);
   private readonly articles = inject(Articles);
+  private readonly tests = inject(Tests);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
 
   protected readonly email = signal<string | null>(null);
   protected readonly loadFailed = signal(false);
@@ -36,21 +41,82 @@ export class Library implements OnInit {
   protected readonly articleList = signal<ArticleSummary[] | null>(null);
   protected readonly articlesFailed = signal(false);
   protected readonly statusLabels = STATUS_LABELS;
+  /** Articles whose test is starting: only their own row's button is disabled. */
+  protected readonly starting = signal<ReadonlySet<string>>(new Set());
+  /** A failed start's message, shown under that article's row. */
+  protected readonly startErrors = signal<Readonly<Record<string, string>>>({});
 
   ngOnInit(): void {
     this.http.get<Me>('/api/me').pipe(timeout(API_TIMEOUT_MS)).subscribe({
       next: (me) => this.email.set(me.email),
       error: () => this.loadFailed.set(true),
     });
-    this.articles.list().subscribe({
-      next: (articles) => this.articleList.set(articles),
-      error: () => this.articlesFailed.set(true),
-    });
+    this.loadArticles();
+  }
+
+  /** Starts the article's test (or gets the one still open) and moves to it. */
+  startTest(articleId: string): void {
+    this.setStarting(articleId, true);
+    this.setStartError(articleId, null);
+    this.tests
+      .start(articleId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (test) =>
+          void this.router.navigateByUrl(`/tests/${test.id}`).then((navigated) => {
+            // A navigation a guard rejects keeps the page: give the button back.
+            if (!navigated) {
+              this.setStarting(articleId, false);
+            }
+          }),
+        error: (error: unknown) => {
+          this.setStarting(articleId, false);
+          const failure = startTestFailure(error);
+          if (failure === 'not-found') {
+            // The article is gone (or was never this account's): the list is out of date.
+            this.loadArticles();
+          } else {
+            this.setStartError(articleId, failure.message);
+          }
+        },
+      });
   }
 
   logout(): void {
     this.loggingOut.set(true);
     // Auth.logout never errors: the local tokens are gone either way.
     this.auth.logout().subscribe(() => void this.router.navigateByUrl('/login'));
+  }
+
+  private loadArticles(): void {
+    this.articlesFailed.set(false);
+    this.articles.list().subscribe({
+      next: (articles) => this.articleList.set(articles),
+      error: () => this.articlesFailed.set(true),
+    });
+  }
+
+  private setStarting(articleId: string, starting: boolean): void {
+    this.starting.update((ids) => {
+      const next = new Set(ids);
+      if (starting) {
+        next.add(articleId);
+      } else {
+        next.delete(articleId);
+      }
+      return next;
+    });
+  }
+
+  private setStartError(articleId: string, message: string | null): void {
+    this.startErrors.update((errors) => {
+      const next = { ...errors };
+      if (message === null) {
+        delete next[articleId];
+      } else {
+        next[articleId] = message;
+      }
+      return next;
+    });
   }
 }

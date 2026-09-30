@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, timeout } from 'rxjs';
 
@@ -44,6 +44,20 @@ export interface AnswerResult {
   completed: boolean;
   correctCount: number;
   incorrectCount: number;
+}
+
+/** What a failed start of a test means for the page: the article is gone, or a message to show. */
+export type StartTestFailure = 'not-found' | { message: string };
+
+/** Maps an error of Tests.start: 404 (a missing or foreign article), 409 (the article is not Ready) or anything else. */
+export function startTestFailure(error: unknown): StartTestFailure {
+  if (error instanceof HttpErrorResponse && error.status === 404) {
+    return 'not-found';
+  }
+  if (error instanceof HttpErrorResponse && error.status === 409) {
+    return { message: 'The test could not start right now. Reload the page and try again.' };
+  }
+  return { message: 'Could not start the test. Try again.' };
 }
 
 @Injectable({

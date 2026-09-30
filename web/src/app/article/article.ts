@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -5,7 +6,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subscription } from 'rxjs';
 
 import { ArticleDetail, Articles, GenerationError } from '../articles/articles';
-import { Tests } from '../tests/tests';
+import { Tests, startTestFailure } from '../tests/tests';
 
 const FAILURE_MESSAGES: Record<GenerationError, string> = {
   Transient: 'The question generator could not be reached.',
@@ -22,7 +23,7 @@ export function formatElapsed(seconds: number): string {
 
 @Component({
   selector: 'app-article',
-  imports: [RouterLink],
+  imports: [DatePipe, RouterLink],
   templateUrl: './article.html',
   styleUrl: './article.css',
 })
@@ -105,14 +106,11 @@ export class Article implements OnInit {
           }),
         error: (error: unknown) => {
           this.starting.set(false);
-          if (error instanceof HttpErrorResponse && error.status === 404) {
+          const failure = startTestFailure(error);
+          if (failure === 'not-found') {
             this.notFound.set(true);
-          } else if (error instanceof HttpErrorResponse && error.status === 409) {
-            this.startError.set(
-              'The test could not start right now. Reload the page and try again.',
-            );
           } else {
-            this.startError.set('Could not start the test. Try again.');
+            this.startError.set(failure.message);
           }
         },
       });
