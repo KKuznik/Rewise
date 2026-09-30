@@ -45,7 +45,7 @@ Wartościowe artykuły trafiają do zakładek i tam zostają; po kilku tygodniac
 | S-01 | account-registration-and-login    | użytkownik zakłada konto, loguje się, wylogowuje i widzi swoją pustą bibliotekę      | F-02, F-03    | FR-001, FR-002, FR-003      | done |
 | S-02 | article-paste-question-generation | użytkownik wkleja artykuł i po wygenerowaniu w tle widzi pytania do niego            | S-01          | US-01, FR-004, FR-007, FR-003 | in-progress |
 | S-03 | post-add-article-test             | użytkownik od razu po dodaniu przechodzi test do artykułu i widzi wynik              | S-02          | US-01, FR-008               | done |
-| S-04 | article-library-list              | użytkownik przegląda listę artykułów i uruchamia test do wybranego                   | S-03          | FR-005, FR-008              | in-progress |
+| S-04 | article-library-list              | użytkownik przegląda listę artykułów i uruchamia test do wybranego                   | S-03          | FR-005, FR-008              | done |
 | S-05 | cross-library-session             | użytkownik jednym przyciskiem uruchamia sesję z całej biblioteki i widzi licznik wyników | S-03       | FR-009, FR-010              | proposed |
 | S-06 | adaptive-question-selection       | użytkownik w kolejnej sesji dostaje pytania dobrane według swojej historii odpowiedzi | S-05          | FR-011                      | proposed |
 | S-07 | exclude-article-from-draw         | użytkownik wyłącza artykuł z losowania, zachowując historię odpowiedzi               | S-04, S-05    | FR-006                      | proposed |
@@ -184,7 +184,7 @@ Fundamenty poniżej zakładają ten stan i NIE stawiają tych warstw od nowa.
 - **Risk:** Mały, ale potrzebny: bez listy nie da się wskazać artykułu do testu ani wyłączyć go z losowania (uzasadnienie FR-005); odpowiedzi z tego testu, w odróżnieniu od S-03, zasilają historię.
 - **Uwaga z S-02:** minimalna lista już istnieje — biblioteka pokazuje artykuły z `GET /api/articles` (tytuł jako link do `/articles/:id` + status, od najnowszych). S-04 dokłada uruchamianie testu do wybranego artykułu i to, czego lista jeszcze nie ma, zamiast stawiać ją od nowa.
 - **Uwaga z S-02 (impl-review F9):** ekran `/articles/:id` czyta id raz z `snapshot`; jeśli S-04 doda nawigację z artykułu do artykułu, przejść na `paramMap` jako observable, bo Angular użyje ponownie komponentu i pokaże poprzedni artykuł.
-- **Status:** in-progress
+- **Status:** done
 
 ### S-05: Sesja przekrojowa jednym przyciskiem
 
@@ -278,3 +278,4 @@ Fundamenty poniżej zakładają ten stan i NIE stawiają tych warstw od nowa.
 - **F-02: (foundation) frontend w osobnym katalogu z własnym manifestem pakietów uruchamia się lokalnie i odpytuje `/health` API przez HTTP.** — Archived 2026-09-29 → `context/archive/2026-09-29-frontend-shell/`. Lesson: —.
 - **S-01: użytkownik zakłada konto, loguje się, wylogowuje i po zalogowaniu widzi swoją (pustą) bibliotekę.** — Archived 2026-09-29 → `context/archive/2026-09-29-account-registration-and-login/`. Lesson: Bypassing the account barrier needs a written justification (`context/foundation/lessons.md`).
 - **S-03: użytkownik zaraz po wygenerowaniu pytań przechodzi test do tego artykułu i widzi wynik, a jego odpowiedzi są zapisane jako niezasilające doboru pytań.** — Archived 2026-09-30 → `context/archive/2026-09-30-post-add-article-test/`. Lesson: —.
+- **S-04: użytkownik przegląda listę swoich artykułów i uruchamia test złożony z pytań do wybranego artykułu.** — Archived 2026-09-30 → `context/archive/2026-09-30-article-library-list/`. Lesson: —.
