@@ -7,7 +7,5 @@
 }
 
 .article-new textarea {
-  font: inherit;
-  padding: 0.4rem 0.5rem;
   resize: vertical;
 }

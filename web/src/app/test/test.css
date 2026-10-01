@@ -2,13 +2,8 @@
   margin-top: 0;
 }
 
-.test button {
-  font: inherit;
-  padding: 0.4rem 1rem;
-}
-
 .progress {
-  color: #555;
+  color: var(--muted-foreground);
   font-size: 0.9em;
 }
 
@@ -33,21 +28,21 @@
 }
 
 .options .option.selected {
-  border-color: firebrick;
-  color: firebrick;
+  border-color: var(--destructive);
+  color: var(--destructive);
 }
 
 .options .option.correct {
-  border-color: green;
-  color: green;
+  border-color: var(--success);
+  color: var(--success);
 }
 
 .feedback[data-correct='true'] {
-  color: green;
+  color: var(--success);
 }
 
 .feedback[data-correct='false'] {
-  color: firebrick;
+  color: var(--destructive);
 }
 
 .result {

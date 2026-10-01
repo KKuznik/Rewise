@@ -9,16 +9,8 @@
   margin: 0;
 }
 
-.library-header button {
-  font: inherit;
-}
-
 .session {
   margin: 1rem 0;
-}
-
-.session button {
-  font: inherit;
 }
 
 .session .form-error {
@@ -26,7 +18,7 @@
 }
 
 .empty {
-  color: #555;
+  color: var(--muted-foreground);
 }
 
 .articles {
@@ -37,13 +29,13 @@
 }
 
 .article-status {
-  color: #555;
+  color: var(--muted-foreground);
   font-size: 0.9em;
   margin-left: 0.5rem;
 }
 
 .article-status[data-status='Failed'] {
-  color: firebrick;
+  color: var(--destructive);
 }
 
 .article-practice {
@@ -52,19 +44,15 @@
   align-items: baseline;
   gap: 0.25rem 1rem;
   margin-top: 0.25rem;
-  color: #555;
+  color: var(--muted-foreground);
   font-size: 0.9em;
-}
-
-.article-practice button {
-  font: inherit;
 }
 
 .article-practice .excluded {
   padding: 0 0.4rem;
-  border: 1px solid #b26b00;
+  border: 1px solid var(--warning);
   border-radius: 0.25rem;
-  color: #8a5300;
+  color: var(--warning);
   font-weight: 600;
 }
 

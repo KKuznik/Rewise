@@ -1,12 +1,11 @@
 .shell {
-  font-family: system-ui, sans-serif;
   padding: 1rem;
 }
 
 .api-status[data-state='ok'] {
-  color: green;
+  color: var(--success);
 }
 
 .api-status[data-state='unreachable'] {
-  color: firebrick;
+  color: var(--destructive);
 }

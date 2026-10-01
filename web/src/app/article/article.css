@@ -2,17 +2,12 @@
   margin-top: 0;
 }
 
-.article button {
-  font: inherit;
-  padding: 0.4rem 1rem;
-}
-
 .article-status[data-status='Ready'] {
-  color: green;
+  color: var(--success);
 }
 
 .article-status[data-status='Failed'] {
-  color: firebrick;
+  color: var(--destructive);
 }
 
 .post-add-result {
