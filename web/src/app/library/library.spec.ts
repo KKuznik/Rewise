@@ -71,6 +71,41 @@ describe('Library', () => {
     expect(el().querySelector('.empty')?.textContent?.trim()).toBe('No articles yet');
   });
 
+  it('shows loading placeholders until the list arrives', async () => {
+    const loading = () => el().querySelector('.articles-loading[role="status"]');
+    expect(loading()?.textContent).toContain('Loading your articles…');
+    expect(loading()?.querySelectorAll('.skeleton-row')).toHaveLength(3);
+    expect(el().querySelector('.empty')).toBeNull();
+
+    noOpenSession();
+    httpTesting.expectOne('/api/me').flush({ email: 'me@example.test' });
+    httpTesting.expectOne('/api/articles').flush([articleSummary('a1', 'Ready')]);
+    await fixture.whenStable();
+
+    expect(loading()).toBeNull();
+    expect(el().querySelectorAll('.articles li')).toHaveLength(1);
+  });
+
+  it('shows no loading placeholders when the list cannot be loaded', async () => {
+    noOpenSession();
+    httpTesting.expectOne('/api/me').flush({ email: 'me@example.test' });
+    httpTesting.expectOne('/api/articles').flush(null, { status: 500, statusText: 'Server Error' });
+    await fixture.whenStable();
+
+    expect(el().querySelector('.articles-loading')).toBeNull();
+  });
+
+  it('suggests adding the first article in the empty state', async () => {
+    noOpenSession();
+    httpTesting.expectOne('/api/me').flush({ email: 'me@example.test' });
+    httpTesting.expectOne('/api/articles').flush([]);
+    await fixture.whenStable();
+
+    expect(el().querySelector('.empty + p.hint')?.textContent?.trim()).toBe(
+      'Paste an article you have just read to get your first questions.',
+    );
+  });
+
   it('links to adding an article', async () => {
     noOpenSession();
     httpTesting.expectOne('/api/me').flush({ email: 'me@example.test' });
@@ -377,6 +412,14 @@ describe('Library', () => {
     expect(text(sessionButton())).toBe('Start session');
     expect(el().querySelector('a.session-link')).toBeNull();
     expect(el().querySelector('.empty')).not.toBeNull();
+  });
+
+  it('has exactly one primary action on the page', async () => {
+    const [row] = await load([articleSummary('a1', 'Ready')]);
+
+    expect(row).toBeDefined();
+    expect(el().querySelectorAll('.btn-primary')).toHaveLength(1);
+    expect(el().querySelector('.btn-primary')?.classList.contains('start-session')).toBe(true);
   });
 
   it('links "Continue session" to the open session without starting one', async () => {

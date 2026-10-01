@@ -540,30 +540,30 @@ oznacza motyw jasny.
 
 #### Automated
 
-- [x] 3.1 Testy powłoki i biblioteki z przeniesionym wylogowaniem przechodzą
-- [x] 3.2 Lint i build
+- [x] 3.1 Testy powłoki i biblioteki z przeniesionym wylogowaniem przechodzą — 82bc8d2
+- [x] 3.2 Lint i build — 82bc8d2
 
 #### Manual
 
-- [x] 3.3 Login i rejestracja bez „Log out” w nagłówku
-- [x] 3.4 „Log out” na każdym ekranie po zalogowaniu
-- [x] 3.5 „API unreachable” przy zatrzymanym API
-- [x] 3.6 Nagłówek na 390 px bez poziomego przewijania
+- [x] 3.3 Login i rejestracja bez „Log out” w nagłówku — 82bc8d2
+- [x] 3.4 „Log out” na każdym ekranie po zalogowaniu — 82bc8d2
+- [x] 3.5 „API unreachable” przy zatrzymanym API — 82bc8d2
+- [x] 3.6 Nagłówek na 390 px bez poziomego przewijania — 82bc8d2
 
 ### Phase 4: Biblioteka
 
 #### Automated
 
-- [ ] 4.1 Istniejące testy biblioteki przechodzą bez zmiany selektorów
-- [ ] 4.2 Nowe testy szkieletu, pustego stanu, karty sesji i wiersza przechodzą
-- [ ] 4.3 Lint i build bez ostrzeżenia budżetu komponentu
+- [x] 4.1 Istniejące testy biblioteki przechodzą bez zmiany selektorów
+- [x] 4.2 Nowe testy szkieletu, pustego stanu, karty sesji i wiersza przechodzą
+- [x] 4.3 Lint i build bez ostrzeżenia budżetu komponentu
 
 #### Manual
 
-- [ ] 4.4 Dokładnie jeden przycisk primary na bibliotece
-- [ ] 4.5 Szkielety przy wolnej sieci, układ nie skacze
-- [ ] 4.6 Wyłączony artykuł z badge i pełną treścią
-- [ ] 4.7 Wiersze na 390 px i w motywie ciemnym czytelne
+- [x] 4.4 Dokładnie jeden przycisk primary na bibliotece
+- [x] 4.5 Szkielety przy wolnej sieci, układ nie skacze
+- [x] 4.6 Wyłączony artykuł z badge i pełną treścią
+- [x] 4.7 Wiersze na 390 px i w motywie ciemnym czytelne
 
 ### Phase 5: Kitchen sink, bramka wizualna i dokumentacja
 

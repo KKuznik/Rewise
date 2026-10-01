@@ -1,28 +1,22 @@
-import { DatePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { Subscription, timeout } from 'rxjs';
 
-import { ArticleStatus, ArticleSummary, Articles, exclusionFailure } from '../articles/articles';
+import { ArticleSummary, Articles, exclusionFailure } from '../articles/articles';
 import { API_TIMEOUT_MS } from '../auth/auth';
 import { Tests, startSessionFailure, startTestFailure } from '../tests/tests';
+import { ArticleRow } from './article-row';
+import { SessionCard } from './session-card';
 
 interface Me {
   email: string;
 }
 
-const STATUS_LABELS: Record<ArticleStatus, string> = {
-  Queued: 'Waiting in queue',
-  Generating: 'Generating questions',
-  Ready: 'Ready',
-  Failed: 'Generation failed',
-};
-
 @Component({
   selector: 'app-library',
-  imports: [DatePipe, RouterLink],
+  imports: [ArticleRow, RouterLink, SessionCard],
   templateUrl: './library.html',
   styleUrl: './library.css',
 })
@@ -40,7 +34,6 @@ export class Library implements OnInit {
   /** Null until the list has loaded. */
   protected readonly articleList = signal<ArticleSummary[] | null>(null);
   protected readonly articlesFailed = signal(false);
-  protected readonly statusLabels = STATUS_LABELS;
   /** Articles whose test is starting: only their own row's button is disabled. */
   protected readonly starting = signal<ReadonlySet<string>>(new Set());
   /** Articles whose exclusion is being saved: only their own row's toggle is disabled. */

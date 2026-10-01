@@ -2,60 +2,67 @@
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 0.75rem 1rem;
+  gap: var(--space-3) var(--space-4);
 }
 
 .library-header h2 {
   margin: 0;
 }
 
-.session {
-  margin: 1rem 0;
+.account {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: var(--text-sm);
 }
 
-.session .form-error {
-  margin: 0.5rem 0 0;
+.session {
+  margin: var(--space-4) 0 var(--space-6);
+}
+
+.list-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  margin-bottom: var(--space-3);
+}
+
+.list-header h3 {
+  margin: 0;
 }
 
 .empty {
-  color: var(--muted-foreground);
+  margin: 0 0 var(--space-1);
+  font-weight: 500;
+}
+
+.articles,
+.articles-loading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
 }
 
 .articles {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Same outline as a Ready row (title line, metadata line), so the list does not jump in. */
+.skeleton-row {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
-  padding-left: 1.25rem;
+  gap: var(--space-2);
 }
 
-.article-status {
-  color: var(--muted-foreground);
-  font-size: 0.9em;
-  margin-left: 0.5rem;
+.skeleton-title {
+  width: min(16rem, 70%);
+  height: 1.5rem;
 }
 
-.article-status[data-status='Failed'] {
-  color: var(--destructive);
-}
-
-.article-practice {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.25rem 1rem;
-  margin-top: 0.25rem;
-  color: var(--muted-foreground);
-  font-size: 0.9em;
-}
-
-.article-practice .excluded {
-  padding: 0 0.4rem;
-  border: 1px solid var(--warning);
-  border-radius: 0.25rem;
-  color: var(--warning);
-  font-weight: 600;
-}
-
-.articles .form-error {
-  margin: 0.25rem 0 0;
+.skeleton-meta {
+  width: min(22rem, 90%);
+  height: 1.25rem;
 }

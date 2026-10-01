@@ -8,19 +8,18 @@
     }
   </header>
 
-  <p><a class="add-article" routerLink="/articles/new">Add article</a></p>
-
   <div class="session">
-    @if (openSessionId(); as sessionId) {
-      <a class="session-link" [routerLink]="['/tests', sessionId]">Continue session</a>
-    } @else {
-      <button type="button" class="start-session" (click)="startSession()" [disabled]="sessionStarting()">
-        {{ sessionStarting() ? 'Starting…' : 'Start session' }}
-      </button>
-    }
-    @if (sessionError(); as message) {
-      <p class="form-error" role="alert">{{ message }}</p>
-    }
+    <app-session-card
+      [openSessionId]="openSessionId()"
+      [starting]="sessionStarting()"
+      [error]="sessionError()"
+      (startSession)="startSession()"
+    />
+  </div>
+
+  <div class="list-header">
+    <h3>Articles</h3>
+    <a class="add-article btn" routerLink="/articles/new">Add article</a>
   </div>
 
   @if (articlesFailed()) {
@@ -28,60 +27,32 @@
   } @else if (articleList(); as list) {
     @if (list.length === 0) {
       <p class="empty">No articles yet</p>
+      <p class="hint">Paste an article you have just read to get your first questions.</p>
     } @else {
       <ul class="articles">
         @for (article of list; track article.id) {
-          <li>
-            <a [routerLink]="['/articles', article.id]">{{ article.title }}</a>
-            <span class="article-status" [attr.data-status]="article.status">{{ statusLabels[article.status] }}</span>
-            @if (article.status === 'Ready') {
-              <div class="article-practice">
-                <span class="question-count">
-                  {{ article.questionCount }} {{ article.questionCount === 1 ? 'question' : 'questions' }}
-                </span>
-                @if (article.lastCompletedTest; as last) {
-                  <span class="last-test">
-                    Last test: {{ last.correctCount }} correct, {{ last.incorrectCount }} incorrect ·
-                    {{ last.completedAt | date }}{{ last.isPostAdd ? ' (post-add)' : '' }}
-                  </span>
-                } @else {
-                  <span class="last-test">Not tested yet</span>
-                }
-                @if (article.openTestId; as testId) {
-                  <a class="test-link" [routerLink]="['/tests', testId]">Continue test</a>
-                } @else {
-                  <button
-                    type="button"
-                    class="start-test"
-                    (click)="startTest(article.id)"
-                    [disabled]="starting().has(article.id)"
-                  >
-                    {{ starting().has(article.id) ? 'Starting…' : 'Start test' }}
-                  </button>
-                }
-                @if (article.excluded) {
-                  <span class="excluded">Excluded from sessions</span>
-                }
-                <button
-                  type="button"
-                  class="toggle-exclusion"
-                  (click)="toggleExclusion(article)"
-                  [disabled]="toggling().has(article.id)"
-                >
-                  @if (toggling().has(article.id)) {
-                    Saving…
-                  } @else {
-                    {{ article.excluded ? 'Include in sessions' : 'Exclude from sessions' }}
-                  }
-                </button>
-              </div>
-              @if (startErrors()[article.id]; as message) {
-                <p class="form-error" role="alert">{{ message }}</p>
-              }
-            }
+          <li class="card">
+            <app-article-row
+              [article]="article"
+              [starting]="starting().has(article.id)"
+              [toggling]="toggling().has(article.id)"
+              [error]="startErrors()[article.id]"
+              (startTest)="startTest(article.id)"
+              (toggleExclusion)="toggleExclusion(article)"
+            />
           </li>
         }
       </ul>
     }
+  } @else {
+    <div class="articles-loading" role="status">
+      <span class="visually-hidden">Loading your articles…</span>
+      @for (placeholder of [1, 2, 3]; track placeholder) {
+        <div class="card skeleton-row" aria-hidden="true">
+          <div class="skeleton skeleton-title"></div>
+          <div class="skeleton skeleton-meta"></div>
+        </div>
+      }
+    </div>
   }
 </section>
