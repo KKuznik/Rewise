@@ -569,12 +569,12 @@ oznacza motyw jasny.
 
 #### Automated
 
-- [x] 5.1 Build produkcyjny nie zawiera kitchen sink
-- [x] 5.2 Testy, lint i build przechodzą
-- [x] 5.3 4 zrzuty istnieją
+- [x] 5.1 Build produkcyjny nie zawiera kitchen sink — aa0c350
+- [x] 5.2 Testy, lint i build przechodzą — aa0c350
+- [x] 5.3 4 zrzuty istnieją — aa0c350
 
 #### Manual
 
-- [x] 5.4 Kitchen sink pokazuje wszystkie stany bez logowania
-- [x] 5.5 Zrzuty czytelne w obu motywach, disabled i błąd wyraźne
-- [x] 5.6 Pełny przepływ w motywie ciemnym bez nieczytelnego ekranu
+- [x] 5.4 Kitchen sink pokazuje wszystkie stany bez logowania — aa0c350
+- [x] 5.5 Zrzuty czytelne w obu motywach, disabled i błąd wyraźne — aa0c350
+- [x] 5.6 Pełny przepływ w motywie ciemnym bez nieczytelnego ekranu — aa0c350
