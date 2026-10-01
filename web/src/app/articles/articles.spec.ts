@@ -2,7 +2,7 @@ import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
-import { ARTICLE_POLL_MS, ArticleDetail, ArticleStatus, ArticleSummary, Articles } from './articles';
+import { ARTICLE_POLL_MS, ArticleDetail, ArticleStatus, ArticleSummary, Articles, exclusionFailure } from './articles';
 
 const ID = '11111111-1111-1111-1111-111111111111';
 const URL = `/api/articles/${ID}`;
@@ -16,6 +16,7 @@ function articleDetail(status: ArticleStatus, overrides: Partial<ArticleDetail> 
     generationStartedAt: null,
     error: null,
     questionCount: 0,
+    excluded: false,
     openTestId: null,
     postAddTest: null,
     lastTest: null,
@@ -59,6 +60,7 @@ describe('Articles', () => {
       status: 'Ready',
       createdAt: '2026-09-30T10:00:00Z',
       questionCount: 5,
+      excluded: false,
       openTestId: null,
       lastCompletedTest: {
         id: '22222222-2222-2222-2222-222222222222',
@@ -83,6 +85,18 @@ describe('Articles', () => {
     const req = httpTesting.expectOne(`${URL}/retry`);
     expect(req.request.method).toBe('POST');
     req.flush(null, { status: 202, statusText: 'Accepted' });
+
+    expect(done).toBe(true);
+  });
+
+  it.each([true, false])('setExcluded puts the state %s to the exclusion endpoint', (excluded) => {
+    let done = false;
+
+    service.setExcluded(ID, excluded).subscribe(() => (done = true));
+    const req = httpTesting.expectOne(`${URL}/exclusion`);
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toEqual({ excluded });
+    req.flush(null, { status: 204, statusText: 'No Content' });
 
     expect(done).toBe(true);
   });
@@ -202,5 +216,25 @@ describe('Articles', () => {
       vi.advanceTimersByTime(ARTICLE_POLL_MS * 5);
       httpTesting.expectNone(URL);
     });
+  });
+});
+
+describe('exclusionFailure', () => {
+  const httpError = (status: number) => new HttpErrorResponse({ status, statusText: 'Error' });
+
+  it('reads 404 as a missing article', () => {
+    expect(exclusionFailure(httpError(404))).toBe('not-found');
+  });
+
+  it('reads 409 as stale data', () => {
+    expect(exclusionFailure(httpError(409))).toBe('conflict');
+  });
+
+  it.each([500, 400, 0])('asks to try again on status %d', (status) => {
+    expect(exclusionFailure(httpError(status))).toEqual({ message: 'Could not update the article. Try again.' });
+  });
+
+  it('asks to try again on an error that is not an HTTP answer (a timeout)', () => {
+    expect(exclusionFailure(new Error('Timeout'))).toEqual({ message: 'Could not update the article. Try again.' });
   });
 });

@@ -20,6 +20,7 @@ function articleDetail(status: ArticleStatus, overrides: Partial<ArticleDetail> 
     generationStartedAt: null,
     error: null,
     questionCount: 0,
+    excluded: false,
     openTestId: null,
     postAddTest: null,
     lastTest: null,
@@ -136,7 +137,7 @@ describe('Article', () => {
     const link = el().querySelector('a.test-link');
     expect(link?.textContent?.trim()).toBe('Continue test');
     expect(link?.getAttribute('href')).toBe(`/tests/${TEST_ID}`);
-    expect(el().querySelector('button')).toBeNull();
+    expect(el().querySelector('button.start-test')).toBeNull();
     expect(el().querySelector('.post-add-result')).toBeNull();
   });
 
@@ -172,7 +173,7 @@ describe('Article', () => {
     expect(link?.textContent?.trim()).toBe('Continue test');
     expect(link?.getAttribute('href')).toBe(`/tests/${OPEN_TEST_ID}`);
     expect(el().querySelector('.post-add-result')).not.toBeNull();
-    expect(el().querySelector('button')).toBeNull();
+    expect(el().querySelector('button.start-test')).toBeNull();
   });
 
   it('shows the last test and the number of completed tests', async () => {
@@ -196,6 +197,99 @@ describe('Article', () => {
     );
     expect(el().querySelector('.completed-tests')?.textContent?.trim()).toBe('Completed tests: 2');
     expect(el().querySelector('button')?.textContent?.trim()).toBe('Start test');
+  });
+
+  const toggle = () => el().querySelector<HTMLButtonElement>('button.toggle-exclusion');
+  const text = (node: Element | null | undefined) => node?.textContent?.replace(/\s+/g, ' ').trim();
+
+  it('offers "Exclude from sessions" for an included ready article', async () => {
+    await answer(readyArticle);
+
+    expect(text(toggle())).toBe('Exclude from sessions');
+    expect(el().querySelector('.excluded')).toBeNull();
+  });
+
+  it('says an excluded article is out of sessions and offers to include it again', async () => {
+    await answer({ ...readyArticle, excluded: true });
+
+    expect(text(el().querySelector('.excluded'))).toBe(
+      'Excluded from sessions — its questions are not drawn into cross-library sessions.',
+    );
+    expect(text(toggle())).toBe('Include in sessions');
+    expect(text(el().querySelector('button.start-test'))).toBe('Start test');
+  });
+
+  it('shows no exclusion toggle before the article is Ready', async () => {
+    await answer(articleDetail('Failed', { error: 'Transient' }));
+
+    expect(toggle()).toBeNull();
+  });
+
+  it('changes the exclusion and reads the article again', async () => {
+    await answer(readyArticle);
+
+    toggle()?.click();
+    fixture.detectChanges();
+    expect(toggle()?.disabled).toBe(true);
+    expect(text(toggle())).toBe('Saving…');
+
+    const put = httpTesting.expectOne(`${URL}/exclusion`);
+    expect(put.request.method).toBe('PUT');
+    expect(put.request.body).toEqual({ excluded: true });
+    put.flush(null, { status: 204, statusText: 'No Content' });
+    await fixture.whenStable();
+
+    await answer({ ...readyArticle, excluded: true });
+    expect(text(toggle())).toBe('Include in sessions');
+    expect(toggle()?.disabled).toBe(false);
+  });
+
+  it('includes an excluded article again', async () => {
+    await answer({ ...readyArticle, excluded: true });
+
+    toggle()?.click();
+    const put = httpTesting.expectOne(`${URL}/exclusion`);
+    expect(put.request.body).toEqual({ excluded: false });
+    put.flush(null, { status: 204, statusText: 'No Content' });
+    await fixture.whenStable();
+
+    await answer(readyArticle);
+    expect(el().querySelector('.excluded')).toBeNull();
+    expect(text(toggle())).toBe('Exclude from sessions');
+  });
+
+  it('reads the article again when the exclusion change gets 409', async () => {
+    await answer(readyArticle);
+
+    toggle()?.click();
+    httpTesting.expectOne(`${URL}/exclusion`).flush(null, { status: 409, statusText: 'Conflict' });
+    await fixture.whenStable();
+
+    await answer({ ...readyArticle, excluded: true });
+    expect(text(toggle())).toBe('Include in sessions');
+    expect(el().querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('shows "Article not found" when the exclusion change gets 404', async () => {
+    await answer(readyArticle);
+
+    toggle()?.click();
+    httpTesting.expectOne(`${URL}/exclusion`).flush(null, { status: 404, statusText: 'Not Found' });
+    await fixture.whenStable();
+
+    expect(el().querySelector('h2')?.textContent).toBe('Article not found');
+  });
+
+  it('shows an error when the exclusion change fails and gives the button back', async () => {
+    await answer(readyArticle);
+
+    toggle()?.click();
+    httpTesting.expectOne(`${URL}/exclusion`).flush(null, { status: 500, statusText: 'Server Error' });
+    await fixture.whenStable();
+
+    expect(text(el().querySelector('[role="alert"]'))).toBe('Could not update the article. Try again.');
+    expect(toggle()?.disabled).toBe(false);
+    httpTesting.expectNone(URL);
   });
 
   it('shows "Article not found" when the test start gets 404', async () => {

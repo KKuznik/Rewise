@@ -5,7 +5,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { timeout } from 'rxjs';
 
-import { ArticleStatus, ArticleSummary, Articles } from '../articles/articles';
+import { ArticleStatus, ArticleSummary, Articles, exclusionFailure } from '../articles/articles';
 import { API_TIMEOUT_MS, Auth } from '../auth/auth';
 import { Tests, startSessionFailure, startTestFailure } from '../tests/tests';
 
@@ -43,7 +43,9 @@ export class Library implements OnInit {
   protected readonly statusLabels = STATUS_LABELS;
   /** Articles whose test is starting: only their own row's button is disabled. */
   protected readonly starting = signal<ReadonlySet<string>>(new Set());
-  /** A failed start's message, shown under that article's row. */
+  /** Articles whose exclusion is being saved: only their own row's toggle is disabled. */
+  protected readonly toggling = signal<ReadonlySet<string>>(new Set());
+  /** A failed start's or exclusion change's message, shown under that article's row: the latest one wins. */
   protected readonly startErrors = signal<Readonly<Record<string, string>>>({});
   /** The account's unfinished cross-library session; null when there is none or it could not be read. */
   protected readonly openSessionId = signal<string | null>(null);
@@ -113,6 +115,34 @@ export class Library implements OnInit {
       });
   }
 
+  /** Excludes the article from cross-library sessions, or includes it again (FR-006); the row stays in place. */
+  toggleExclusion(article: ArticleSummary): void {
+    const excluded = !article.excluded;
+    this.setToggling(article.id, true);
+    this.setStartError(article.id, null);
+    this.articles
+      .setExcluded(article.id, excluded)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.setToggling(article.id, false);
+          this.articleList.update((list) =>
+            list === null ? list : list.map((row) => (row.id === article.id ? { ...row, excluded } : row)),
+          );
+        },
+        error: (error: unknown) => {
+          this.setToggling(article.id, false);
+          const failure = exclusionFailure(error);
+          if (failure === 'not-found' || failure === 'conflict') {
+            // The article is gone or changed elsewhere: the list is out of date.
+            this.loadArticles();
+          } else {
+            this.setStartError(article.id, failure.message);
+          }
+        },
+      });
+  }
+
   logout(): void {
     this.loggingOut.set(true);
     // Auth.logout never errors: the local tokens are gone either way.
@@ -131,6 +161,18 @@ export class Library implements OnInit {
     this.starting.update((ids) => {
       const next = new Set(ids);
       if (starting) {
+        next.add(articleId);
+      } else {
+        next.delete(articleId);
+      }
+      return next;
+    });
+  }
+
+  private setToggling(articleId: string, toggling: boolean): void {
+    this.toggling.update((ids) => {
+      const next = new Set(ids);
+      if (toggling) {
         next.add(articleId);
       } else {
         next.delete(articleId);

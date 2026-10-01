@@ -58,9 +58,24 @@
           @if (startError(); as message) {
             <p class="form-error" role="alert">{{ message }}</p>
           }
-          <button type="button" (click)="startTest()" [disabled]="starting()">
+          <button type="button" class="start-test" (click)="startTest()" [disabled]="starting()">
             {{ starting() ? 'Starting…' : 'Start test' }}
           </button>
+        }
+        @if (current.excluded) {
+          <p class="excluded">Excluded from sessions — its questions are not drawn into cross-library sessions.</p>
+        }
+        <p>
+          <button type="button" class="toggle-exclusion" (click)="toggleExclusion()" [disabled]="togglingExclusion()">
+            @if (togglingExclusion()) {
+              Saving…
+            } @else {
+              {{ current.excluded ? 'Include in sessions' : 'Exclude from sessions' }}
+            }
+          </button>
+        </p>
+        @if (exclusionError(); as message) {
+          <p class="form-error" role="alert">{{ message }}</p>
         }
       }
     } @else if (!loadFailed()) {

@@ -5,7 +5,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subscription } from 'rxjs';
 
-import { ArticleDetail, Articles, GenerationError } from '../articles/articles';
+import { ArticleDetail, Articles, GenerationError, exclusionFailure } from '../articles/articles';
 import { Tests, startTestFailure } from '../tests/tests';
 
 const FAILURE_MESSAGES: Record<GenerationError, string> = {
@@ -43,6 +43,8 @@ export class Article implements OnInit {
   protected readonly retryError = signal<string | null>(null);
   protected readonly starting = signal(false);
   protected readonly startError = signal<string | null>(null);
+  protected readonly togglingExclusion = signal(false);
+  protected readonly exclusionError = signal<string | null>(null);
   /** Client time of the last status answer: the elapsed time moves on with each poll. */
   private readonly checkedAt = signal(Date.now());
 
@@ -111,6 +113,37 @@ export class Article implements OnInit {
             this.notFound.set(true);
           } else {
             this.startError.set(failure.message);
+          }
+        },
+      });
+  }
+
+  /** Excludes the article from cross-library sessions, or includes it again (FR-006), then reads its state again. */
+  toggleExclusion(): void {
+    const current = this.article();
+    if (current === null) {
+      return;
+    }
+    this.togglingExclusion.set(true);
+    this.exclusionError.set(null);
+    this.articles
+      .setExcluded(this.id, !current.excluded)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.togglingExclusion.set(false);
+          this.watch();
+        },
+        error: (error: unknown) => {
+          this.togglingExclusion.set(false);
+          const failure = exclusionFailure(error);
+          if (failure === 'not-found') {
+            this.notFound.set(true);
+          } else if (failure === 'conflict') {
+            // Changed elsewhere (or no longer Ready): show the current state.
+            this.watch();
+          } else {
+            this.exclusionError.set(failure.message);
           }
         },
       });

@@ -60,6 +60,21 @@
                     {{ starting().has(article.id) ? 'Starting…' : 'Start test' }}
                   </button>
                 }
+                @if (article.excluded) {
+                  <span class="excluded">Excluded from sessions</span>
+                }
+                <button
+                  type="button"
+                  class="toggle-exclusion"
+                  (click)="toggleExclusion(article)"
+                  [disabled]="toggling().has(article.id)"
+                >
+                  @if (toggling().has(article.id)) {
+                    Saving…
+                  } @else {
+                    {{ article.excluded ? 'Include in sessions' : 'Exclude from sessions' }}
+                  }
+                </button>
               </div>
               @if (startErrors()[article.id]; as message) {
                 <p class="form-error" role="alert">{{ message }}</p>

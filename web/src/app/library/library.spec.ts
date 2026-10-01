@@ -20,6 +20,7 @@ function articleSummary(
     status,
     createdAt: '2026-09-30T10:00:00Z',
     questionCount: status === 'Ready' ? 5 : 0,
+    excluded: false,
     openTestId: null,
     lastCompletedTest: null,
     ...overrides,
@@ -160,7 +161,7 @@ describe('Library', () => {
     const link = row.querySelector('a.test-link');
     expect(text(link)).toBe('Continue test');
     expect(link?.getAttribute('href')).toBe(`/tests/${TEST_ID}`);
-    expect(row.querySelector('button')).toBeNull();
+    expect(row.querySelector('button.start-test')).toBeNull();
     httpTesting.expectNone('/api/articles/a1/tests');
   });
 
@@ -217,6 +218,101 @@ describe('Library', () => {
     expect(items).toHaveLength(1);
     expect(items[0].querySelector('a')?.getAttribute('href')).toBe('/articles/a2');
     expect(el().querySelector('[role="alert"]')).toBeNull();
+  });
+
+  const toggle = (row: Element) => row.querySelector<HTMLButtonElement>('button.toggle-exclusion');
+
+  it('offers "Exclude from sessions" for an included article, without the label', async () => {
+    const [row] = await load([articleSummary('a1', 'Ready')]);
+
+    expect(text(toggle(row))).toBe('Exclude from sessions');
+    expect(row.querySelector('.excluded')).toBeNull();
+  });
+
+  it('labels an excluded article and offers "Include in sessions", keeping the rest of the row', async () => {
+    const [row] = await load([articleSummary('a1', 'Ready', { excluded: true })]);
+
+    expect(text(row.querySelector('.excluded'))).toBe('Excluded from sessions');
+    expect(text(toggle(row))).toBe('Include in sessions');
+    expect(text(row.querySelector('.question-count'))).toBe('5 questions');
+    expect(text(row.querySelector('button.start-test'))).toBe('Start test');
+  });
+
+  it('shows no exclusion toggle for an article that is not Ready', async () => {
+    const [row] = await load([articleSummary('a1', 'Failed')]);
+
+    expect(toggle(row)).toBeNull();
+    expect(row.querySelector('.excluded')).toBeNull();
+  });
+
+  it('excludes the article from its row and updates that row without reloading the list', async () => {
+    const [first, second] = await load([articleSummary('a1', 'Ready'), articleSummary('a2', 'Ready')]);
+
+    toggle(first)?.click();
+    fixture.detectChanges();
+    // Only the clicked row waits for the save.
+    expect(toggle(first)?.disabled).toBe(true);
+    expect(text(toggle(first))).toBe('Saving…');
+    expect(toggle(second)?.disabled).toBe(false);
+
+    const put = httpTesting.expectOne('/api/articles/a1/exclusion');
+    expect(put.request.method).toBe('PUT');
+    expect(put.request.body).toEqual({ excluded: true });
+    put.flush(null, { status: 204, statusText: 'No Content' });
+    await fixture.whenStable();
+
+    httpTesting.expectNone('/api/articles');
+    const items = Array.from(el().querySelectorAll('.articles li'));
+    expect(items[0].querySelector('a')?.getAttribute('href')).toBe('/articles/a1');
+    expect(text(items[0].querySelector('.excluded'))).toBe('Excluded from sessions');
+    expect(text(toggle(items[0]))).toBe('Include in sessions');
+    expect(toggle(items[0])?.disabled).toBe(false);
+    expect(items[1].querySelector('.excluded')).toBeNull();
+  });
+
+  it('includes an excluded article again', async () => {
+    const [row] = await load([articleSummary('a1', 'Ready', { excluded: true })]);
+
+    toggle(row)?.click();
+    const put = httpTesting.expectOne('/api/articles/a1/exclusion');
+    expect(put.request.body).toEqual({ excluded: false });
+    put.flush(null, { status: 204, statusText: 'No Content' });
+    await fixture.whenStable();
+
+    const [updated] = Array.from(el().querySelectorAll('.articles li'));
+    expect(updated.querySelector('.excluded')).toBeNull();
+    expect(text(toggle(updated))).toBe('Exclude from sessions');
+  });
+
+  it.each([
+    [409, 'Conflict'],
+    [404, 'Not Found'],
+  ])('reloads the list when the exclusion change gets %d', async (status, statusText) => {
+    const [row] = await load([articleSummary('a1', 'Ready'), articleSummary('a2', 'Ready')]);
+
+    toggle(row)?.click();
+    httpTesting.expectOne('/api/articles/a1/exclusion').flush(null, { status, statusText });
+    httpTesting.expectOne('/api/articles').flush([articleSummary('a2', 'Ready', { excluded: true })]);
+    await fixture.whenStable();
+
+    const items = Array.from(el().querySelectorAll('.articles li'));
+    expect(items).toHaveLength(1);
+    expect(text(items[0].querySelector('.excluded'))).toBe('Excluded from sessions');
+    expect(el().querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('shows a failed exclusion change under its own row and gives the toggle back', async () => {
+    const [first, second] = await load([articleSummary('a1', 'Ready'), articleSummary('a2', 'Ready')]);
+
+    toggle(first)?.click();
+    httpTesting.expectOne('/api/articles/a1/exclusion').flush(null, { status: 500, statusText: 'Server Error' });
+    await fixture.whenStable();
+
+    expect(text(first.querySelector('[role="alert"]'))).toBe('Could not update the article. Try again.');
+    expect(second.querySelector('[role="alert"]')).toBeNull();
+    expect(toggle(first)?.disabled).toBe(false);
+    expect(text(toggle(first))).toBe('Exclude from sessions');
+    httpTesting.expectNone('/api/articles');
   });
 
   it('shows an error when the articles cannot be loaded', async () => {
@@ -321,6 +417,7 @@ describe('Library', () => {
       availableQuestions: 5,
       missingQuestions: 5,
       articlesAwaitingFirstTest: 1,
+      excludedArticles: 0,
     });
     await fixture.whenStable();
 

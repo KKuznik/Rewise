@@ -132,7 +132,7 @@ describe('startTestFailure', () => {
 });
 
 describe('startSessionFailure', () => {
-  const shortage = (articlesAwaitingFirstTest: number) =>
+  const shortage = (articlesAwaitingFirstTest: number, excludedArticles = 0) =>
     new HttpErrorResponse({
       status: 409,
       statusText: 'Conflict',
@@ -143,6 +143,7 @@ describe('startSessionFailure', () => {
         availableQuestions: 4,
         missingQuestions: 6,
         articlesAwaitingFirstTest,
+        excludedArticles,
       },
     });
 
@@ -163,6 +164,37 @@ describe('startSessionFailure', () => {
     expect(startSessionFailure(shortage(3))).toEqual({
       message:
         'A session needs 10 questions; you have 4 (6 missing). Finish the first test of 3 articles to add their questions.',
+    });
+  });
+
+  it('adds the excluded articles after the first-test sentence', () => {
+    expect(startSessionFailure(shortage(1, 2))).toEqual({
+      message:
+        'A session needs 10 questions; you have 4 (6 missing). Finish the first test of 1 article to add their questions. 2 articles excluded from sessions — include them to use their questions.',
+    });
+  });
+
+  it('adds one excluded article without articles waiting for their first test', () => {
+    expect(startSessionFailure(shortage(0, 1))).toEqual({
+      message:
+        'A session needs 10 questions; you have 4 (6 missing). 1 article excluded from sessions — include them to use their questions.',
+    });
+  });
+
+  it('asks for a reload on a 409 without excludedArticles, like one without the counters', () => {
+    const error = new HttpErrorResponse({
+      status: 409,
+      statusText: 'Conflict',
+      error: {
+        status: 409,
+        requiredQuestions: 10,
+        availableQuestions: 4,
+        missingQuestions: 6,
+        articlesAwaitingFirstTest: 1,
+      },
+    });
+    expect(startSessionFailure(error)).toEqual({
+      message: 'The session could not start right now. Reload the page and try again.',
     });
   });
 

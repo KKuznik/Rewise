@@ -71,6 +71,8 @@ interface SessionShortage {
   availableQuestions: number;
   missingQuestions: number;
   articlesAwaitingFirstTest: number;
+  /** Ready articles excluded from the draw (FR-006). */
+  excludedArticles: number;
 }
 
 const SHORTAGE_FIELDS: readonly (keyof SessionShortage)[] = [
@@ -78,9 +80,10 @@ const SHORTAGE_FIELDS: readonly (keyof SessionShortage)[] = [
   'availableQuestions',
   'missingQuestions',
   'articlesAwaitingFirstTest',
+  'excludedArticles',
 ];
 
-/** All four counters must be numbers: a partial body falls back to the generic 409 message, never to "undefined". */
+/** All five counters must be numbers: a partial body falls back to the generic 409 message, never to "undefined". */
 function isSessionShortage(body: unknown): body is SessionShortage {
   if (typeof body !== 'object' || body === null) {
     return false;
@@ -95,13 +98,20 @@ export function startSessionFailure(error: unknown): { message: string } {
     const body: unknown = error.error;
     if (isSessionShortage(body)) {
       const shortage = `A session needs ${body.requiredQuestions} questions; you have ${body.availableQuestions} (${body.missingQuestions} missing).`;
+      const sentences = [shortage];
       const awaiting = body.articlesAwaitingFirstTest;
-      return {
-        message:
-          awaiting > 0
-            ? `${shortage} Finish the first test of ${awaiting} ${awaiting === 1 ? 'article' : 'articles'} to add their questions.`
-            : shortage,
-      };
+      if (awaiting > 0) {
+        sentences.push(
+          `Finish the first test of ${awaiting} ${awaiting === 1 ? 'article' : 'articles'} to add their questions.`,
+        );
+      }
+      const excluded = body.excludedArticles;
+      if (excluded > 0) {
+        sentences.push(
+          `${excluded} ${excluded === 1 ? 'article' : 'articles'} excluded from sessions — include them to use their questions.`,
+        );
+      }
+      return { message: sentences.join(' ') };
     }
     return { message: 'The session could not start right now. Reload the page and try again.' };
   }

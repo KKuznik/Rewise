@@ -60,6 +60,14 @@
   font: inherit;
 }
 
+.article-practice .excluded {
+  padding: 0 0.4rem;
+  border: 1px solid #b26b00;
+  border-radius: 0.25rem;
+  color: #8a5300;
+  font-weight: 600;
+}
+
 .articles .form-error {
   margin: 0.25rem 0 0;
 }

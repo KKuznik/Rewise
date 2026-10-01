@@ -27,6 +27,8 @@ export interface ArticleSummary {
   createdAt: string;
   /** Zero until the status is Ready. */
   questionCount: number;
+  /** Left out of cross-library sessions (FR-006); its history stays. */
+  excluded: boolean;
   /** The article's one unfinished test (post-add or not): continue it instead of starting a new one. */
   openTestId: string | null;
   /** The latest completed test of any kind, the post-add one included. */
@@ -71,6 +73,20 @@ export function isFinalStatus(status: ArticleStatus): boolean {
   return status === 'Ready' || status === 'Failed';
 }
 
+/** What a failed exclusion change means for the page: the article is gone, the data is stale, or a message to show. */
+export type ExclusionFailure = 'not-found' | 'conflict' | { message: string };
+
+/** Maps an error of Articles.setExcluded: 404 (a missing or foreign article), 409 (not Ready, or a concurrent change) or anything else. */
+export function exclusionFailure(error: unknown): ExclusionFailure {
+  if (error instanceof HttpErrorResponse && error.status === 404) {
+    return 'not-found';
+  }
+  if (error instanceof HttpErrorResponse && error.status === 409) {
+    return 'conflict';
+  }
+  return { message: 'Could not update the article. Try again.' };
+}
+
 /** A 4xx answer (404, 401 after a failed refresh …) will not change by asking again. */
 function isClientError(error: unknown): boolean {
   return error instanceof HttpErrorResponse && error.status >= 400 && error.status < 500;
@@ -106,6 +122,16 @@ export class Articles {
   retry(id: string): Observable<void> {
     return this.http
       .post(`/api/articles/${encodeURIComponent(id)}/retry`, null)
+      .pipe(
+        timeout(API_TIMEOUT_MS),
+        map(() => undefined),
+      );
+  }
+
+  /** Excludes a Ready article from cross-library sessions, or includes it again (FR-006). */
+  setExcluded(id: string, excluded: boolean): Observable<void> {
+    return this.http
+      .put(`/api/articles/${encodeURIComponent(id)}/exclusion`, { excluded })
       .pipe(
         timeout(API_TIMEOUT_MS),
         map(() => undefined),

@@ -386,25 +386,25 @@ Migracja addytywna (nullowalna kolumna, bez domyślnej wartości), zgodna z regu
 
 #### Automated
 
-- [x] 2.1 Build bez ostrzeżeń: `dotnet build rewise.sln`
-- [x] 2.2 Testy przechodzą (Docker uruchomiony): `dotnet test rewise.sln`
+- [x] 2.1 Build bez ostrzeżeń: `dotnet build rewise.sln` — f04e35e
+- [x] 2.2 Testy przechodzą (Docker uruchomiony): `dotnet test rewise.sln` — f04e35e
 
 #### Manual
 
-- [x] 2.3 W Swaggerze albo przez `rewise.http`: `PUT …/exclusion` z `true` i `false` zmienia `excluded`, a dla artykułu nie-`Ready` zwraca 409
+- [x] 2.3 W Swaggerze albo przez `rewise.http`: `PUT …/exclusion` z `true` i `false` zmienia `excluded`, a dla artykułu nie-`Ready` zwraca 409 — f04e35e
 
 ### Phase 3: Frontend i dokumentacja
 
 #### Automated
 
-- [ ] 3.1 Testy frontendu przechodzą: `npm test -- --watch=false` (w `web/`)
-- [ ] 3.2 Lint bez błędów: `npm run lint` (w `web/`)
-- [ ] 3.3 Build frontendu: `npm run build` (w `web/`)
-- [ ] 3.4 Testy backendu nadal przechodzą: `dotnet test rewise.sln`
+- [x] 3.1 Testy frontendu przechodzą: `npm test -- --watch=false` (w `web/`)
+- [x] 3.2 Lint bez błędów: `npm run lint` (w `web/`)
+- [x] 3.3 Build frontendu: `npm run build` (w `web/`)
+- [x] 3.4 Testy backendu nadal przechodzą: `dotnet test rewise.sln`
 
 #### Manual
 
-- [ ] 3.5 W przeglądarce wyłączenie z listy pokazuje etykietę, wiersz zostaje na miejscu, „Include in sessions” przywraca stan
-- [ ] 3.6 Na `/articles/:id` przełącznik działa w obie strony, a stan zgadza się z listą
-- [ ] 3.7 Przy bibliotece tuż powyżej progu wyłączenie daje komunikat z podpowiedzią, a po przywróceniu sesja startuje
-- [ ] 3.8 Sesja rozpoczęta przed wyłączeniem artykułu daje się dokończyć
+- [x] 3.5 W przeglądarce wyłączenie z listy pokazuje etykietę, wiersz zostaje na miejscu, „Include in sessions” przywraca stan
+- [x] 3.6 Na `/articles/:id` przełącznik działa w obie strony, a stan zgadza się z listą
+- [x] 3.7 Przy bibliotece tuż powyżej progu wyłączenie daje komunikat z podpowiedzią, a po przywróceniu sesja startuje
+- [x] 3.8 Sesja rozpoczęta przed wyłączeniem artykułu daje się dokończyć
