@@ -11,10 +11,14 @@ public sealed record CreateArticleRequest(string? Title, string? Content);
 
 public sealed record ArticleCreatedResponse(Guid Id);
 
+// The desired state, not a toggle: repeating a request changes nothing. Nullable, so a missing field becomes a 400.
+public sealed record SetExclusionRequest(bool? Excluded);
+
 // A test of the article that has ended (CompletedAt is set), with its score; IsPostAdd marks the post-add test (FR-008).
 public sealed record CompletedTestSummary(
     Guid Id, DateTimeOffset CompletedAt, bool IsPostAdd, int CorrectCount, int IncorrectCount);
 
+// Excluded: the article is out of the cross-library draw (FR-006); always false before Ready.
 // OpenTestId is the article's one unfinished test, if any; LastCompletedTest is the latest completed test of any kind.
 public sealed record ArticleSummaryResponse(
     Guid Id,
@@ -22,14 +26,15 @@ public sealed record ArticleSummaryResponse(
     string Status,
     DateTimeOffset CreatedAt,
     int QuestionCount,
+    bool Excluded,
     Guid? OpenTestId,
     CompletedTestSummary? LastCompletedTest);
 
 // The article's post-add test (FR-008): CompletedAt is null while it is still in progress.
 public sealed record PostAddTestSummary(Guid Id, DateTimeOffset? CompletedAt, int CorrectCount, int IncorrectCount);
 
-// LastTest is the latest completed test that is not post-add (the post-add one is PostAddTest);
-// CompletedTestCount counts the post-add test too.
+// Excluded as on the list; LastTest is the latest completed test that is not post-add (the post-add one is
+// PostAddTest); CompletedTestCount counts the post-add test too.
 // No questions: the answer key leaves the server only through an answered test question (TestSessionEndpoints).
 public sealed record ArticleDetailsResponse(
     Guid Id,
@@ -39,12 +44,14 @@ public sealed record ArticleDetailsResponse(
     DateTimeOffset? GenerationStartedAt,
     string? Error,
     int QuestionCount,
+    bool Excluded,
     PostAddTestSummary? PostAddTest,
     Guid? OpenTestId,
     CompletedTestSummary? LastTest,
     int CompletedTestCount);
 
-// Adding a pasted article (FR-004), its generation progress and question count (FR-007), and a manual retry.
+// Adding a pasted article (FR-004), its generation progress and question count (FR-007), a manual retry, and
+// excluding a Ready article from the cross-library draw or including it again (FR-006).
 // Every query goes through the filtered DbSets, so a foreign article id reads as "not found" (FR-003).
 // Nothing here calls the model: an added or retried article waits as Queued for the generation worker.
 public static class ArticleEndpoints
@@ -57,6 +64,7 @@ public static class ArticleEndpoints
         articles.MapGet("", ListAsync);
         articles.MapGet("/{id:guid}", GetAsync);
         articles.MapPost("/{id:guid}/retry", RetryAsync);
+        articles.MapPut("/{id:guid}/exclusion", SetExclusionAsync);
 
         return api;
     }
@@ -137,6 +145,7 @@ public static class ArticleEndpoints
                 QuestionCount = a.GenerationStatus == GenerationStatus.Ready
                     ? db.Questions.Count(q => q.ArticleId == a.Id)
                     : 0,
+                Excluded = a.ExcludedFromDrawAt != null,
                 OpenTestId = db.TestSessions
                     .Where(s => s.ArticleId == a.Id && s.CompletedAt == null)
                     .Select(s => (Guid?)s.Id)
@@ -163,6 +172,7 @@ public static class ArticleEndpoints
                 a.GenerationStatus.ToString(),
                 a.CreatedAt,
                 a.QuestionCount,
+                a.Excluded,
                 a.OpenTestId,
                 a.LastCompletedTest))
             .ToList());
@@ -174,7 +184,16 @@ public static class ArticleEndpoints
         var article = await db.Articles
             .AsNoTracking()
             .Where(a => a.Id == id)
-            .Select(a => new { a.Id, a.Title, a.GenerationStatus, a.CreatedAt, a.GenerationStartedAt, a.GenerationError })
+            .Select(a => new
+            {
+                a.Id,
+                a.Title,
+                a.GenerationStatus,
+                a.CreatedAt,
+                a.GenerationStartedAt,
+                a.GenerationError,
+                Excluded = a.ExcludedFromDrawAt != null,
+            })
             .SingleOrDefaultAsync(cancellationToken);
 
         // Another account's article is filtered out, so it is indistinguishable from one that does not exist.
@@ -225,6 +244,7 @@ public static class ArticleEndpoints
             article.GenerationStartedAt,
             article.GenerationError,
             questionCount,
+            article.Excluded,
             postAddTest,
             openTestId,
             lastTest,
@@ -286,6 +306,64 @@ public static class ArticleEndpoints
         }
 
         return TypedResults.Accepted($"/api/articles/{article.Id}");
+    }
+
+    private static async Task<Results<NoContent, ValidationProblem, NotFound, ProblemHttpResult>> SetExclusionAsync(
+        Guid id,
+        SetExclusionRequest request,
+        RewiseDbContext db,
+        TimeProvider time,
+        CancellationToken cancellationToken)
+    {
+        if (request.Excluded is not { } excluded)
+        {
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["excluded"] = ["The excluded field is required."],
+            });
+        }
+
+        // Tracked and loaded through the filtered set: a foreign id reads as "not found", and the write goes
+        // through the SaveChanges barrier (no ExecuteUpdate, lessons.md).
+        var article = await db.Articles.SingleOrDefaultAsync(a => a.Id == id, cancellationToken);
+        if (article is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        // Ready only: before that the generation worker still writes the article, and a lost xmin race
+        // would make it drop its job.
+        if (article.GenerationStatus != GenerationStatus.Ready)
+        {
+            return TypedResults.Problem(
+                detail: $"Only an article with ready questions can be excluded or included; the article is {article.GenerationStatus}.",
+                statusCode: StatusCodes.Status409Conflict);
+        }
+
+        // Already in the desired state: nothing is written, so the date of the first exclusion stays.
+        if ((article.ExcludedFromDrawAt != null) == excluded)
+        {
+            return TypedResults.NoContent();
+        }
+
+        // Nothing is deleted either way: the questions and their answer history stay, and come back on inclusion.
+        var now = time.GetUtcNow();
+        article.ExcludedFromDrawAt = excluded ? now : null;
+        article.UpdatedAt = now;
+
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // A concurrent exclusion request changed the article since it was read: nothing is saved.
+            return TypedResults.Problem(
+                detail: "The article changed while updating; reload it and try again.",
+                statusCode: StatusCodes.Status409Conflict);
+        }
+
+        return TypedResults.NoContent();
     }
 
     // The article's completed tests, latest first; a tie on CompletedAt goes to the larger id, as on the list.

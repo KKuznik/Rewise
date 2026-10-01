@@ -373,25 +373,25 @@ Migracja addytywna (nullowalna kolumna, bez domyślnej wartości), zgodna z regu
 
 #### Automated
 
-- [x] 1.1 Build bez ostrzeżeń: `dotnet build rewise.sln`
-- [x] 1.2 Migracja stosuje się na lokalnej bazie: `dotnet ef database update`
-- [x] 1.3 Testy przechodzą (Docker uruchomiony): `dotnet test rewise.sln`
-- [x] 1.4 `BarrierGuardTests` przechodzi bez nowego znacznika `barrier-exception`
+- [x] 1.1 Build bez ostrzeżeń: `dotnet build rewise.sln` — ff829cb
+- [x] 1.2 Migracja stosuje się na lokalnej bazie: `dotnet ef database update` — ff829cb
+- [x] 1.3 Testy przechodzą (Docker uruchomiony): `dotnet test rewise.sln` — ff829cb
+- [x] 1.4 `BarrierGuardTests` przechodzi bez nowego znacznika `barrier-exception` — ff829cb
 
 #### Manual
 
-- [x] 1.5 W pgAdmin (albo `psql`) kolumna `articles.excluded_from_draw_at` istnieje, jest nullowalna, a istniejące artykuły mają `null`
+- [x] 1.5 W pgAdmin (albo `psql`) kolumna `articles.excluded_from_draw_at` istnieje, jest nullowalna, a istniejące artykuły mają `null` — ff829cb
 
 ### Phase 2: Endpoint przełącznika i pole w odpowiedziach
 
 #### Automated
 
-- [ ] 2.1 Build bez ostrzeżeń: `dotnet build rewise.sln`
-- [ ] 2.2 Testy przechodzą (Docker uruchomiony): `dotnet test rewise.sln`
+- [x] 2.1 Build bez ostrzeżeń: `dotnet build rewise.sln`
+- [x] 2.2 Testy przechodzą (Docker uruchomiony): `dotnet test rewise.sln`
 
 #### Manual
 
-- [ ] 2.3 W Swaggerze albo przez `rewise.http`: `PUT …/exclusion` z `true` i `false` zmienia `excluded`, a dla artykułu nie-`Ready` zwraca 409
+- [x] 2.3 W Swaggerze albo przez `rewise.http`: `PUT …/exclusion` z `true` i `false` zmienia `excluded`, a dla artykułu nie-`Ready` zwraca 409
 
 ### Phase 3: Frontend i dokumentacja
 

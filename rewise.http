@@ -73,8 +73,9 @@ Content-Type: application/json
 
 @articleId = {{addArticle.response.body.$.id}}
 
-# The caller's articles, newest first: 200 [{ id, title, status, createdAt, questionCount, openTestId,
-# lastCompletedTest }], no content. questionCount is 0 until Ready; openTestId is the one unfinished test
+# The caller's articles, newest first: 200 [{ id, title, status, createdAt, questionCount, excluded, openTestId,
+# lastCompletedTest }], no content. questionCount is 0 until Ready; excluded is true for an article out of the
+# cross-library draw (FR-006, false before Ready); openTestId is the one unfinished test
 # (post-add or not); lastCompletedTest { id, completedAt, isPostAdd, correctCount, incorrectCount } is the latest
 # completed test of any kind, the post-add one included.
 GET {{rewise_HostAddress}}/api/articles
@@ -83,7 +84,8 @@ Accept: application/json
 
 ###
 
-# Status and progress, questionCount (0 until Ready) and the postAddTest summary (null before the first test);
+# Status and progress, questionCount (0 until Ready), excluded (as in the list) and the postAddTest summary (null
+# before the first test);
 # openTestId (the unfinished test), lastTest (the latest completed test that is not post-add, same shape as
 # lastCompletedTest in the list) and completedTestCount (the post-add test included).
 # The questions themselves come only through a test. 404 for another account's (or a missing) id.
@@ -96,6 +98,31 @@ Accept: application/json
 # Requeues a Failed generation: 202; 409 in any other status; 429 over the daily limit; 404 for a foreign id.
 POST {{rewise_HostAddress}}/api/articles/{{articleId}}/retry
 Authorization: Bearer {{accessToken}}
+
+###
+
+# Excludes a Ready article from the cross-library draw (FR-006): 204 without a body, also when it already is
+# (the first exclusion date stays). Nothing is deleted: its questions, tests and answer history stay.
+# 400 ValidationProblem (key "excluded") without the field; 409 when the article is not Ready (or changed
+# meanwhile: reload); 404 for a foreign id.
+PUT {{rewise_HostAddress}}/api/articles/{{articleId}}/exclusion
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "excluded": true
+}
+
+###
+
+# Includes the article in the draw again, with its whole answer history: 204; same 400/409/404 as above.
+PUT {{rewise_HostAddress}}/api/articles/{{articleId}}/exclusion
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "excluded": false
+}
 
 ###
 
@@ -143,9 +170,10 @@ Accept: application/json
 
 # Starts a cross-library session (FR-009): 201 with Location /api/tests/{id} and the session state (articleId and
 # articleTitle null, isPostAdd false, Sessions:QuestionCount questions in random order); 200 with the unfinished
-# session when one exists (resume, whatever the pool). The pool is every question of a Ready article whose
-# post-add test is completed. Below the threshold: 409 ProblemDetails with requiredQuestions, availableQuestions,
-# missingQuestions and articlesAwaitingFirstTest. The session is then read and answered through /api/tests/{id}.
+# session when one exists (resume, whatever the pool). The pool is every question of a Ready article in the draw
+# (not excluded) whose post-add test is completed. Below the threshold: 409 ProblemDetails with requiredQuestions,
+# availableQuestions, missingQuestions, articlesAwaitingFirstTest (in the draw, first test not completed) and
+# excludedArticles (Ready articles excluded from the draw). The session is then read and answered through /api/tests/{id}.
 # @name startSession
 POST {{rewise_HostAddress}}/api/sessions
 Authorization: Bearer {{accessToken}}

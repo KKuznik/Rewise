@@ -74,6 +74,41 @@ public sealed class ArticleIsolationTests(ApiFactory api) : IClassFixture<ApiFac
     }
 
     [Fact]
+    public async Task Excluding_another_accounts_article_returns_404_and_its_list_does_not_reveal_the_state()
+    {
+        using var owner = await api.CreateCallerAsync();
+        using var other = await api.CreateCallerAsync();
+        var excludedAt = DateTimeOffset.UtcNow.AddDays(-1);
+        var excludedOfOwner = await api.SeedArticleAsync(owner.AccountId, GenerationStatus.Ready, questionPositions: [1, 2],
+            excludedFromDrawAt: excludedAt);
+        var includedOfOwner = await api.SeedArticleAsync(owner.AccountId, GenerationStatus.Ready, questionPositions: [1, 2]);
+        var ownOfOther = await api.SeedArticleAsync(other.AccountId, GenerationStatus.Ready, questionPositions: [1, 2]);
+
+        using var include = await other.Client.PutAsJsonAsync($"/api/articles/{excludedOfOwner}/exclusion", new { excluded = false });
+        using var exclude = await other.Client.PutAsJsonAsync($"/api/articles/{includedOfOwner}/exclusion", new { excluded = true });
+
+        Assert.Equal(HttpStatusCode.NotFound, include.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, exclude.StatusCode);
+        await using (var asOwner = api.CreateContext(owner.AccountId))
+        {
+            var stored = await asOwner.Articles.ToDictionaryAsync(a => a.Id, a => a.ExcludedFromDrawAt);
+            Assert.NotNull(stored[excludedOfOwner]);
+            Assert.Equal(excludedAt, stored[excludedOfOwner].GetValueOrDefault(), TimeSpan.FromMilliseconds(1));
+            Assert.Null(stored[includedOfOwner]);
+        }
+
+        using var response = await other.Client.GetAsync("/api/articles");
+        var json = await response.Content.ReadAsStringAsync();
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var list = JsonDocument.Parse(json);
+        var item = Assert.Single(list.RootElement.EnumerateArray());
+        Assert.Equal(ownOfOther, item.GetProperty("id").GetGuid());
+        Assert.False(item.GetProperty("excluded").GetBoolean());
+        Assert.DoesNotContain(excludedOfOwner.ToString(), json, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(includedOfOwner.ToString(), json, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public async Task Query_without_an_account_sees_nothing()
     {
         await AddArticleWithQuestionAsync(await CreateAccountAsync());

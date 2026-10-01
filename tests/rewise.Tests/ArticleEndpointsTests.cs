@@ -11,7 +11,8 @@ using Xunit;
 
 namespace rewise.Tests;
 
-// Pins the article endpoints over HTTP: add, list, details with progress, manual retry, the daily limit and FR-003.
+// Pins the article endpoints over HTTP: add, list, details with progress, manual retry, exclusion from the draw
+// (FR-006), the daily limit and FR-003.
 // There is no generation worker yet, so an added article stays Queued; other states are seeded through the barrier.
 public sealed class ArticleEndpointsTests(ApiFactory api) : IClassFixture<ApiFactory>
 {
@@ -516,11 +517,181 @@ public sealed class ArticleEndpointsTests(ApiFactory api) : IClassFixture<ApiFac
         Assert.Equal(Limits.DailyGenerationLimit, await db.GenerationRequests.CountAsync());
     }
 
+    [Fact]
+    public async Task Excluding_a_ready_article_returns_204_and_list_and_details_show_it_excluded()
+    {
+        using var caller = await CreateAccountAsync();
+        var article = await SeedArticleAsync(caller.AccountId, GenerationStatus.Ready, questionPositions: [1, 2, 3]);
+        var untouched = await SeedArticleAsync(caller.AccountId, GenerationStatus.Ready, questionPositions: [1, 2, 3]);
+
+        using (var before = await caller.Client.GetFromJsonAsync<JsonDocument>($"/api/articles/{article}"))
+        {
+            Assert.NotNull(before);
+            Assert.False(before.RootElement.GetProperty("excluded").GetBoolean());
+        }
+
+        using var response = await SetExclusionAsync(caller, article, excluded: true);
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Empty(await response.Content.ReadAsByteArrayAsync());
+        using var list = await caller.Client.GetFromJsonAsync<JsonDocument>("/api/articles");
+        using var details = await caller.Client.GetFromJsonAsync<JsonDocument>($"/api/articles/{article}");
+        Assert.NotNull(list);
+        Assert.NotNull(details);
+        Assert.True(Item(list, article).GetProperty("excluded").GetBoolean());
+        Assert.False(Item(list, untouched).GetProperty("excluded").GetBoolean());
+        Assert.True(details.RootElement.GetProperty("excluded").GetBoolean());
+        // Still Ready and still counted: exclusion only takes it out of the draw.
+        Assert.Equal("Ready", details.RootElement.GetProperty("status").GetString());
+        Assert.Equal(3, details.RootElement.GetProperty("questionCount").GetInt32());
+    }
+
+    [Fact]
+    public async Task Including_an_excluded_article_returns_204_and_clears_the_exclusion()
+    {
+        using var caller = await CreateAccountAsync();
+        var article = await api.SeedArticleAsync(caller.AccountId, GenerationStatus.Ready, questionPositions: [1, 2],
+            excludedFromDrawAt: DateTimeOffset.UtcNow.AddDays(-1));
+
+        using var response = await SetExclusionAsync(caller, article, excluded: false);
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        using var list = await caller.Client.GetFromJsonAsync<JsonDocument>("/api/articles");
+        using var details = await caller.Client.GetFromJsonAsync<JsonDocument>($"/api/articles/{article}");
+        Assert.NotNull(list);
+        Assert.NotNull(details);
+        Assert.False(Item(list, article).GetProperty("excluded").GetBoolean());
+        Assert.False(details.RootElement.GetProperty("excluded").GetBoolean());
+        await using var db = api.CreateContext(caller.AccountId);
+        Assert.Null((await db.Articles.SingleAsync(a => a.Id == article)).ExcludedFromDrawAt);
+    }
+
+    [Fact]
+    public async Task Excluding_an_excluded_article_again_returns_204_and_keeps_the_first_exclusion_date()
+    {
+        using var caller = await CreateAccountAsync();
+        var article = await SeedArticleAsync(caller.AccountId, GenerationStatus.Ready, questionPositions: [1, 2]);
+
+        using (var first = await SetExclusionAsync(caller, article, excluded: true))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, first.StatusCode);
+        }
+        var (firstAt, firstUpdatedAt) = await ReadExclusionAsync(caller, article);
+        Assert.NotNull(firstAt);
+
+        using var again = await SetExclusionAsync(caller, article, excluded: true);
+
+        Assert.Equal(HttpStatusCode.NoContent, again.StatusCode);
+        var (againAt, againUpdatedAt) = await ReadExclusionAsync(caller, article);
+        Assert.Equal(firstAt, againAt);
+        Assert.Equal(firstUpdatedAt, againUpdatedAt);
+    }
+
+    [Fact]
+    public async Task Exclusion_without_the_excluded_field_returns_400_and_changes_nothing()
+    {
+        using var caller = await CreateAccountAsync();
+        var article = await SeedArticleAsync(caller.AccountId, GenerationStatus.Ready, questionPositions: [1, 2]);
+
+        using var response = await caller.Client.PutAsJsonAsync($"/api/articles/{article}/exclusion", new { });
+
+        var errors = await ReadValidationErrorsAsync(response);
+        Assert.Contains("excluded", errors.Keys);
+        Assert.Null((await ReadExclusionAsync(caller, article)).ExcludedFromDrawAt);
+    }
+
+    [Theory]
+    [InlineData(GenerationStatus.Queued)]
+    [InlineData(GenerationStatus.Generating)]
+    [InlineData(GenerationStatus.Failed)]
+    public async Task Exclusion_of_an_article_that_is_not_ready_returns_409_and_changes_nothing(GenerationStatus status)
+    {
+        using var caller = await CreateAccountAsync();
+        var article = await SeedArticleAsync(caller.AccountId, status);
+        var before = await ReadExclusionAsync(caller, article);
+
+        using var response = await SetExclusionAsync(caller, article, excluded: true);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<ProblemDetails>();
+        Assert.NotNull(problem);
+        Assert.Contains(status.ToString(), problem.Detail);
+        Assert.Equal(before, await ReadExclusionAsync(caller, article));
+        Assert.Null(before.ExcludedFromDrawAt);
+        await using var db = api.CreateContext(caller.AccountId);
+        Assert.Equal(status, (await db.Articles.SingleAsync(a => a.Id == article)).GenerationStatus);
+    }
+
+    [Fact]
+    public async Task Exclusion_of_a_missing_article_returns_404()
+    {
+        using var caller = await CreateAccountAsync();
+
+        using var response = await SetExclusionAsync(caller, Guid.NewGuid(), excluded: true);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Exclusion_deletes_no_question_test_or_answer_of_the_article()
+    {
+        using var caller = await CreateAccountAsync();
+        var article = await SeedArticleAsync(caller.AccountId, GenerationStatus.Ready, questionPositions: [1, 2, 3]);
+        var start = DateTimeOffset.UtcNow.AddHours(-2);
+        await SeedTestAsync(caller, article, isPostAdd: true, start, start.AddMinutes(5), correct: 2, incorrect: 1);
+        await SeedTestAsync(caller, article, isPostAdd: false, start.AddHours(1), start.AddHours(1).AddMinutes(5), correct: 1, incorrect: 2);
+        var before = await CountHistoryAsync(caller, article);
+
+        using (var excluded = await SetExclusionAsync(caller, article, excluded: true))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, excluded.StatusCode);
+        }
+        Assert.Equal(before, await CountHistoryAsync(caller, article));
+
+        using (var included = await SetExclusionAsync(caller, article, excluded: false))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, included.StatusCode);
+        }
+        Assert.Equal(before, await CountHistoryAsync(caller, article));
+        Assert.Equal((3, 2, 6), before);
+    }
+
+    [Fact]
+    public async Task Excluding_through_the_api_takes_the_article_out_of_the_session_pool_and_including_brings_it_back()
+    {
+        using var caller = await CreateAccountAsync();
+        // Two articles of 5 questions with a completed post-add test: the pool is exactly Sessions:QuestionCount (10).
+        var excludedLater = await SeedQualifyingArticleAsync(caller);
+        await SeedQualifyingArticleAsync(caller);
+
+        using (var excluded = await SetExclusionAsync(caller, excludedLater, excluded: true))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, excluded.StatusCode);
+        }
+        using (var below = await caller.Client.PostAsync("/api/sessions", content: null))
+        {
+            Assert.Equal(HttpStatusCode.Conflict, below.StatusCode);
+            using var problem = await below.Content.ReadFromJsonAsync<JsonDocument>();
+            Assert.NotNull(problem);
+            Assert.Equal(5, problem.RootElement.GetProperty("availableQuestions").GetInt32());
+            Assert.Equal(1, problem.RootElement.GetProperty("excludedArticles").GetInt32());
+        }
+
+        using (var included = await SetExclusionAsync(caller, excludedLater, excluded: false))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, included.StatusCode);
+        }
+        using var started = await caller.Client.PostAsync("/api/sessions", content: null);
+
+        Assert.Equal(HttpStatusCode.Created, started.StatusCode);
+    }
+
     [Theory]
     [InlineData("POST", "/api/articles")]
     [InlineData("GET", "/api/articles")]
     [InlineData("GET", "/api/articles/00000000-0000-0000-0000-000000000001")]
     [InlineData("POST", "/api/articles/00000000-0000-0000-0000-000000000001/retry")]
+    [InlineData("PUT", "/api/articles/00000000-0000-0000-0000-000000000001/exclusion")]
     public async Task Article_endpoints_without_a_token_return_401(string method, string path)
     {
         using var client = api.CreateClient();
@@ -528,6 +699,10 @@ public sealed class ArticleEndpointsTests(ApiFactory api) : IClassFixture<ApiFac
         if (method == "POST")
         {
             request.Content = JsonContent.Create(new { content = Content(Limits.MinContentLength) });
+        }
+        else if (method == "PUT")
+        {
+            request.Content = JsonContent.Create(new { excluded = true });
         }
 
         using var response = await client.SendAsync(request);
@@ -556,6 +731,35 @@ public sealed class ArticleEndpointsTests(ApiFactory api) : IClassFixture<ApiFac
     private Task<Guid> SeedTestAsync(
         Caller caller, Guid articleId, bool isPostAdd, DateTimeOffset startedAt, DateTimeOffset? completedAt, int correct, int incorrect) =>
         api.SeedTestSessionAsync(caller.AccountId, articleId, isPostAdd, startedAt, completedAt, correct, incorrect);
+
+    private static Task<HttpResponseMessage> SetExclusionAsync(Caller caller, Guid articleId, bool excluded) =>
+        caller.Client.PutAsJsonAsync($"/api/articles/{articleId}/exclusion", new { excluded });
+
+    // The stored exclusion date and last update, read through the barrier as the owner.
+    private async Task<(DateTimeOffset? ExcludedFromDrawAt, DateTimeOffset UpdatedAt)> ReadExclusionAsync(Caller caller, Guid articleId)
+    {
+        await using var db = api.CreateContext(caller.AccountId);
+        var article = await db.Articles.AsNoTracking().SingleAsync(a => a.Id == articleId);
+        return (article.ExcludedFromDrawAt, article.UpdatedAt);
+    }
+
+    private async Task<(int Questions, int Tests, int Answers)> CountHistoryAsync(Caller caller, Guid articleId)
+    {
+        await using var db = api.CreateContext(caller.AccountId);
+        return (
+            await db.Questions.CountAsync(q => q.ArticleId == articleId),
+            await db.TestSessions.CountAsync(s => s.ArticleId == articleId),
+            await db.Answers.CountAsync(a => db.TestSessions.Any(s => s.Id == a.TestSessionId && s.ArticleId == articleId)));
+    }
+
+    // A Ready article with 5 questions and a completed post-add test: the article is in the session pool.
+    private async Task<Guid> SeedQualifyingArticleAsync(Caller caller)
+    {
+        var article = await SeedArticleAsync(caller.AccountId, GenerationStatus.Ready, questionPositions: [1, 2, 3, 4, 5]);
+        var at = DateTimeOffset.UtcNow;
+        await SeedTestAsync(caller, article, isPostAdd: true, at, at, correct: 5, incorrect: 0);
+        return article;
+    }
 
     private static JsonElement Item(JsonDocument list, Guid articleId) =>
         list.RootElement.EnumerateArray().Single(i => i.GetProperty("id").GetGuid() == articleId);
