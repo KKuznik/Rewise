@@ -270,6 +270,26 @@ describe('Library', () => {
     expect(items[1].querySelector('.excluded')).toBeNull();
   });
 
+  it('asks for the list again when a reload was in flight during the exclusion change', async () => {
+    const [first, second] = await load([articleSummary('a1', 'Ready'), articleSummary('a2', 'Ready')]);
+
+    // A reload starts (another row's test is gone) and is still unanswered when the exclusion is saved.
+    second.querySelector<HTMLButtonElement>('button.start-test')?.click();
+    httpTesting.expectOne('/api/articles/a2/tests').flush(null, { status: 404, statusText: 'Not Found' });
+    toggle(first)?.click();
+    httpTesting.expectOne('/api/articles/a1/exclusion').flush(null, { status: 204, statusText: 'No Content' });
+
+    // The older reload may have read the list before the change: it is cancelled and asked again.
+    const [stale, fresh] = httpTesting.match('/api/articles');
+    expect(stale.cancelled).toBe(true);
+    fresh.flush([articleSummary('a1', 'Ready', { excluded: true })]);
+    await fixture.whenStable();
+
+    const items = Array.from(el().querySelectorAll('.articles li'));
+    expect(items).toHaveLength(1);
+    expect(text(items[0].querySelector('.excluded'))).toBe('Excluded from sessions');
+  });
+
   it('includes an excluded article again', async () => {
     const [row] = await load([articleSummary('a1', 'Ready', { excluded: true })]);
 

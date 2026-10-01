@@ -238,6 +238,9 @@ describe('Article', () => {
     expect(put.request.body).toEqual({ excluded: true });
     put.flush(null, { status: 204, statusText: 'No Content' });
     await fixture.whenStable();
+    // Shown before the article is read again: a quick second click undoes the change instead of repeating it.
+    expect(text(toggle())).toBe('Include in sessions');
+    expect(toggle()?.disabled).toBe(false);
 
     await answer({ ...readyArticle, excluded: true });
     expect(text(toggle())).toBe('Include in sessions');

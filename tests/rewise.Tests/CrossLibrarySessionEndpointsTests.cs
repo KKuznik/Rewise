@@ -549,7 +549,7 @@ public sealed class CrossLibrarySessionEndpointsTests(ApiFactory api) : IClassFi
     }
 
     // Excludes the article from the draw as its owner, through a tracked entity and SaveChanges (lessons.md);
-    // the exclusion endpoint comes in a later phase of S-07.
+    // the pool rule is checked here on seeded state, the PUT …/exclusion endpoint in ArticleEndpointsTests.
     private async Task ExcludeAsync(Caller caller, Guid articleId)
     {
         await using var db = api.CreateContext(caller.AccountId);

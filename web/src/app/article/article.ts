@@ -132,6 +132,8 @@ export class Article implements OnInit {
       .subscribe({
         next: () => {
           this.togglingExclusion.set(false);
+          // Shown at once, so the button never offers the old state while the article is read again.
+          this.article.set({ ...current, excluded: !current.excluded });
           this.watch();
         },
         error: (error: unknown) => {

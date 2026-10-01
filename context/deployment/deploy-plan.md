@@ -306,6 +306,10 @@ i `test_sessions`, czyli całą historię odpowiedzi z `is_post_add` — `dotnet
 database update <wcześniejsza-migracja>` na Neonie tylko po zrobieniu brancha
 lub backupu, jako operacja człowieka.
 
+Cofnięcie poniżej `AddArticleDrawExclusion` (od S-07) usuwa kolumnę
+`excluded_from_draw_at`: historia odpowiedzi zostaje, ale wszystkie wyłączone
+artykuły po cichu wracają do losowania sesji przekrojowej (FR-006).
+
 ## Rejestr wdrożeń
 
 | Data | Rewizja | Obraz | Uwagi |

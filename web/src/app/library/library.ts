@@ -3,7 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
-import { timeout } from 'rxjs';
+import { Subscription, timeout } from 'rxjs';
 
 import { ArticleStatus, ArticleSummary, Articles, exclusionFailure } from '../articles/articles';
 import { API_TIMEOUT_MS, Auth } from '../auth/auth';
@@ -33,6 +33,8 @@ export class Library implements OnInit {
   private readonly tests = inject(Tests);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  /** The list request in flight, if any. */
+  private listing: Subscription | null = null;
 
   protected readonly email = signal<string | null>(null);
   protected readonly loadFailed = signal(false);
@@ -129,6 +131,10 @@ export class Library implements OnInit {
           this.articleList.update((list) =>
             list === null ? list : list.map((row) => (row.id === article.id ? { ...row, excluded } : row)),
           );
+          if (this.listing !== null && !this.listing.closed) {
+            // A reload in flight may have read the list before this change: ask again, after it.
+            this.loadArticles();
+          }
         },
         error: (error: unknown) => {
           this.setToggling(article.id, false);
@@ -149,9 +155,11 @@ export class Library implements OnInit {
     this.auth.logout().subscribe(() => void this.router.navigateByUrl('/login'));
   }
 
+  /** One list request at a time: a newer reload cancels the older one, so a stale answer never lands last. */
   private loadArticles(): void {
+    this.listing?.unsubscribe();
     this.articlesFailed.set(false);
-    this.articles.list().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.listing = this.articles.list().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (articles) => this.articleList.set(articles),
       error: () => this.articlesFailed.set(true),
     });
