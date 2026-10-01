@@ -1,0 +1,10 @@
+<label class="theme-toggle">
+  <span class="visually-hidden">Theme</span>
+  <select (change)="onChange($event)">
+    @for (option of options; track option.value) {
+      <option [value]="option.value" [selected]="option.value === theme.choice()">
+        {{ option.label }}
+      </option>
+    }
+  </select>
+</label>

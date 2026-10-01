@@ -23,8 +23,16 @@
 }
 
 .options .option {
+  justify-content: flex-start;
+  flex-wrap: wrap;
   text-align: left;
   width: 100%;
+}
+
+/* An answered question disables its options; the result they show must stay fully legible. */
+.options .option:disabled {
+  opacity: 1;
+  cursor: default;
 }
 
 .options .option.selected {

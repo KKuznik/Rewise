@@ -66,6 +66,12 @@ updated_at: 2026-09-28
 >     logowania jako ochronie.
 >   - **Refresh token nie jest rotowany** (ważny 14 dni, unieważnia go dopiero logout) — skrócić
 >     `RefreshTokenExpiration` albo przyjąć świadomie, skoro token leży w `localStorage`.
+> - **Skrypt motywu a CSP (od main-page-ui, 2026-10-01):** `web/src/index.html` ma inline `<script>`, który
+>   ustawia `data-theme` na `<html>` przed załadowaniem bundla (klucz `rewise.theme`). Dziś nie ma CSP;
+>   jeśli F-01 doda ją na Static Web Apps (`globalHeaders` w `staticwebapp.config.json`), `script-src`
+>   musi dopuścić ten skrypt hashem `sha256-…` (przeliczyć po każdej zmianie skryptu) albo build musi
+>   wstawiać go przez Angular `security.autoCsp`. Bez tego skrypt zostanie zablokowany, a strona przy
+>   każdym wejściu mignie jasnym motywem u osób, które wybrały ciemny.
 >
 > Źródło decyzji: `context/foundation/infrastructure.md`, sekcja „Aktualizacja 2026-09-28”.
 

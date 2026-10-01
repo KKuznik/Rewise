@@ -52,3 +52,10 @@ Foregroundy dobrane do czytelności tekstu na pełnym kolorze: prawie biały na 
 | `--space-1` … `--space-8` | `0.25rem` … `2rem`, krok `0.25rem` |
 | `--font-sans` | `'Geist Variable', system-ui, sans-serif` (`@fontsource-variable/geist`, serwowany z buildu) |
 | `--text-sm` / `--text-base` / `--text-lg` / `--text-xl` | `0.875rem` / `1rem` / `1.125rem` / `1.25rem` |
+
+## Odstępstwa od presetu (impl-review F3, 2026-10-01)
+
+| Co | Preset | Teraz | Powód |
+| --- | --- | --- | --- |
+| `--ring` (jasny) | `oklch(0.708 0 0)` | `oklch(0.556 0 0)` | 2.6:1 na białym → 4.7:1; WCAG 1.4.11 wymaga 3:1 dla wskaźnika focusu. Ciemny bez zmian (`0.556`). |
+| `.badge-muted` tło | `--muted` | `--background` | `--muted-foreground` na `--muted` dawało ok. 4.3:1 przy 14px; na `--background` 4.73:1 (jasny), 7.63:1 (ciemny). |

@@ -42,7 +42,8 @@
   --destructive: light-dark(oklch(0.577 0.245 27.325), oklch(0.704 0.191 22.216));
   --border: light-dark(oklch(0.922 0 0), oklch(1 0 0 / 10%));
   --input: light-dark(oklch(0.922 0 0), oklch(1 0 0 / 15%));
-  --ring: light-dark(oklch(0.708 0 0), oklch(0.556 0 0));
+  /* Light ring darkened from the preset 0.708 (2.6:1) to 0.556 for 3:1 focus contrast — tokens.md. */
+  --ring: light-dark(oklch(0.556 0 0), oklch(0.556 0 0));
 
   --success: light-dark(oklch(0.527 0.154 150.069), oklch(0.723 0.219 149.579));
   --success-foreground: light-dark(oklch(0.985 0 0), oklch(0.145 0 0));
@@ -212,7 +213,7 @@ select:focus-visible {
 
 .badge-muted {
   border-color: var(--border);
-  background: var(--muted);
+  background: var(--background);
   color: var(--muted-foreground);
 }
 

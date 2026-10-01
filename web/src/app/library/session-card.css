@@ -1,0 +1,20 @@
+.session-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-4);
+}
+
+.session-text {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+
+.session-text h3 {
+  margin: 0 0 var(--space-1);
+}
+
+.session-card .form-error {
+  flex-basis: 100%;
+}

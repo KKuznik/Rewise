@@ -19,9 +19,14 @@ describe('App', () => {
   });
 
   afterEach(() => {
-    httpTesting.verify();
     vi.restoreAllMocks();
     localStorage.clear();
+    // A throwing verify() would also skip TestBed's own reset and fail every later spec in this file.
+    try {
+      httpTesting.verify();
+    } finally {
+      TestBed.resetTestingModule();
+    }
   });
 
   function statusText(element: HTMLElement): string | undefined {

@@ -10,24 +10,8 @@ interface ThemeOption {
 /** Light / Dark / System picker for the shell header. */
 @Component({
   selector: 'app-theme-toggle',
-  template: `
-    <label class="theme-toggle">
-      <span class="visually-hidden">Theme</span>
-      <select (change)="onChange($event)">
-        @for (option of options; track option.value) {
-          <option [value]="option.value" [selected]="option.value === theme.choice()">
-            {{ option.label }}
-          </option>
-        }
-      </select>
-    </label>
-  `,
-  styles: `
-    .theme-toggle select {
-      font-size: var(--text-sm);
-      padding: var(--space-1) var(--space-2);
-    }
-  `,
+  templateUrl: './theme-toggle.html',
+  styleUrl: './theme-toggle.css',
 })
 export class ThemeToggle {
   protected readonly theme = inject(Theme);
