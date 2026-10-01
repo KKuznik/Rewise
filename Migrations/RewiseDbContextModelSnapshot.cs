@@ -258,6 +258,10 @@ namespace rewise.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<DateTimeOffset?>("ExcludedFromDrawAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("excluded_from_draw_at");
+
                     b.Property<int>("GenerationAttempts")
                         .HasColumnType("integer")
                         .HasColumnName("generation_attempts");

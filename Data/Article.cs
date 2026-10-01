@@ -23,6 +23,10 @@ public sealed class Article : IAccountOwned
     // An error category, never a raw model response or exception message.
     public string? GenerationError { get; set; }
 
+    // When the article was excluded from the cross-library draw (FR-006); null means it is in the draw.
+    // Excluding deletes nothing: its questions and answer history stay and feed the draw again once it is included.
+    public DateTimeOffset? ExcludedFromDrawAt { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 
     public DateTimeOffset UpdatedAt { get; set; }

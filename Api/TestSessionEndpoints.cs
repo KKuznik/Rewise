@@ -159,18 +159,25 @@ public static class TestSessionEndpoints
 
         var required = options.Value.QuestionCount;
 
-        // The pool (Ready articles with a completed post-add test) with each question's counted history: answers
-        // from post-add tests are left out of the signal (FR-008, FR-011). The same query sets the threshold count.
+        // The pool (Ready articles in the draw with a completed post-add test) with each question's counted history:
+        // answers from post-add tests are left out of the signal (FR-008, FR-011). The same query sets the threshold count.
         var pool = await SessionPool.LoadAsync(db, cancellationToken);
         if (pool.Count < required)
         {
-            // Ready articles still waiting for a completed first test: finishing it is how the pool grows.
+            // Ready articles in the draw still waiting for a completed first test: finishing it is how the pool grows.
+            // The pool's article predicate without the post-add condition; an excluded article would not grow it.
             var awaitingFirstTest = await db.Articles
                 .AsNoTracking()
                 .CountAsync(a =>
                     a.GenerationStatus == GenerationStatus.Ready &&
+                    a.ExcludedFromDrawAt == null &&
                     !db.TestSessions.Any(s => s.ArticleId == a.Id && s.IsPostAdd && s.CompletedAt != null),
                     cancellationToken);
+            // Ready articles excluded from the draw (FR-006), with or without a first test: including them is the
+            // other way the pool grows.
+            var excludedArticles = await db.Articles
+                .AsNoTracking()
+                .CountAsync(a => a.GenerationStatus == GenerationStatus.Ready && a.ExcludedFromDrawAt != null, cancellationToken);
             var missing = required - pool.Count;
             return TypedResults.Problem(
                 detail: $"A session needs {required} questions; the library has {pool.Count} ({missing} missing).",
@@ -181,6 +188,7 @@ public static class TestSessionEndpoints
                     ["availableQuestions"] = pool.Count,
                     ["missingQuestions"] = missing,
                     ["articlesAwaitingFirstTest"] = awaitingFirstTest,
+                    ["excludedArticles"] = excludedArticles,
                 });
         }
 

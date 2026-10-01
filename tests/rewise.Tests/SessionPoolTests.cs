@@ -6,7 +6,8 @@ using Xunit;
 namespace rewise.Tests;
 
 // Pins the pool + history query behind the cross-library session (FR-011): only counted answers (is_post_add = false)
-// feed a candidate, the pool predicate is the S-05 one, and another account's history never shows up (FR-003).
+// feed a candidate, the pool predicate is the S-05 one plus the S-07 exclusion (FR-006), and another account's history
+// never shows up (FR-003).
 // A dropped post-add filter does not throw, it silently skews the signal, so each part of it has a named test.
 public sealed class SessionPoolTests(ApiFactory api) : IClassFixture<ApiFactory>
 {
@@ -128,6 +129,55 @@ public sealed class SessionPoolTests(ApiFactory api) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Questions_of_an_excluded_article_are_not_candidates()
+    {
+        var account = await CreateAccountAsync();
+        var included = await api.SeedArticleAsync(account, GenerationStatus.Ready, questionPositions: [1, 2, 3, 4, 5]);
+        await api.SeedAnswersAsync(account, included, isPostAdd: true, T0, new Dictionary<int, bool>());
+        // Ready with a completed post-add test, so only the exclusion keeps it out.
+        var excluded = await api.SeedArticleAsync(
+            account, GenerationStatus.Ready, questionPositions: [1, 2, 3, 4, 5], excludedFromDrawAt: T0.AddDays(1));
+        await api.SeedAnswersAsync(account, excluded, isPostAdd: true, T0, new Dictionary<int, bool>());
+
+        var candidates = await LoadAsync(account);
+
+        var expected = (await QuestionIdsByPositionAsync(account, included)).Values.Order();
+        Assert.Equal(expected, candidates.Select(c => c.QuestionId).Order());
+    }
+
+    [Fact]
+    public async Task Including_an_excluded_article_brings_its_questions_back_with_the_same_history()
+    {
+        var account = await CreateAccountAsync();
+        var article = await api.SeedArticleAsync(account, GenerationStatus.Ready, questionPositions: [1, 2, 3, 4, 5]);
+        var questions = await QuestionIdsByPositionAsync(account, article);
+        await api.SeedAnswersAsync(account, article, isPostAdd: true, T0, AllWrong(1, 2, 3, 4, 5));
+        await api.SeedAnswersAsync(account, article, isPostAdd: false, T0.AddDays(1),
+            new Dictionary<int, bool> { [1] = false, [2] = true });
+        await api.SeedAnswersAsync(account, article, isPostAdd: false, T0.AddDays(2),
+            new Dictionary<int, bool> { [1] = true, [2] = false });
+        var before = (await LoadAsync(account)).OrderBy(c => c.QuestionId).ToList();
+
+        await SetExcludedFromDrawAtAsync(account, article, T0.AddDays(3));
+        Assert.Empty(await LoadAsync(account));
+
+        await SetExcludedFromDrawAtAsync(account, article, null);
+        var after = (await LoadAsync(account)).OrderBy(c => c.QuestionId).ToList();
+
+        Assert.Equal(before, after);
+        var first = after.Single(c => c.QuestionId == questions[1]);
+        Assert.Equal(2, first.CountedAnswers);
+        Assert.Equal(1, first.CountedIncorrect);
+        Assert.Equal(T0.AddDays(2), first.LastAnsweredAt);
+        Assert.False(first.LastAnswerIncorrect);
+        var second = after.Single(c => c.QuestionId == questions[2]);
+        Assert.Equal(2, second.CountedAnswers);
+        Assert.Equal(1, second.CountedIncorrect);
+        Assert.Equal(T0.AddDays(2), second.LastAnsweredAt);
+        Assert.True(second.LastAnswerIncorrect);
+    }
+
+    [Fact]
     public async Task Another_accounts_history_does_not_change_the_candidates()
     {
         var owner = await CreateAccountAsync();
@@ -156,6 +206,15 @@ public sealed class SessionPoolTests(ApiFactory api) : IClassFixture<ApiFactory>
     {
         await using var db = api.CreateContext(accountId);
         return await SessionPool.LoadAsync(db, CancellationToken.None);
+    }
+
+    // As the owner, through a tracked entity and SaveChanges, so the write barrier applies (lessons.md).
+    private async Task SetExcludedFromDrawAtAsync(Guid accountId, Guid articleId, DateTimeOffset? excludedFromDrawAt)
+    {
+        await using var db = api.CreateContext(accountId);
+        var article = await db.Articles.SingleAsync(a => a.Id == articleId);
+        article.ExcludedFromDrawAt = excludedFromDrawAt;
+        await db.SaveChangesAsync();
     }
 
     private async Task<Dictionary<int, Guid>> QuestionIdsByPositionAsync(Guid accountId, Guid articleId)

@@ -140,9 +140,10 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     }
 
     // An article in a given state, written as its owner, as the generation worker does.
-    // Question at position p has CorrectOptionIndex p % 4.
+    // Question at position p has CorrectOptionIndex p % 4. A non-null `excludedFromDrawAt` seeds it excluded (FR-006).
     public async Task<Guid> SeedArticleAsync(
-        Guid accountId, GenerationStatus status, DateTimeOffset? createdAt = null, int[]? questionPositions = null)
+        Guid accountId, GenerationStatus status, DateTimeOffset? createdAt = null, int[]? questionPositions = null,
+        DateTimeOffset? excludedFromDrawAt = null)
     {
         var at = createdAt ?? DateTimeOffset.UtcNow;
         await using var db = CreateContext(accountId);
@@ -154,6 +155,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             GenerationAttempts = status == GenerationStatus.Failed ? 2 : 0,
             GenerationStartedAt = status == GenerationStatus.Queued ? null : at,
             GenerationError = status == GenerationStatus.Failed ? "Transient" : null,
+            ExcludedFromDrawAt = excludedFromDrawAt,
             CreatedAt = at,
             UpdatedAt = at,
         };

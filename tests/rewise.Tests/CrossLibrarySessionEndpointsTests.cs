@@ -13,8 +13,8 @@ using Xunit;
 
 namespace rewise.Tests;
 
-// Pins the cross-library session over HTTP (FR-009): the pool (Ready articles with a completed post-add test),
-// the threshold with its counters, start, resume and the start race, answers that are never post-add, and FR-003.
+// Pins the cross-library session over HTTP (FR-009): the pool (Ready articles in the draw with a completed post-add
+// test, FR-006), the threshold with its counters, start, resume and the start race, answers that are never post-add, and FR-003.
 // Sessions:QuestionCount is the default 10; every seeded article has 5 questions.
 public sealed class CrossLibrarySessionEndpointsTests(ApiFactory api) : IClassFixture<ApiFactory>
 {
@@ -34,6 +34,7 @@ public sealed class CrossLibrarySessionEndpointsTests(ApiFactory api) : IClassFi
         Assert.Equal(5, counters.Available);
         Assert.Equal(5, counters.Missing);
         Assert.Equal(0, counters.AwaitingFirstTest);
+        Assert.Equal(0, counters.Excluded);
 
         await using var db = api.CreateContext(caller.AccountId);
         Assert.False(await db.TestSessions.AnyAsync(s => s.ArticleId == null));
@@ -64,6 +65,99 @@ public sealed class CrossLibrarySessionEndpointsTests(ApiFactory api) : IClassFi
         Assert.Equal(5, counters.Available);
         Assert.Equal(5, counters.Missing);
         Assert.Equal(2, counters.AwaitingFirstTest);
+    }
+
+    [Fact]
+    public async Task Excluded_articles_leave_the_pool_and_are_counted_in_the_409()
+    {
+        using var caller = await api.CreateCallerAsync();
+        await SeedQualifyingArticleAsync(caller);
+        // With these two in the draw the pool would hold 15 questions and a session would start.
+        await ExcludeAsync(caller, await SeedQualifyingArticleAsync(caller));
+        await ExcludeAsync(caller, await SeedQualifyingArticleAsync(caller));
+
+        using var response = await StartSessionAsync(caller);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        var counters = await ReadCountersAsync(response);
+        Assert.Equal(SessionSize, counters.Required);
+        Assert.Equal(5, counters.Available);
+        Assert.Equal(5, counters.Missing);
+        Assert.Equal(0, counters.AwaitingFirstTest);
+        Assert.Equal(2, counters.Excluded);
+    }
+
+    [Fact]
+    public async Task An_excluded_article_without_a_first_test_counts_as_excluded_not_as_awaiting()
+    {
+        using var caller = await api.CreateCallerAsync();
+        await SeedQualifyingArticleAsync(caller);
+        // Ready, never tested, in the draw: finishing its first test grows the pool.
+        await api.SeedArticleAsync(caller.AccountId, GenerationStatus.Ready, questionPositions: [1, 2, 3, 4, 5]);
+        // Ready, never tested, excluded: its first test would not grow the pool.
+        await api.SeedArticleAsync(caller.AccountId, GenerationStatus.Ready, questionPositions: [1, 2, 3, 4, 5],
+            excludedFromDrawAt: DateTimeOffset.UtcNow);
+
+        using var response = await StartSessionAsync(caller);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        var counters = await ReadCountersAsync(response);
+        Assert.Equal(5, counters.Available);
+        Assert.Equal(1, counters.AwaitingFirstTest);
+        Assert.Equal(1, counters.Excluded);
+    }
+
+    [Fact]
+    public async Task A_new_session_holds_no_question_of_an_excluded_article()
+    {
+        using var caller = await api.CreateCallerAsync();
+        var included = new[]
+        {
+            await SeedQualifyingArticleAsync(caller),
+            await SeedQualifyingArticleAsync(caller),
+            await SeedQualifyingArticleAsync(caller),
+        };
+        var excluded = await SeedQualifyingArticleAsync(caller);
+        await ExcludeAsync(caller, excluded);
+
+        using var response = await StartSessionAsync(caller);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var ids = (await ReadTestAsync(response)).Questions.Select(q => q.QuestionId).ToList();
+        Assert.Equal(SessionSize, ids.Count);
+        var excludedQuestions = await PoolAsync(caller, excluded);
+        Assert.DoesNotContain(ids, excludedQuestions.Contains);
+        var pool = await PoolAsync(caller, included);
+        Assert.All(ids, id => Assert.Contains(id, pool));
+    }
+
+    [Fact]
+    public async Task An_open_session_with_questions_of_an_article_excluded_after_its_start_can_be_finished()
+    {
+        using var caller = await api.CreateCallerAsync();
+        var excludedLater = await SeedQualifyingArticleAsync(caller);
+        await SeedQualifyingArticleAsync(caller);
+        using var first = await StartSessionAsync(caller);
+        var created = await ReadTestAsync(first);
+        // The pool is exactly the threshold, so the session holds every question of the article.
+        var excludedQuestions = await PoolAsync(caller, excludedLater);
+        Assert.All(excludedQuestions, id => Assert.Contains(created.Questions, q => q.QuestionId == id));
+
+        await ExcludeAsync(caller, excludedLater);
+        using var second = await StartSessionAsync(caller);
+
+        Assert.Equal(HttpStatusCode.OK, second.StatusCode);
+        var resumed = await ReadTestAsync(second);
+        Assert.Equal(created.Id, resumed.Id);
+        Assert.Equal(created.Questions.Select(q => q.QuestionId), resumed.Questions.Select(q => q.QuestionId));
+
+        var last = await AnswerAllAsync(caller, resumed, correct: 6);
+
+        Assert.True(last.Completed);
+        Assert.Equal(6, last.CorrectCount);
+        Assert.Equal(4, last.IncorrectCount);
+        await using var db = api.CreateContext(caller.AccountId);
+        Assert.Equal(SessionSize, await db.Answers.CountAsync(a => a.TestSessionId == resumed.Id));
     }
 
     [Fact]
@@ -270,7 +364,7 @@ public sealed class CrossLibrarySessionEndpointsTests(ApiFactory api) : IClassFi
         using var first = await StartSessionAsync(caller);
         var created = await ReadTestAsync(first);
 
-        // The article leaves the pool (as S-07's exclusion will do); the session's questions stay frozen.
+        // The article leaves the pool (here by failing; exclusion is covered below); the session's questions stay frozen.
         await using (var db = api.CreateContext(caller.AccountId))
         {
             var article = await db.Articles.SingleAsync(a => a.Id == shrinking);
@@ -443,7 +537,7 @@ public sealed class CrossLibrarySessionEndpointsTests(ApiFactory api) : IClassFi
 
     private sealed record ResultDto(bool IsCorrect, int CorrectOptionIndex, bool Completed, int CorrectCount, int IncorrectCount);
 
-    private sealed record Counters(int Required, int Available, int Missing, int AwaitingFirstTest);
+    private sealed record Counters(int Required, int Available, int Missing, int AwaitingFirstTest, int Excluded);
 
     // A Ready article with 5 questions and a completed post-add test: the article is in the pool.
     private async Task<Guid> SeedQualifyingArticleAsync(Caller caller)
@@ -452,6 +546,16 @@ public sealed class CrossLibrarySessionEndpointsTests(ApiFactory api) : IClassFi
         var at = DateTimeOffset.UtcNow;
         await api.SeedTestSessionAsync(caller.AccountId, article, isPostAdd: true, at, completedAt: at, correct: 5, incorrect: 0);
         return article;
+    }
+
+    // Excludes the article from the draw as its owner, through a tracked entity and SaveChanges (lessons.md);
+    // the exclusion endpoint comes in a later phase of S-07.
+    private async Task ExcludeAsync(Caller caller, Guid articleId)
+    {
+        await using var db = api.CreateContext(caller.AccountId);
+        var article = await db.Articles.SingleAsync(a => a.Id == articleId);
+        article.ExcludedFromDrawAt = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync();
     }
 
     // Per-position results for SeedAnswersAsync.
@@ -505,7 +609,8 @@ public sealed class CrossLibrarySessionEndpointsTests(ApiFactory api) : IClassFi
             root.GetProperty("requiredQuestions").GetInt32(),
             root.GetProperty("availableQuestions").GetInt32(),
             root.GetProperty("missingQuestions").GetInt32(),
-            root.GetProperty("articlesAwaitingFirstTest").GetInt32());
+            root.GetProperty("articlesAwaitingFirstTest").GetInt32(),
+            root.GetProperty("excludedArticles").GetInt32());
     }
 
     private static async Task<TestDto> ReadTestAsync(HttpResponseMessage response) =>

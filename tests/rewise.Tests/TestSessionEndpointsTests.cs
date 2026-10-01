@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using rewise.Data;
+using rewise.Sessions;
 using Xunit;
 
 namespace rewise.Tests;
@@ -77,6 +78,37 @@ public sealed class TestSessionEndpointsTests(ApiFactory api) : IClassFixture<Ap
         Assert.Equal(3, secondAnswers.Count);
         Assert.All(firstAnswers, a => Assert.True(a.IsPostAdd));
         Assert.All(secondAnswers, a => Assert.False(a.IsPostAdd));
+    }
+
+    [Fact]
+    public async Task An_excluded_article_can_be_tested_and_its_answers_are_counted_history()
+    {
+        // FR-006 excludes an article from the cross-library draw only; its own test still runs.
+        using var caller = await api.CreateCallerAsync();
+        var article = await api.SeedArticleAsync(caller.AccountId, GenerationStatus.Ready, questionPositions: [1, 2, 3],
+            excludedFromDrawAt: DateTimeOffset.UtcNow);
+        var at = DateTimeOffset.UtcNow.AddDays(-1);
+        await api.SeedTestSessionAsync(caller.AccountId, article, isPostAdd: true, at, completedAt: at, correct: 3, incorrect: 0);
+
+        using var start = await StartAsync(caller, article);
+
+        Assert.Equal(HttpStatusCode.Created, start.StatusCode);
+        var test = await ReadTestAsync(start);
+        Assert.False(test.IsPostAdd);
+        await AnswerAllAsync(caller, test);
+
+        await using var db = api.CreateContext(caller.AccountId);
+        var answers = await db.Answers.Where(a => a.TestSessionId == test.Id).ToListAsync();
+        Assert.Equal(3, answers.Count);
+        Assert.All(answers, a => Assert.False(a.IsPostAdd));
+
+        // Included again (as its owner, tracked), the article brings those answers into the pool's history.
+        var saved = await db.Articles.SingleAsync(a => a.Id == article);
+        saved.ExcludedFromDrawAt = null;
+        await db.SaveChangesAsync();
+        var candidates = await SessionPool.LoadAsync(db, CancellationToken.None);
+        Assert.Equal(3, candidates.Count);
+        Assert.All(candidates, c => Assert.Equal(1, c.CountedAnswers));
     }
 
     [Fact]

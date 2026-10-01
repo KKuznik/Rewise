@@ -22,6 +22,7 @@ public sealed class MigrationTests(PostgresFixture postgres) : IClassFixture<Pos
         Assert.Contains(applied, id => id.EndsWith("_AddArticles", StringComparison.Ordinal));
         Assert.Contains(applied, id => id.EndsWith("_AddTestSessions", StringComparison.Ordinal));
         Assert.Contains(applied, id => id.EndsWith("_AddCrossLibrarySessions", StringComparison.Ordinal));
+        Assert.Contains(applied, id => id.EndsWith("_AddArticleDrawExclusion", StringComparison.Ordinal));
 
         var pending = await db.Database.GetPendingMigrationsAsync();
         Assert.Empty(pending);
@@ -48,6 +49,29 @@ public sealed class MigrationTests(PostgresFixture postgres) : IClassFixture<Pos
         var column = Assert.Single(columns);
         Assert.Equal("boolean", column.DataType);
         Assert.Equal("NO", column.IsNullable);
+        Assert.Null(column.ColumnDefault);
+    }
+
+    // FR-006: null means the article is in the draw, so the column must be nullable with no default that would
+    // exclude existing articles (or newly added ones) without the owner asking.
+    [Fact]
+    public async Task Articles_excluded_from_draw_at_is_a_nullable_timestamp_without_a_default()
+    {
+        await using var db = postgres.CreateContext();
+        await db.Database.MigrateAsync();
+
+        // Test-only raw SQL over information_schema, as above.
+        var columns = await db.Database
+            .SqlQuery<ColumnInfo>($"""
+                select data_type, is_nullable, column_default
+                from information_schema.columns
+                where table_schema = current_schema() and table_name = 'articles' and column_name = 'excluded_from_draw_at'
+                """)
+            .ToListAsync();
+
+        var column = Assert.Single(columns);
+        Assert.Equal("timestamp with time zone", column.DataType);
+        Assert.Equal("YES", column.IsNullable);
         Assert.Null(column.ColumnDefault);
     }
 

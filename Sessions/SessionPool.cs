@@ -13,13 +13,15 @@ public static class SessionPool
     {
         ArgumentNullException.ThrowIfNull(db);
 
-        // The pool: every question of a Ready article whose post-add test is completed. A freshly added article
-        // joins only after its first test, so a session never measures what was read minutes ago.
+        // The pool: every question of a Ready article in the draw (not excluded, FR-006) whose post-add test is
+        // completed. A freshly added article joins only after its first test, so a session never measures what was
+        // read minutes ago. An excluded article's history is neither read nor deleted, so including it brings it back whole.
         return db.Questions
             .AsNoTracking()
             .Where(q => db.Articles.Any(a =>
                 a.Id == q.ArticleId &&
                 a.GenerationStatus == GenerationStatus.Ready &&
+                a.ExcludedFromDrawAt == null &&
                 db.TestSessions.Any(s => s.ArticleId == a.Id && s.IsPostAdd && s.CompletedAt != null)))
             .Select(q => new SessionCandidate(
                 q.Id,

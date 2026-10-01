@@ -3,7 +3,7 @@ project: Rewise
 version: 1
 status: draft
 created: 2026-09-23
-updated: 2026-09-30
+updated: 2026-10-01
 prd_version: 1
 main_goal: speed
 top_blocker: time
@@ -48,7 +48,7 @@ Wartościowe artykuły trafiają do zakładek i tam zostają; po kilku tygodniac
 | S-04 | article-library-list              | użytkownik przegląda listę artykułów i uruchamia test do wybranego                   | S-03          | FR-005, FR-008              | done |
 | S-05 | cross-library-session             | użytkownik jednym przyciskiem uruchamia sesję z całej biblioteki i widzi licznik wyników | S-03       | FR-009, FR-010              | done |
 | S-06 | adaptive-question-selection       | użytkownik w kolejnej sesji dostaje pytania dobrane według swojej historii odpowiedzi | S-05          | FR-011                      | done |
-| S-07 | exclude-article-from-draw         | użytkownik wyłącza artykuł z losowania, zachowując historię odpowiedzi               | S-04, S-05    | FR-006                      | proposed |
+| S-07 | exclude-article-from-draw         | użytkownik wyłącza artykuł z losowania, zachowując historię odpowiedzi               | S-04, S-05    | FR-006                      | in-progress |
 
 ## Streams
 
@@ -227,7 +227,7 @@ Fundamenty poniżej zakładają ten stan i NIE stawiają tych warstw od nowa.
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** Na końcu, bo wyłączenie ma sens dopiero wtedy, gdy istnieje lista (S-04) i losowanie (S-05); zastępuje trwałe usuwanie, więc nie może kasować żadnych wierszy.
-- **Status:** proposed
+- **Status:** in-progress
 
 ## Backlog Handoff
 
