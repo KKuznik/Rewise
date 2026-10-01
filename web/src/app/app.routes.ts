@@ -34,5 +34,15 @@ export const routes: Routes = [
     canActivate: [authGuard],
     loadComponent: () => import('./library/library').then((m) => m.Library),
   },
+  // Development only: ngDevMode is replaced with false in production builds, so this route and its
+  // lazy chunk are dropped from dist (isDevMode() is a call and would not be eliminated). No authGuard.
+  ...(typeof ngDevMode === 'undefined' || ngDevMode
+    ? [
+        {
+          path: 'dev/kitchen-sink',
+          loadComponent: () => import('./dev/kitchen-sink').then((m) => m.KitchenSink),
+        },
+      ]
+    : []),
   { path: '**', redirectTo: '' },
 ];

@@ -554,27 +554,27 @@ oznacza motyw jasny.
 
 #### Automated
 
-- [x] 4.1 Istniejące testy biblioteki przechodzą bez zmiany selektorów
-- [x] 4.2 Nowe testy szkieletu, pustego stanu, karty sesji i wiersza przechodzą
-- [x] 4.3 Lint i build bez ostrzeżenia budżetu komponentu
+- [x] 4.1 Istniejące testy biblioteki przechodzą bez zmiany selektorów — 49e3403
+- [x] 4.2 Nowe testy szkieletu, pustego stanu, karty sesji i wiersza przechodzą — 49e3403
+- [x] 4.3 Lint i build bez ostrzeżenia budżetu komponentu — 49e3403
 
 #### Manual
 
-- [x] 4.4 Dokładnie jeden przycisk primary na bibliotece
-- [x] 4.5 Szkielety przy wolnej sieci, układ nie skacze
-- [x] 4.6 Wyłączony artykuł z badge i pełną treścią
-- [x] 4.7 Wiersze na 390 px i w motywie ciemnym czytelne
+- [x] 4.4 Dokładnie jeden przycisk primary na bibliotece — 49e3403
+- [x] 4.5 Szkielety przy wolnej sieci, układ nie skacze — 49e3403
+- [x] 4.6 Wyłączony artykuł z badge i pełną treścią — 49e3403
+- [x] 4.7 Wiersze na 390 px i w motywie ciemnym czytelne — 49e3403
 
 ### Phase 5: Kitchen sink, bramka wizualna i dokumentacja
 
 #### Automated
 
-- [ ] 5.1 Build produkcyjny nie zawiera kitchen sink
-- [ ] 5.2 Testy, lint i build przechodzą
-- [ ] 5.3 4 zrzuty istnieją
+- [x] 5.1 Build produkcyjny nie zawiera kitchen sink
+- [x] 5.2 Testy, lint i build przechodzą
+- [x] 5.3 4 zrzuty istnieją
 
 #### Manual
 
-- [ ] 5.4 Kitchen sink pokazuje wszystkie stany bez logowania
-- [ ] 5.5 Zrzuty czytelne w obu motywach, disabled i błąd wyraźne
-- [ ] 5.6 Pełny przepływ w motywie ciemnym bez nieczytelnego ekranu
+- [x] 5.4 Kitchen sink pokazuje wszystkie stany bez logowania
+- [x] 5.5 Zrzuty czytelne w obu motywach, disabled i błąd wyraźne
+- [x] 5.6 Pełny przepływ w motywie ciemnym bez nieczytelnego ekranu
