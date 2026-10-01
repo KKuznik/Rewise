@@ -48,7 +48,7 @@ Wartościowe artykuły trafiają do zakładek i tam zostają; po kilku tygodniac
 | S-04 | article-library-list              | użytkownik przegląda listę artykułów i uruchamia test do wybranego                   | S-03          | FR-005, FR-008              | done |
 | S-05 | cross-library-session             | użytkownik jednym przyciskiem uruchamia sesję z całej biblioteki i widzi licznik wyników | S-03       | FR-009, FR-010              | done |
 | S-06 | adaptive-question-selection       | użytkownik w kolejnej sesji dostaje pytania dobrane według swojej historii odpowiedzi | S-05          | FR-011                      | done |
-| S-07 | exclude-article-from-draw         | użytkownik wyłącza artykuł z losowania, zachowując historię odpowiedzi               | S-04, S-05    | FR-006                      | in-progress |
+| S-07 | exclude-article-from-draw         | użytkownik wyłącza artykuł z losowania, zachowując historię odpowiedzi               | S-04, S-05    | FR-006                      | done |
 
 ## Streams
 
@@ -227,7 +227,7 @@ Fundamenty poniżej zakładają ten stan i NIE stawiają tych warstw od nowa.
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** Na końcu, bo wyłączenie ma sens dopiero wtedy, gdy istnieje lista (S-04) i losowanie (S-05); zastępuje trwałe usuwanie, więc nie może kasować żadnych wierszy.
-- **Status:** in-progress
+- **Status:** done
 
 ## Backlog Handoff
 
@@ -283,3 +283,4 @@ Fundamenty poniżej zakładają ten stan i NIE stawiają tych warstw od nowa.
 - **S-04: użytkownik przegląda listę swoich artykułów i uruchamia test złożony z pytań do wybranego artykułu.** — Archived 2026-09-30 → `context/archive/2026-09-30-article-library-list/`. Lesson: —.
 - **S-05: użytkownik jednym przyciskiem uruchamia sesję o stałej liczbie pytań z całej biblioteki (albo dostaje komunikat, ile materiału brakuje) i po zakończeniu widzi liczbę odpowiedzi poprawnych i błędnych.** — Archived 2026-09-30 → `context/archive/2026-09-30-cross-library-session/`. Lesson: —.
 - **S-06: użytkownik w kolejnej sesji dostaje częściej pytania, na które odpowiadał błędnie i które dawno nie padły, uzupełnione losową próbką pytań opanowanych.** — Archived 2026-09-30 → `context/archive/2026-09-30-adaptive-question-selection/`. Lesson: —.
+- **S-07: użytkownik wyłącza artykuł z losowania pytań (i może go przywrócić), a historia odpowiedzi do tego artykułu zostaje zachowana.** — Archived 2026-10-01 → `context/archive/2026-09-30-exclude-article-from-draw/`. Lesson: —.
