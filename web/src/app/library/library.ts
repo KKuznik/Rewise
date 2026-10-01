@@ -6,7 +6,7 @@ import { Router, RouterLink } from '@angular/router';
 import { Subscription, timeout } from 'rxjs';
 
 import { ArticleStatus, ArticleSummary, Articles, exclusionFailure } from '../articles/articles';
-import { API_TIMEOUT_MS, Auth } from '../auth/auth';
+import { API_TIMEOUT_MS } from '../auth/auth';
 import { Tests, startSessionFailure, startTestFailure } from '../tests/tests';
 
 interface Me {
@@ -28,7 +28,6 @@ const STATUS_LABELS: Record<ArticleStatus, string> = {
 })
 export class Library implements OnInit {
   private readonly http = inject(HttpClient);
-  private readonly auth = inject(Auth);
   private readonly articles = inject(Articles);
   private readonly tests = inject(Tests);
   private readonly router = inject(Router);
@@ -38,7 +37,6 @@ export class Library implements OnInit {
 
   protected readonly email = signal<string | null>(null);
   protected readonly loadFailed = signal(false);
-  protected readonly loggingOut = signal(false);
   /** Null until the list has loaded. */
   protected readonly articleList = signal<ArticleSummary[] | null>(null);
   protected readonly articlesFailed = signal(false);
@@ -147,12 +145,6 @@ export class Library implements OnInit {
           }
         },
       });
-  }
-
-  logout(): void {
-    this.loggingOut.set(true);
-    // Auth.logout never errors: the local tokens are gone either way.
-    this.auth.logout().subscribe(() => void this.router.navigateByUrl('/login'));
   }
 
   /** One list request at a time: a newer reload cancels the older one, so a stale answer never lands last. */

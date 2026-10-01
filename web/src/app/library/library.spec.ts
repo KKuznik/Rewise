@@ -4,7 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 
 import { ArticleStatus, ArticleSummary } from '../articles/articles';
-import { AUTH_STORAGE_KEY, Auth } from '../auth/auth';
+import { AUTH_STORAGE_KEY } from '../auth/auth';
 import { Library } from './library';
 
 const TEST_ID = '22222222-2222-2222-2222-222222222222';
@@ -468,19 +468,5 @@ describe('Library', () => {
     expect(text(el().querySelector('.session [role="alert"]'))).toBe(
       'The session could not start right now. Reload the page and try again.',
     );
-  });
-
-  it('logs out and goes to /login', async () => {
-    noOpenSession();
-    httpTesting.expectOne('/api/me').flush({ email: 'me@example.test' });
-    httpTesting.expectOne('/api/articles').flush([]);
-    await fixture.whenStable();
-
-    el().querySelector<HTMLButtonElement>('button')?.click();
-    httpTesting.expectOne('/api/auth/logout').flush(null, { status: 204, statusText: 'No Content' });
-    await fixture.whenStable();
-
-    expect(TestBed.inject(Auth).isLoggedIn()).toBe(false);
-    expect(navigate).toHaveBeenCalledWith('/login');
   });
 });

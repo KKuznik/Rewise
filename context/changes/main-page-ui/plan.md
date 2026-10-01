@@ -526,29 +526,29 @@ oznacza motyw jasny.
 
 #### Automated
 
-- [x] 2.1 Testy serwisu motywu przechodzą
-- [x] 2.2 Test przełącznika przechodzi
-- [x] 2.3 Lint i build
+- [x] 2.1 Testy serwisu motywu przechodzą — e779747
+- [x] 2.2 Test przełącznika przechodzi — e779747
+- [x] 2.3 Lint i build — e779747
 
 #### Manual
 
-- [x] 2.4 Ciemny motyw po przeładowaniu bez błysku
-- [x] 2.5 System podąża za ustawieniem systemu
-- [x] 2.6 Czysty profil daje motyw jasny także przy ciemnym systemie
+- [x] 2.4 Ciemny motyw po przeładowaniu bez błysku — e779747
+- [x] 2.5 System podąża za ustawieniem systemu — e779747
+- [x] 2.6 Czysty profil daje motyw jasny także przy ciemnym systemie — e779747
 
 ### Phase 3: Powłoka
 
 #### Automated
 
-- [ ] 3.1 Testy powłoki i biblioteki z przeniesionym wylogowaniem przechodzą
-- [ ] 3.2 Lint i build
+- [x] 3.1 Testy powłoki i biblioteki z przeniesionym wylogowaniem przechodzą
+- [x] 3.2 Lint i build
 
 #### Manual
 
-- [ ] 3.3 Login i rejestracja bez „Log out” w nagłówku
-- [ ] 3.4 „Log out” na każdym ekranie po zalogowaniu
-- [ ] 3.5 „API unreachable” przy zatrzymanym API
-- [ ] 3.6 Nagłówek na 390 px bez poziomego przewijania
+- [x] 3.3 Login i rejestracja bez „Log out” w nagłówku
+- [x] 3.4 „Log out” na każdym ekranie po zalogowaniu
+- [x] 3.5 „API unreachable” przy zatrzymanym API
+- [x] 3.6 Nagłówek na 390 px bez poziomego przewijania
 
 ### Phase 4: Biblioteka
 

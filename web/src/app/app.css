@@ -1,11 +1,61 @@
-.shell {
-  padding: 1rem;
+.site-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border);
 }
 
-.api-status[data-state='ok'] {
-  color: var(--success);
+.brand {
+  margin: 0;
+}
+
+.brand a {
+  color: var(--foreground);
+  text-decoration: none;
+}
+
+.header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.api-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--muted-foreground);
+}
+
+/* Decorative dot: a pseudo-element, so the status text stays exactly the message. */
+.api-status::before {
+  content: '';
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--muted-foreground);
+}
+
+.api-status[data-state='ok']::before {
+  background: var(--success);
 }
 
 .api-status[data-state='unreachable'] {
   color: var(--destructive);
+}
+
+.api-status[data-state='unreachable']::before {
+  background: var(--destructive);
+}
+
+.shell {
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: var(--space-4);
 }

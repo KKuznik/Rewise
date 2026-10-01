@@ -1,19 +1,26 @@
-<main class="shell">
-  <h1>Rewise</h1>
-  <p class="api-status" [attr.data-state]="apiState()" role="status">
-    @switch (apiState()) {
-      @case ('checking') {
-        Checking API…
+<header class="site-header">
+  <h1 class="brand"><a routerLink="/">Rewise</a></h1>
+  <div class="header-actions">
+    <p class="api-status" [attr.data-state]="apiState()" role="status">
+      @switch (apiState()) {
+        @case ('checking') {
+          Checking API…
+        }
+        @case ('ok') {
+          API ok
+        }
+        @case ('unreachable') {
+          API unreachable
+        }
       }
-      @case ('ok') {
-        API ok
-      }
-      @case ('unreachable') {
-        API unreachable
-      }
+    </p>
+    <app-theme-toggle />
+    @if (auth.isLoggedIn()) {
+      <button type="button" class="logout btn-ghost" (click)="logout()" [disabled]="loggingOut()">Log out</button>
     }
-  </p>
-  <app-theme-toggle />
+  </div>
+</header>
 
+<main class="shell">
   <router-outlet />
 </main>
