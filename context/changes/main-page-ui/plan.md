@@ -511,30 +511,30 @@ oznacza motyw jasny.
 
 #### Automated
 
-- [x] 1.1 Lint przechodzi
-- [x] 1.2 Testy przechodzą bez zmian w specach
-- [x] 1.3 Build przechodzi bez ostrzeżeń budżetu
-- [x] 1.4 Brak literałów kolorów w stylach widoków
+- [x] 1.1 Lint przechodzi — 8129207
+- [x] 1.2 Testy przechodzą bez zmian w specach — 8129207
+- [x] 1.3 Build przechodzi bez ostrzeżeń budżetu — 8129207
+- [x] 1.4 Brak literałów kolorów w stylach widoków — 8129207
 
 #### Manual
 
-- [x] 1.5 Każdy z 6 ekranów czytelny w jasnym motywie z fontem Geist
-- [x] 1.6 Focus klawiaturą widoczny na bibliotece, logowaniu i teście
-- [x] 1.7 Kontrast tokenów statusu i muted ≥ 4.5:1 w obu motywach
+- [x] 1.5 Każdy z 6 ekranów czytelny w jasnym motywie z fontem Geist — 8129207
+- [x] 1.6 Focus klawiaturą widoczny na bibliotece, logowaniu i teście — 8129207
+- [x] 1.7 Kontrast tokenów statusu i muted ≥ 4.5:1 w obu motywach — 8129207
 
 ### Phase 2: Motyw jasny i ciemny
 
 #### Automated
 
-- [ ] 2.1 Testy serwisu motywu przechodzą
-- [ ] 2.2 Test przełącznika przechodzi
-- [ ] 2.3 Lint i build
+- [x] 2.1 Testy serwisu motywu przechodzą
+- [x] 2.2 Test przełącznika przechodzi
+- [x] 2.3 Lint i build
 
 #### Manual
 
-- [ ] 2.4 Ciemny motyw po przeładowaniu bez błysku
-- [ ] 2.5 System podąża za ustawieniem systemu
-- [ ] 2.6 Czysty profil daje motyw jasny także przy ciemnym systemie
+- [x] 2.4 Ciemny motyw po przeładowaniu bez błysku
+- [x] 2.5 System podąża za ustawieniem systemu
+- [x] 2.6 Czysty profil daje motyw jasny także przy ciemnym systemie
 
 ### Phase 3: Powłoka
 

@@ -2,12 +2,13 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 
 import { Health } from './health/health';
+import { ThemeToggle } from './theme/theme-toggle';
 
 export type ApiState = 'checking' | 'ok' | 'unreachable';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet],
+  imports: [RouterOutlet, ThemeToggle],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })

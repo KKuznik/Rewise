@@ -2,10 +2,26 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>RewiseWeb</title>
+  <title>Rewise</title>
   <base href="/">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" type="image/x-icon" href="favicon.ico">
+  <script>
+    // Applies the stored theme before the bundle loads, so a dark choice never flashes light.
+    // The key 'rewise.theme' is THEME_STORAGE_KEY in src/app/theme/theme.ts — change both together.
+    (function () {
+      var theme = 'light';
+      try {
+        var stored = localStorage.getItem('rewise.theme');
+        if (stored === 'light' || stored === 'dark' || stored === 'system') {
+          theme = stored;
+        }
+      } catch (e) {
+        // Storage unavailable: keep the default.
+      }
+      document.documentElement.dataset.theme = theme;
+    })();
+  </script>
 </head>
 <body>
   <app-root></app-root>
