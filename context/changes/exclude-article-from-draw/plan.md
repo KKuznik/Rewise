@@ -397,14 +397,14 @@ Migracja addytywna (nullowalna kolumna, bez domyślnej wartości), zgodna z regu
 
 #### Automated
 
-- [x] 3.1 Testy frontendu przechodzą: `npm test -- --watch=false` (w `web/`)
-- [x] 3.2 Lint bez błędów: `npm run lint` (w `web/`)
-- [x] 3.3 Build frontendu: `npm run build` (w `web/`)
-- [x] 3.4 Testy backendu nadal przechodzą: `dotnet test rewise.sln`
+- [x] 3.1 Testy frontendu przechodzą: `npm test -- --watch=false` (w `web/`) — b729982
+- [x] 3.2 Lint bez błędów: `npm run lint` (w `web/`) — b729982
+- [x] 3.3 Build frontendu: `npm run build` (w `web/`) — b729982
+- [x] 3.4 Testy backendu nadal przechodzą: `dotnet test rewise.sln` — b729982
 
 #### Manual
 
-- [x] 3.5 W przeglądarce wyłączenie z listy pokazuje etykietę, wiersz zostaje na miejscu, „Include in sessions” przywraca stan
-- [x] 3.6 Na `/articles/:id` przełącznik działa w obie strony, a stan zgadza się z listą
-- [x] 3.7 Przy bibliotece tuż powyżej progu wyłączenie daje komunikat z podpowiedzią, a po przywróceniu sesja startuje
-- [x] 3.8 Sesja rozpoczęta przed wyłączeniem artykułu daje się dokończyć
+- [x] 3.5 W przeglądarce wyłączenie z listy pokazuje etykietę, wiersz zostaje na miejscu, „Include in sessions” przywraca stan — b729982
+- [x] 3.6 Na `/articles/:id` przełącznik działa w obie strony, a stan zgadza się z listą — b729982
+- [x] 3.7 Przy bibliotece tuż powyżej progu wyłączenie daje komunikat z podpowiedzią, a po przywróceniu sesja startuje — b729982
+- [x] 3.8 Sesja rozpoczęta przed wyłączeniem artykułu daje się dokończyć — b729982
