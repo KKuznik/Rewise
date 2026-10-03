@@ -366,23 +366,23 @@ Brak zmian schematu i migracji.
 
 #### Automated
 
-- [x] 2.1 Testy web przechodzą: `cd web && npm test -- --watch=false`
-- [x] 2.2 Lint przechodzi: `cd web && npm run lint`
-- [x] 2.3 Build produkcyjny przechodzi, a bundel nie zawiera `testing/contract`: `cd web && npm run build`
+- [x] 2.1 Testy web przechodzą: `cd web && npm test -- --watch=false` — 5c07e61
+- [x] 2.2 Lint przechodzi: `cd web && npm run lint` — 5c07e61
+- [x] 2.3 Build produkcyjny przechodzi, a bundel nie zawiera `testing/contract`: `cd web && npm run build` — 5c07e61
 
 #### Manual
 
-- [x] 2.4 Dowód rozjazdu: zmiana nazwy `Excluded` → `IsExcluded` w `ArticleSummaryResponse` daje czerwony `dotnet test`; po regeneracji czerwony `npm test` z błędem wskazującym pole; cofnięcie i regeneracja
+- [x] 2.4 Dowód rozjazdu: zmiana nazwy `Excluded` → `IsExcluded` w `ArticleSummaryResponse` daje czerwony `dotnet test`; po regeneracji czerwony `npm test` z błędem wskazującym pole; cofnięcie i regeneracja — 5c07e61
 
 ### Phase 3: Macierz stanów biblioteki na fiksturach + dokumentacja
 
 #### Automated
 
-- [ ] 3.1 Testy web przechodzą: `cd web && npm test -- --watch=false`
-- [ ] 3.2 Lint przechodzi: `cd web && npm run lint`
-- [ ] 3.3 Testy API nadal przechodzą: `dotnet test rewise.sln`
+- [x] 3.1 Testy web przechodzą: `cd web && npm test -- --watch=false`
+- [x] 3.2 Lint przechodzi: `cd web && npm run lint`
+- [x] 3.3 Testy API nadal przechodzą: `dotnet test rewise.sln`
 
 #### Manual
 
-- [ ] 3.4 Dowód macierzy: negacja warunku `row.openTestId` w `article-row.html:35` daje czerwone przypadki „Continue test”/„Start test”; cofnięcie
-- [ ] 3.5 Wpis w CLAUDE.md czytelny i zgodny z faktycznym poleceniem
+- [x] 3.4 Dowód macierzy: negacja warunku `row.openTestId` w `article-row.html:35` daje czerwone przypadki „Continue test”/„Start test”; cofnięcie
+- [x] 3.5 Wpis w CLAUDE.md czytelny i zgodny z faktycznym poleceniem
