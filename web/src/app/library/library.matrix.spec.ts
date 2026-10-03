@@ -30,7 +30,7 @@ interface RowExpectation {
   } | null;
 }
 
-// Dates are the fixture's 08:10 UTC, the same calendar day from UTC-8 to UTC+14.
+// Dates are the fixture's 08:10 UTC, rendered in UTC: src/testing/timezone.setup.ts pins the zone for every spec.
 const ROWS: [string, RowExpectation][] = [
   [
     'a9',

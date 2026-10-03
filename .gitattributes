@@ -1,0 +1,2 @@
+# Contract fixtures are written with LF by ContractFixtureTests; keep them LF in the working tree too.
+web/src/testing/contract/*.json text eol=lf

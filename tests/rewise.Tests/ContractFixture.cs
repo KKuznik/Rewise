@@ -16,7 +16,7 @@ public static class ContractFixture
     private static readonly JsonSerializerOptions WriteOptions = new()
     {
         WriteIndented = true,
-        // Readable dates ("+00:00", not "+00:00"); the file is test data, never served as HTML.
+        // Readable dates ("+00:00", not "\u002B00:00"); the file is test data, never served as HTML.
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
 
