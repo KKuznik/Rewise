@@ -141,15 +141,17 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     // An article in a given state, written as its owner, as the generation worker does.
     // Question at position p has CorrectOptionIndex p % 4. A non-null `excludedFromDrawAt` seeds it excluded (FR-006).
+    // A fixed `id` and `title` keep the response identical across runs (contract fixtures).
     public async Task<Guid> SeedArticleAsync(
         Guid accountId, GenerationStatus status, DateTimeOffset? createdAt = null, int[]? questionPositions = null,
-        DateTimeOffset? excludedFromDrawAt = null)
+        DateTimeOffset? excludedFromDrawAt = null, Guid? id = null, string title = "Seeded")
     {
         var at = createdAt ?? DateTimeOffset.UtcNow;
         await using var db = CreateContext(accountId);
         var article = new Article
         {
-            Title = "Seeded",
+            Id = id ?? Guid.Empty,
+            Title = title,
             Content = SeededContent,
             GenerationStatus = status,
             GenerationAttempts = status == GenerationStatus.Failed ? 2 : 0,
@@ -177,10 +179,10 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     // A test of a seeded article, written as its owner with a chosen clock and score: all the article's questions
     // are frozen in position order, the first `correct` answered correctly and the next `incorrect` wrongly.
-    // Answers copy is_post_add from the test, as the answer endpoint does.
+    // Answers copy is_post_add from the test, as the answer endpoint does. A fixed `id` keeps responses stable.
     public async Task<Guid> SeedTestSessionAsync(
         Guid accountId, Guid articleId, bool isPostAdd, DateTimeOffset startedAt, DateTimeOffset? completedAt,
-        int correct, int incorrect)
+        int correct, int incorrect, Guid? id = null)
     {
         await using var db = CreateContext(accountId);
         var questions = await db.Questions
@@ -194,6 +196,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
         var session = new TestSession
         {
+            Id = id ?? Guid.Empty,
             ArticleId = articleId,
             IsPostAdd = isPostAdd,
             StartedAt = startedAt,
@@ -303,6 +306,39 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
                 Position = i + 1,
             });
             db.Answers.Add(NewAnswer(session, questions[i], correctByQuestion[questions[i].Id], answeredAt));
+        }
+        await db.SaveChangesAsync();
+        return session.Id;
+    }
+
+    // An open cross-library session with a fixed id: the article's questions frozen in position order, no answers yet;
+    // never post-add, as the session endpoint writes it. The endpoint draws its questions at random, so it cannot seed this.
+    public async Task<Guid> SeedOpenSessionAsync(Guid accountId, Guid id, Guid articleId, DateTimeOffset startedAt)
+    {
+        await using var db = CreateContext(accountId);
+        var questions = await db.Questions
+            .Where(q => q.ArticleId == articleId)
+            .OrderBy(q => q.Position)
+            .ToListAsync();
+
+        var session = new TestSession
+        {
+            Id = id,
+            ArticleId = null,
+            IsPostAdd = false,
+            StartedAt = startedAt,
+            UpdatedAt = startedAt,
+            CompletedAt = null,
+        };
+        db.TestSessions.Add(session);
+        for (var i = 0; i < questions.Count; i++)
+        {
+            db.TestSessionQuestions.Add(new TestSessionQuestion
+            {
+                TestSessionId = session.Id,
+                QuestionId = questions[i].Id,
+                Position = i + 1,
+            });
         }
         await db.SaveChangesAsync();
         return session.Id;

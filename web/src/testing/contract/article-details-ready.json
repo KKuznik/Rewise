@@ -1,0 +1,25 @@
+{
+  "id": "00000000-0000-0000-0000-0000000000a8",
+  "title": "Excluded, tested again, test in progress",
+  "status": "Ready",
+  "createdAt": "2026-10-08T08:00:00+00:00",
+  "generationStartedAt": "2026-10-08T08:00:00+00:00",
+  "error": null,
+  "questionCount": 5,
+  "excluded": true,
+  "postAddTest": {
+    "id": "00000000-0000-0000-0000-0000000000b8",
+    "completedAt": "2026-10-08T08:10:00+00:00",
+    "correctCount": 2,
+    "incorrectCount": 3
+  },
+  "openTestId": "00000000-0000-0000-0000-0000000000d8",
+  "lastTest": {
+    "id": "00000000-0000-0000-0000-0000000000c8",
+    "completedAt": "2026-10-10T08:10:00+00:00",
+    "isPostAdd": false,
+    "correctCount": 4,
+    "incorrectCount": 1
+  },
+  "completedTestCount": 2
+}

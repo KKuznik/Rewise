@@ -21,7 +21,7 @@ public sealed class BarrierGuardTests
     [Fact]
     public void App_code_does_not_bypass_the_account_barrier_without_a_justification()
     {
-        var root = FindRepositoryRoot();
+        var root = RepositoryPaths.Root;
         var violations = new List<string>();
 
         foreach (var file in AppSourceFiles(root))
@@ -56,17 +56,5 @@ public sealed class BarrierGuardTests
             .Where(file => !Path.GetRelativePath(root, file)
                 .Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
                 .Any(segment => excluded.Contains(segment, StringComparer.OrdinalIgnoreCase)));
-    }
-
-    private static string FindRepositoryRoot()
-    {
-        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
-        {
-            if (File.Exists(Path.Combine(dir.FullName, "rewise.sln")))
-            {
-                return dir.FullName;
-            }
-        }
-        throw new InvalidOperationException("rewise.sln not found above the test output directory.");
     }
 }
