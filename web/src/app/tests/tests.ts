@@ -61,12 +61,12 @@ export function startTestFailure(error: unknown): StartTestFailure {
 }
 
 /** GET /api/sessions/open when a session is open (otherwise 204). */
-interface OpenSession {
+export interface OpenSession {
   id: string;
 }
 
 /** The counters of a 409 from POST /api/sessions when the pool is below the threshold. */
-interface SessionShortage {
+export interface SessionShortage {
   requiredQuestions: number;
   availableQuestions: number;
   missingQuestions: number;

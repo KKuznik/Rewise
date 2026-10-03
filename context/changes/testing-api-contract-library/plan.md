@@ -353,26 +353,26 @@ Brak zmian schematu i migracji.
 
 #### Automated
 
-- [x] 1.1 Build bez ostrzeżeń: `dotnet build rewise.sln`
-- [x] 1.2 Wszystkie testy API przechodzą, w tym `ContractFixtureTests` i `BarrierGuardTests`: `dotnet test rewise.sln`
-- [x] 1.3 Drugi przebieg `dotnet test rewise.sln --filter ContractFixtureTests` bez flagi przechodzi, a `git status --short web/src/testing/contract` jest pusty po przebiegu z flagą i bez niej
-- [x] 1.4 Usunięcie jednego pliku fikstury daje czerwony test z podpowiedzią `UPDATE_CONTRACT_FIXTURES=1` (plik przywrócony po sprawdzeniu)
+- [x] 1.1 Build bez ostrzeżeń: `dotnet build rewise.sln` — b8d52d6
+- [x] 1.2 Wszystkie testy API przechodzą, w tym `ContractFixtureTests` i `BarrierGuardTests`: `dotnet test rewise.sln` — b8d52d6
+- [x] 1.3 Drugi przebieg `dotnet test rewise.sln --filter ContractFixtureTests` bez flagi przechodzi, a `git status --short web/src/testing/contract` jest pusty po przebiegu z flagą i bez niej — b8d52d6
+- [x] 1.4 Usunięcie jednego pliku fikstury daje czerwony test z podpowiedzią `UPDATE_CONTRACT_FIXTURES=1` (plik przywrócony po sprawdzeniu) — b8d52d6
 
 #### Manual
 
-- [x] 1.5 Przegląd 5 plików JSON: stałe Id i daty, brak tokenów i e-maili, kolejność listy a9…a1, liczniki 409 zgodne z seedem
+- [x] 1.5 Przegląd 5 plików JSON: stałe Id i daty, brak tokenów i e-maili, kolejność listy a9…a1, liczniki 409 zgodne z seedem — b8d52d6
 
 ### Phase 2: Strażnik kontraktu i test kontraktu (frontend)
 
 #### Automated
 
-- [ ] 2.1 Testy web przechodzą: `cd web && npm test -- --watch=false`
-- [ ] 2.2 Lint przechodzi: `cd web && npm run lint`
-- [ ] 2.3 Build produkcyjny przechodzi, a bundel nie zawiera `testing/contract`: `cd web && npm run build`
+- [x] 2.1 Testy web przechodzą: `cd web && npm test -- --watch=false`
+- [x] 2.2 Lint przechodzi: `cd web && npm run lint`
+- [x] 2.3 Build produkcyjny przechodzi, a bundel nie zawiera `testing/contract`: `cd web && npm run build`
 
 #### Manual
 
-- [ ] 2.4 Dowód rozjazdu: zmiana nazwy `Excluded` → `IsExcluded` w `ArticleSummaryResponse` daje czerwony `dotnet test`; po regeneracji czerwony `npm test` z błędem wskazującym pole; cofnięcie i regeneracja
+- [x] 2.4 Dowód rozjazdu: zmiana nazwy `Excluded` → `IsExcluded` w `ArticleSummaryResponse` daje czerwony `dotnet test`; po regeneracji czerwony `npm test` z błędem wskazującym pole; cofnięcie i regeneracja
 
 ### Phase 3: Macierz stanów biblioteki na fiksturach + dokumentacja
 
