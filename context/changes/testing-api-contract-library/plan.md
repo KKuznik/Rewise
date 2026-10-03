@@ -378,11 +378,11 @@ Brak zmian schematu i migracji.
 
 #### Automated
 
-- [x] 3.1 Testy web przechodzą: `cd web && npm test -- --watch=false`
-- [x] 3.2 Lint przechodzi: `cd web && npm run lint`
-- [x] 3.3 Testy API nadal przechodzą: `dotnet test rewise.sln`
+- [x] 3.1 Testy web przechodzą: `cd web && npm test -- --watch=false` — 3f9ac83
+- [x] 3.2 Lint przechodzi: `cd web && npm run lint` — 3f9ac83
+- [x] 3.3 Testy API nadal przechodzą: `dotnet test rewise.sln` — 3f9ac83
 
 #### Manual
 
-- [x] 3.4 Dowód macierzy: negacja warunku `row.openTestId` w `article-row.html:35` daje czerwone przypadki „Continue test”/„Start test”; cofnięcie
-- [x] 3.5 Wpis w CLAUDE.md czytelny i zgodny z faktycznym poleceniem
+- [x] 3.4 Dowód macierzy: negacja warunku `row.openTestId` w `article-row.html:35` daje czerwone przypadki „Continue test”/„Start test”; cofnięcie — 3f9ac83
+- [x] 3.5 Wpis w CLAUDE.md czytelny i zgodny z faktycznym poleceniem — 3f9ac83
