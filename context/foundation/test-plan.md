@@ -76,7 +76,7 @@ aktualizuje go, gdy na dysku pojawiają się artefakty.
 | 1 | Kontrakt frontend↔API i stany biblioteki | Udowodnić, że rozjazd kształtu odpowiedzi łamie test, a macierz stanów wiersza biblioteki jest chroniona | #1, #3 | kontrakt + komponent | complete | `context/changes/testing-api-contract-library/` |
 | 2 | Integralność sygnału doboru | Udowodnić, że odpowiedzi post-add i wyciek klucza nie zatruwają doboru FR-011 | #2, #6 | integracja | complete | `context/archive/2026-10-05-testing-selection-signal-integrity/` |
 | 3 | Bariera kont i nadużycia | Udowodnić, że żaden endpoint nie oddaje ani nie zmienia cudzych danych, a limit generowania jest szczelny | #5, #7 | integracja | complete | `context/archive/2026-10-05-testing-account-barrier-abuse/` |
-| 4 | Ścieżki awarii generowania | Udowodnić, że żadna awaria modelu ani restart nie gubi ani nie zawiesza artykułu | #4 | integracja + ręczny smoke | not started | — |
+| 4 | Ścieżki awarii generowania | Udowodnić, że żadna awaria modelu ani restart nie gubi ani nie zawiesza artykułu | #4 | integracja + ręczny smoke | change opened | `context/changes/testing-generation-failure-paths/` |
 | 5 | Bramki jakości lokalnie | Zablokować regresję w pętli agenta i przed commitem (faza lokalna, bez CI) | przekrojowo | hook po edycji + pre-commit | not started | — |
 | 6 | Smoke e2e minimalnego przepływu | Udowodnić jednym testem w przeglądarce, że złożona aplikacja przechodzi rejestrację → artykuł → test post-add → wynik | #8 | e2e (jeden test) | not started | — |
 
@@ -221,7 +221,33 @@ wdrożeniu odpowiedniej fazy; wcześniej brzmi „TBD — see §3 Phase N”.
 
 ### 6.5 Test ścieżki awarii generowania
 
-- TBD — see §3 Phase 4 (awaria modelu nie gubi artykułu).
+- **Kiedy:** nowa gałąź obsługi wyjątku w `GenerationProcessor`, nowy stan albo warunek pobrania zadania,
+  nowa reguła lease lub ponowień, nowy writer artykułu w trakcie generowania, nowe mapowanie statusu lub wyjścia
+  modelu w `OpenAiQuestionGenerator` (albo nowy `IQuestionGenerator`).
+- **Gdzie:** procesor — `tests/rewise.Tests/GenerationFailurePathTests.cs` (każdy test ma własny host z
+  `api.WithWebHostBuilder` i `MutableTimeProvider` w miejscu `TimeProvider`; fałszywka, procesor i opcje z tego
+  hosta, odczyt z bazy przez kontekst właściciela); scenariusze skryptowane per tytuł w `FakeQuestionGenerator`
+  (`Script` dla wyników synchronicznych, `ScriptAsync` z `Throw(Exception)`, `HangUntilCancelled()` i `Gate()`).
+  Klasa OpenAI — `tests/rewise.Tests/OpenAiQuestionGeneratorTests.cs`, bez bazy: konstruktor `internal` z
+  `PipelineTransport` (`new HttpClientPipelineTransport(new HttpClient(handler))`), fałszywy `HttpMessageHandler`
+  liczy żądania i zwraca odpowiedzi w kształcie Chat Completions.
+- **Asercja:** dla artykułu — stan (`Queued` po pierwszej awarii z próbą w zapasie, `Failed` z kategorią albo
+  `Ready`), liczba prób, `GenerationError`, treść równa zapisanej, liczba pytań (0 przy awarii, dokładnie jeden zestaw
+  przy sukcesie) i liczba wywołań generatora (`CallsFor`). Dla wyścigów — dokładne liczby (jedno wywołanie przy
+  8 równoległych pobraniach, wyłącznie zestaw zwycięzcy po przejęciu lease), żadne zadanie nie rzuca. Dla OpenAI —
+  kategoria wyjątku, liczba żądań (brak ponowień SDK), anulowanie wywołującego jako `OperationCanceledException`, a log
+  i `Message` wyjątku bez tytułu, treści i klucza.
+- **Wyrocznia:** guardrail PRD („nieudane generowanie nie kasuje treści”) + CLAUDE.md (stan końcowy `Failed`/`Ready`,
+  ponowienia ograniczone `MaxAttempts`) i reguła kategorii z planu S-02 (429/5xx/timeout → `Transient`, zła treść →
+  `InvalidOutput`, 400/401/403 → `Permanent`) — nie kod procesora.
+- **Dowód skuteczności:** mutacje M1–M8 z §3 Phase 4 dały czerwone testy (wyniki w §6.7). Nowy test w tym obszarze
+  powtarza taką mutację.
+- **Pułapki:** czas przesuwany zapisem `GenerationStartedAt`/`UpdatedAt` do bazy zmienia `xmin`, więc w teście
+  przejęcia odrzuca spóźniony zapis zamiast przejęcia — przesuwać `MutableTimeProvider`; stałe `Task.Delay` zamiast
+  `Gate().Entered`; artykuł testu zostawiony w `Generating` (kolejny test po przesunięciu zegara go przejmie) — każdy
+  test kończy w stanie końcowym, a klasa opróżnia kolejkę na starcie testu; ponowne sprawdzenie `IsClaimable` po
+  załadowaniu artykułu chroni węższe okno (pobrane przed przejęciem, załadowane po nim), w które test równoległy nie
+  trafia — test pilnuje konfliktu `xmin` przy przejęciu, nie tego sprawdzenia.
 
 ### 6.6 Smoke e2e przepływu w przeglądarce
 
@@ -259,6 +285,21 @@ wdrożeniu odpowiedniej fazy; wcześniej brzmi „TBD — see §3 Phase N”.
   `/api/tests/{id}` dla testu artykułu i sesji; `questionId` cudzy → 400) i `DailyLimitConcurrencyTests`
   (4 testy równoległe). Wyścig limitu potwierdzony (p2 9e99152 celowo czerwone), naprawiony blokadą
   advisory w `CreateAsync`/`RetryAsync` (p3 a71c7de). Korekty przeniesione do §2 (#5, #7) 2026-10-05.
+- **Phase 4 (`testing-generation-failure-paths`, automaty gotowe, smoke z kluczem czeka):** research nie znalazł
+  defektu w kodzie produkcyjnym; luki były w tym, co umiała fałszywka. `GenerationFailurePathTests` (6: inny wyjątek
+  i timeout → `Transient` → `Failed` z treścią; zatrzymanie hosta → `Generating` → po lease `Ready`; 8 równoległych
+  pobrań → jedno wywołanie; przejęcie lease → tylko drugi zestaw; spóźniony sukces po wyczerpanym przejęciu odrzucony —
+  zachowanie przyjęte, nie wymóg PRD), `OpenAiQuestionGeneratorTests` (19), dopisane asercje w
+  `GenerationProcessorTests` (treść przy `InvalidOutput`, kategoria porzuconego `Generating`) i
+  `ArticleEndpointsTests` (201 zapisuje treść po `Trim()`). Jedyna zmiana produkcyjna: konstruktor `internal` z
+  transportem w `OpenAiQuestionGenerator`. Dowody: M1 (filtr OCE bez warunku tokenu) → czerwony test timeoutu; M2
+  (filtr usunięty) → czerwony test zatrzymania hosta; M3 (inny wyjątek jako `Permanent`) → czerwone testy innego
+  wyjątku i timeoutu; M4 z planu (bez ponownego `IsClaimable`) zielona 10/10 — okno za wąskie, zastąpiona M4′
+  (ignorowany konflikt `xmin` przy przejęciu) → czerwony test równoległy; M5 (`catch` w `TrySaveAsync` rzuca dalej) →
+  oba testy przejęcia czerwone; M6 (401 → `Transient`) → czerwony przypadek 401; M7 (`maxRetries: 2`) → 4 czerwone
+  (429, 500, sieć, timeout); M8 (OCE bez filtra tokenu) → czerwony test anulowania wywołującego. Timeout SDK OpenAI
+  2.14 idzie gałęzią OCE (`TaskCanceledException`), nie `ClientResultException` ze statusem 0. Ręczne kroki S-02 3.5,
+  3.6, 4.8 — faza 6 planu, czeka na klucz.
 
 ## 7. What We Deliberately Don't Test
 

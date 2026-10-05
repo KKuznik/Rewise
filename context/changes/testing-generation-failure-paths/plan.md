@@ -461,26 +461,26 @@ Nie dotyczy: brak zmian schematu i migracji.
 
 #### Automated
 
-- [x] 4.1 Build bez ostrzeżeń: `dotnet build rewise.sln`
-- [x] 4.2 Testy mapowania zielone: `dotnet test rewise.sln --filter "FullyQualifiedName~OpenAiQuestionGeneratorTests"`
-- [x] 4.3 Brak podatnych pakietów: `dotnet list package --vulnerable --include-transitive`
+- [x] 4.1 Build bez ostrzeżeń: `dotnet build rewise.sln` — 0194c88
+- [x] 4.2 Testy mapowania zielone: `dotnet test rewise.sln --filter "FullyQualifiedName~OpenAiQuestionGeneratorTests"` — 0194c88
+- [x] 4.3 Brak podatnych pakietów: `dotnet list package --vulnerable --include-transitive` — 0194c88
 
 #### Manual
 
-- [x] 4.4 Mutacja M6 (401 mapowany na `Transient` w `OpenAiQuestionGenerator.cs:93`) daje czerwony przypadek 401; cofnięta
-- [x] 4.5 Mutacja M7 (`maxRetries: 2` w `OpenAiQuestionGenerator.cs:60`) daje czerwone sprawdzenie jednego żądania przy 429/500; cofnięta
-- [x] 4.6 Mutacja M8 (usunięty filtr `when (!ct.IsCancellationRequested)` w `OpenAiQuestionGenerator.cs:99`) daje czerwony test anulowania przez wywołującego; cofnięta
+- [x] 4.4 Mutacja M6 (401 mapowany na `Transient` w `OpenAiQuestionGenerator.cs:93`) daje czerwony przypadek 401; cofnięta — 0194c88
+- [x] 4.5 Mutacja M7 (`maxRetries: 2` w `OpenAiQuestionGenerator.cs:60`) daje czerwone sprawdzenie jednego żądania przy 429/500; cofnięta — 0194c88
+- [x] 4.6 Mutacja M8 (usunięty filtr `when (!ct.IsCancellationRequested)` w `OpenAiQuestionGenerator.cs:99`) daje czerwony test anulowania przez wywołującego; cofnięta — 0194c88
 
 ### Phase 5: Dokumentacja i plan testów
 
 #### Automated
 
-- [ ] 5.1 Cały zestaw zielony: `dotnet test rewise.sln`
-- [ ] 5.2 Testy frontendu nadal zielone: `npm test -- --watch=false` (w `web/`)
+- [x] 5.1 Cały zestaw zielony: `dotnet test rewise.sln`
+- [x] 5.2 Testy frontendu nadal zielone: `npm test -- --watch=false` (w `web/`)
 
 #### Manual
 
-- [ ] 5.3 §6.5 w `test-plan.md` opisuje wzorzec bez „TBD”, a §6.7 ma notatkę fazy 4 z wynikami M1–M8
+- [x] 5.3 §6.5 w `test-plan.md` opisuje wzorzec bez „TBD”, a §6.7 ma notatkę fazy 4 z wynikami M1–M8
 
 ### Phase 6: Ręczny smoke z kluczem OpenAI
 
