@@ -121,23 +121,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     public const string SeededContent = "Seeded article content.";
 
     // A fresh logged-in account over HTTP, with its id for assertions through the barrier.
-    public async Task<Caller> CreateCallerAsync()
-    {
-        var email = NewEmail();
-        using (var register = await RegisterAsync(email, Password))
-        {
-            register.EnsureSuccessStatusCode();
-        }
-
-        using var login = await LoginAsync(email, Password);
-        login.EnsureSuccessStatusCode();
-        var tokens = await login.Content.ReadFromJsonAsync<AccessTokenResponse>()
-            ?? throw new InvalidOperationException("Login returned no token response.");
-
-        await using var db = CreateContext();
-        var accountId = await db.Users.Where(a => a.Email == email).Select(a => a.Id).SingleAsync();
-        return new Caller(CreateClient(tokens.AccessToken), accountId);
-    }
+    public Task<Caller> CreateCallerAsync() => CreateCallerAsync(this);
 
     // The same through a derived host (WithWebHostBuilder, e.g. with a replaced service): registered and logged in
     // through `host`, so the bearer token is issued by the host that checks it; the database is this factory's.
@@ -204,6 +188,15 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         db.Articles.Add(article);
         await db.SaveChangesAsync();
         return article.Id;
+    }
+
+    // A Ready article with 5 questions and a completed post-add test: the article is in the session pool.
+    public async Task<Guid> SeedQualifyingArticleAsync(Guid accountId)
+    {
+        var article = await SeedArticleAsync(accountId, GenerationStatus.Ready, questionPositions: [1, 2, 3, 4, 5]);
+        var at = DateTimeOffset.UtcNow;
+        await SeedTestSessionAsync(accountId, article, isPostAdd: true, at, completedAt: at, correct: 5, incorrect: 0);
+        return article;
     }
 
     // A test of a seeded article, written as its owner with a chosen clock and score: all the article's questions

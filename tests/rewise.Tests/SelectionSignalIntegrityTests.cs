@@ -52,8 +52,8 @@ public sealed class SelectionSignalIntegrityTests(ApiFactory api) : IClassFixtur
     {
         using var caller = await api.CreateCallerAsync();
         // Pool membership only (a completed post-add test per article); this test is about the session's own flag.
-        await SeedQualifyingArticleAsync(caller);
-        await SeedQualifyingArticleAsync(caller);
+        await api.SeedQualifyingArticleAsync(caller.AccountId);
+        await api.SeedQualifyingArticleAsync(caller.AccountId);
 
         // A request flag would trip ck_test_sessions_session_not_post_add as a 500 if it reached the row.
         using var start = await caller.Client.PostAsJsonAsync("/api/sessions", Flags(true));
@@ -188,14 +188,6 @@ public sealed class SelectionSignalIntegrityTests(ApiFactory api) : IClassFixtur
             Incorrect += correct ? 0 : 1;
             LastIncorrect = !correct;
         }
-    }
-
-    // A Ready article with 5 questions and a completed post-add test: the article is in the session pool.
-    private async Task SeedQualifyingArticleAsync(Caller caller)
-    {
-        var article = await api.SeedArticleAsync(caller.AccountId, GenerationStatus.Ready, questionPositions: [1, 2, 3, 4, 5]);
-        var at = DateTimeOffset.UtcNow;
-        await api.SeedTestSessionAsync(caller.AccountId, article, isPostAdd: true, at, completedAt: at, correct: 5, incorrect: 0);
     }
 
     // Both spellings a client might try; the endpoints bind neither.

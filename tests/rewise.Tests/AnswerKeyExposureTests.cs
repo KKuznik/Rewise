@@ -63,8 +63,8 @@ public sealed class AnswerKeyExposureTests(ApiFactory api) : IClassFixture<ApiFa
     public async Task A_session_reveals_no_key_on_start_resume_or_read_until_a_question_is_answered()
     {
         using var caller = await api.CreateCallerAsync();
-        await SeedQualifyingArticleAsync(caller);
-        await SeedQualifyingArticleAsync(caller);
+        await api.SeedQualifyingArticleAsync(caller.AccountId);
+        await api.SeedQualifyingArticleAsync(caller.AccountId);
 
         Guid sessionId;
         Guid answeredId;
@@ -102,14 +102,6 @@ public sealed class AnswerKeyExposureTests(ApiFactory api) : IClassFixture<ApiFa
             using var json = await ReadJsonAsync(read);
             AnswerKeyShape.AssertHidesUnansweredKeys(json.RootElement, answered);
         }
-    }
-
-    // A Ready article with 5 questions and a completed post-add test: the article is in the session pool.
-    private async Task SeedQualifyingArticleAsync(Caller caller)
-    {
-        var article = await api.SeedArticleAsync(caller.AccountId, GenerationStatus.Ready, questionPositions: [1, 2, 3, 4, 5]);
-        var at = DateTimeOffset.UtcNow;
-        await api.SeedTestSessionAsync(caller.AccountId, article, isPostAdd: true, at, completedAt: at, correct: 5, incorrect: 0);
     }
 
     // Any option is a valid answer for this risk; the answer itself is what may reveal that question's key.

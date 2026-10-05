@@ -1,8 +1,6 @@
 using System.Net;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
-using Microsoft.AspNetCore.Authentication.BearerToken;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -24,7 +22,7 @@ public sealed class CrossLibrarySessionEndpointsTests(ApiFactory api) : IClassFi
     public async Task Start_below_the_threshold_returns_409_with_the_missing_count()
     {
         using var caller = await api.CreateCallerAsync();
-        await SeedQualifyingArticleAsync(caller);
+        await api.SeedQualifyingArticleAsync(caller.AccountId);
 
         using var response = await StartSessionAsync(caller);
 
@@ -45,7 +43,7 @@ public sealed class CrossLibrarySessionEndpointsTests(ApiFactory api) : IClassFi
     public async Task Articles_without_a_completed_post_add_test_are_not_in_the_pool()
     {
         using var caller = await api.CreateCallerAsync();
-        await SeedQualifyingArticleAsync(caller);
+        await api.SeedQualifyingArticleAsync(caller.AccountId);
         // Ready, never tested: waits for its first test.
         await api.SeedArticleAsync(caller.AccountId, GenerationStatus.Ready, questionPositions: [1, 2, 3, 4, 5]);
         // Ready, post-add test started but not finished: still waits for its first test.
@@ -71,10 +69,10 @@ public sealed class CrossLibrarySessionEndpointsTests(ApiFactory api) : IClassFi
     public async Task Excluded_articles_leave_the_pool_and_are_counted_in_the_409()
     {
         using var caller = await api.CreateCallerAsync();
-        await SeedQualifyingArticleAsync(caller);
+        await api.SeedQualifyingArticleAsync(caller.AccountId);
         // With these two in the draw the pool would hold 15 questions and a session would start.
-        await ExcludeAsync(caller, await SeedQualifyingArticleAsync(caller));
-        await ExcludeAsync(caller, await SeedQualifyingArticleAsync(caller));
+        await ExcludeAsync(caller, await api.SeedQualifyingArticleAsync(caller.AccountId));
+        await ExcludeAsync(caller, await api.SeedQualifyingArticleAsync(caller.AccountId));
 
         using var response = await StartSessionAsync(caller);
 
@@ -91,7 +89,7 @@ public sealed class CrossLibrarySessionEndpointsTests(ApiFactory api) : IClassFi
     public async Task An_excluded_article_without_a_first_test_counts_as_excluded_not_as_awaiting()
     {
         using var caller = await api.CreateCallerAsync();
-        await SeedQualifyingArticleAsync(caller);
+        await api.SeedQualifyingArticleAsync(caller.AccountId);
         // Ready, never tested, in the draw: finishing its first test grows the pool.
         await api.SeedArticleAsync(caller.AccountId, GenerationStatus.Ready, questionPositions: [1, 2, 3, 4, 5]);
         // Ready, never tested, excluded: its first test would not grow the pool.
@@ -113,11 +111,11 @@ public sealed class CrossLibrarySessionEndpointsTests(ApiFactory api) : IClassFi
         using var caller = await api.CreateCallerAsync();
         var included = new[]
         {
-            await SeedQualifyingArticleAsync(caller),
-            await SeedQualifyingArticleAsync(caller),
-            await SeedQualifyingArticleAsync(caller),
+            await api.SeedQualifyingArticleAsync(caller.AccountId),
+            await api.SeedQualifyingArticleAsync(caller.AccountId),
+            await api.SeedQualifyingArticleAsync(caller.AccountId),
         };
-        var excluded = await SeedQualifyingArticleAsync(caller);
+        var excluded = await api.SeedQualifyingArticleAsync(caller.AccountId);
         await ExcludeAsync(caller, excluded);
 
         using var response = await StartSessionAsync(caller);
@@ -135,8 +133,8 @@ public sealed class CrossLibrarySessionEndpointsTests(ApiFactory api) : IClassFi
     public async Task An_open_session_with_questions_of_an_article_excluded_after_its_start_can_be_finished()
     {
         using var caller = await api.CreateCallerAsync();
-        var excludedLater = await SeedQualifyingArticleAsync(caller);
-        await SeedQualifyingArticleAsync(caller);
+        var excludedLater = await api.SeedQualifyingArticleAsync(caller.AccountId);
+        await api.SeedQualifyingArticleAsync(caller.AccountId);
         using var first = await StartSessionAsync(caller);
         var created = await ReadTestAsync(first);
         // The pool is exactly the threshold, so the session holds every question of the article.
@@ -164,8 +162,8 @@ public sealed class CrossLibrarySessionEndpointsTests(ApiFactory api) : IClassFi
     public async Task Start_with_exactly_the_threshold_creates_a_session_of_all_pool_questions()
     {
         using var caller = await api.CreateCallerAsync();
-        var first = await SeedQualifyingArticleAsync(caller);
-        var second = await SeedQualifyingArticleAsync(caller);
+        var first = await api.SeedQualifyingArticleAsync(caller.AccountId);
+        var second = await api.SeedQualifyingArticleAsync(caller.AccountId);
 
         using var response = await StartSessionAsync(caller);
 
@@ -206,9 +204,9 @@ public sealed class CrossLibrarySessionEndpointsTests(ApiFactory api) : IClassFi
         using var caller = await api.CreateCallerAsync(app);
         var articles = new[]
         {
-            await SeedQualifyingArticleAsync(caller),
-            await SeedQualifyingArticleAsync(caller),
-            await SeedQualifyingArticleAsync(caller),
+            await api.SeedQualifyingArticleAsync(caller.AccountId),
+            await api.SeedQualifyingArticleAsync(caller.AccountId),
+            await api.SeedQualifyingArticleAsync(caller.AccountId),
         };
 
         using var response = await StartSessionAsync(caller);
@@ -273,9 +271,9 @@ public sealed class CrossLibrarySessionEndpointsTests(ApiFactory api) : IClassFi
         using var caller = await api.CreateCallerAsync();
         var articles = new[]
         {
-            await SeedQualifyingArticleAsync(caller),
-            await SeedQualifyingArticleAsync(caller),
-            await SeedQualifyingArticleAsync(caller),
+            await api.SeedQualifyingArticleAsync(caller.AccountId),
+            await api.SeedQualifyingArticleAsync(caller.AccountId),
+            await api.SeedQualifyingArticleAsync(caller.AccountId),
         };
 
         using var response = await StartSessionAsync(caller);
@@ -294,8 +292,8 @@ public sealed class CrossLibrarySessionEndpointsTests(ApiFactory api) : IClassFi
     public async Task Second_start_resumes_the_open_session()
     {
         using var caller = await api.CreateCallerAsync();
-        await SeedQualifyingArticleAsync(caller);
-        await SeedQualifyingArticleAsync(caller);
+        await api.SeedQualifyingArticleAsync(caller.AccountId);
+        await api.SeedQualifyingArticleAsync(caller.AccountId);
         using var first = await StartSessionAsync(caller);
         var created = await ReadTestAsync(first);
         using (var answer = await AnswerAsync(caller, created.Id, created.Questions[0].QuestionId, 0))
@@ -318,8 +316,8 @@ public sealed class CrossLibrarySessionEndpointsTests(ApiFactory api) : IClassFi
     public async Task Start_after_completion_creates_a_new_session()
     {
         using var caller = await api.CreateCallerAsync();
-        await SeedQualifyingArticleAsync(caller);
-        await SeedQualifyingArticleAsync(caller);
+        await api.SeedQualifyingArticleAsync(caller.AccountId);
+        await api.SeedQualifyingArticleAsync(caller.AccountId);
         using var first = await StartSessionAsync(caller);
         var completed = await ReadTestAsync(first);
         await AnswerAllAsync(caller, completed, correct: SessionSize);
@@ -338,8 +336,8 @@ public sealed class CrossLibrarySessionEndpointsTests(ApiFactory api) : IClassFi
     public async Task Open_session_is_resumed_even_when_the_pool_is_below_the_threshold()
     {
         using var caller = await api.CreateCallerAsync();
-        var shrinking = await SeedQualifyingArticleAsync(caller);
-        await SeedQualifyingArticleAsync(caller);
+        var shrinking = await api.SeedQualifyingArticleAsync(caller.AccountId);
+        await api.SeedQualifyingArticleAsync(caller.AccountId);
         using var first = await StartSessionAsync(caller);
         var created = await ReadTestAsync(first);
 
@@ -363,8 +361,8 @@ public sealed class CrossLibrarySessionEndpointsTests(ApiFactory api) : IClassFi
     public async Task Answers_in_a_session_are_not_post_add_and_complete_it()
     {
         using var caller = await api.CreateCallerAsync();
-        await SeedQualifyingArticleAsync(caller);
-        await SeedQualifyingArticleAsync(caller);
+        await api.SeedQualifyingArticleAsync(caller.AccountId);
+        await api.SeedQualifyingArticleAsync(caller.AccountId);
         using var start = await StartSessionAsync(caller);
         var session = await ReadTestAsync(start);
 
@@ -387,8 +385,8 @@ public sealed class CrossLibrarySessionEndpointsTests(ApiFactory api) : IClassFi
     public async Task Concurrent_starts_return_one_session()
     {
         using var caller = await api.CreateCallerAsync();
-        await SeedQualifyingArticleAsync(caller);
-        await SeedQualifyingArticleAsync(caller);
+        await api.SeedQualifyingArticleAsync(caller.AccountId);
+        await api.SeedQualifyingArticleAsync(caller.AccountId);
 
         var responses = await Task.WhenAll(StartSessionAsync(caller), StartSessionAsync(caller));
         try
@@ -419,8 +417,8 @@ public sealed class CrossLibrarySessionEndpointsTests(ApiFactory api) : IClassFi
     public async Task Open_session_endpoint_returns_204_then_the_id()
     {
         using var caller = await api.CreateCallerAsync();
-        await SeedQualifyingArticleAsync(caller);
-        await SeedQualifyingArticleAsync(caller);
+        await api.SeedQualifyingArticleAsync(caller.AccountId);
+        await api.SeedQualifyingArticleAsync(caller.AccountId);
 
         using (var none = await caller.Client.GetAsync("/api/sessions/open"))
         {
@@ -450,9 +448,9 @@ public sealed class CrossLibrarySessionEndpointsTests(ApiFactory api) : IClassFi
     {
         using var owner = await api.CreateCallerAsync();
         using var other = await api.CreateCallerAsync();
-        await SeedQualifyingArticleAsync(owner);
-        await SeedQualifyingArticleAsync(owner);
-        await SeedQualifyingArticleAsync(other);
+        await api.SeedQualifyingArticleAsync(owner.AccountId);
+        await api.SeedQualifyingArticleAsync(owner.AccountId);
+        await api.SeedQualifyingArticleAsync(other.AccountId);
         using var start = await StartSessionAsync(owner);
         var session = await ReadTestAsync(start);
 
@@ -479,8 +477,8 @@ public sealed class CrossLibrarySessionEndpointsTests(ApiFactory api) : IClassFi
     public async Task An_open_session_does_not_affect_article_tests()
     {
         using var caller = await api.CreateCallerAsync();
-        var article = await SeedQualifyingArticleAsync(caller);
-        await SeedQualifyingArticleAsync(caller);
+        var article = await api.SeedQualifyingArticleAsync(caller.AccountId);
+        await api.SeedQualifyingArticleAsync(caller.AccountId);
         using var start = await StartSessionAsync(caller);
         Assert.Equal(HttpStatusCode.Created, start.StatusCode);
 
@@ -517,15 +515,6 @@ public sealed class CrossLibrarySessionEndpointsTests(ApiFactory api) : IClassFi
     private sealed record ResultDto(bool IsCorrect, int CorrectOptionIndex, bool Completed, int CorrectCount, int IncorrectCount);
 
     private sealed record Counters(int Required, int Available, int Missing, int AwaitingFirstTest, int Excluded);
-
-    // A Ready article with 5 questions and a completed post-add test: the article is in the pool.
-    private async Task<Guid> SeedQualifyingArticleAsync(Caller caller)
-    {
-        var article = await api.SeedArticleAsync(caller.AccountId, GenerationStatus.Ready, questionPositions: [1, 2, 3, 4, 5]);
-        var at = DateTimeOffset.UtcNow;
-        await api.SeedTestSessionAsync(caller.AccountId, article, isPostAdd: true, at, completedAt: at, correct: 5, incorrect: 0);
-        return article;
-    }
 
     // Excludes the article from the draw as its owner, through a tracked entity and SaveChanges (lessons.md);
     // the pool rule is checked here on seeded state, the PUT …/exclusion endpoint in ArticleEndpointsTests.
