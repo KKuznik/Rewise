@@ -4,6 +4,7 @@ using Xunit;
 namespace rewise.Tests;
 
 // The pure check of the model's output: counts, options, index, and the shuffle that keeps the right answer right.
+[Trait("Category", "NoDocker")]
 public sealed class QuestionSetValidatorTests
 {
     private const int Min = 5;

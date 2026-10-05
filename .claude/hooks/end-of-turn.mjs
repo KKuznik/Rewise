@@ -1,11 +1,24 @@
 #!/usr/bin/env node
 // Stop: sweep every file changed this turn (also files rewritten through Bash) before the agent finishes.
 // web/: ESLint on changed web/src files, ngc typecheck (app + spec, templates included), the whole Vitest suite (~20 s).
-// .NET: dotnet build rewise.sln (CS errors and warnings — the baseline has 0), then dotnet test when Docker is up.
+// .NET: dotnet build rewise.sln (CS errors and warnings — the baseline has 0), then dotnet test: the whole suite when
+// Docker is up, otherwise only the Category=NoDocker classes; the integration tests are then left to the commit gate
+// (.githooks/pre-commit), which runs the full suite and blocks without Docker.
 // One retry: when this hook already sent the agent back, let it finish; the commit gate catches the rest.
+// Mechanics (env without UPDATE_CONTRACT_FIXTURES, output parsing, path classes) are shared with .githooks/pre-commit.mjs.
 import { readFileSync, existsSync } from 'node:fs';
-import { spawnSync } from 'node:child_process';
 import path from 'node:path';
+import {
+  run,
+  tail,
+  dockerUp,
+  withoutBundleTable,
+  dotnetBuildReport,
+  dotnetTestFailures,
+  isWeb,
+  isWebSource,
+  isDotnet,
+} from '../../.githooks/gates.mjs';
 
 let payload = {};
 try {
@@ -18,23 +31,6 @@ if (payload.stop_hook_active === true || Number(payload.loop_count ?? 0) > 0) pr
 
 const projectDir = process.env.CLAUDE_PROJECT_DIR || payload.cwd || process.cwd();
 const webDir = path.join(projectDir, 'web');
-const env = { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0', DOTNET_CLI_UI_LANGUAGE: 'en' };
-// CLAUDE.md: with this variable ContractFixtureTests rewrites the fixtures and passes — never in a gate.
-delete env.UPDATE_CONTRACT_FIXTURES;
-
-const run = (cmd, cwd, timeoutMs) => {
-  const r = spawnSync(cmd, { cwd, env, shell: true, encoding: 'utf8', timeout: timeoutMs, maxBuffer: 64 * 1024 * 1024 });
-  // ngc colours its output regardless of NO_COLOR; the reader is a model, not a terminal.
-  const out = `${r.stdout ?? ''}${r.stderr ?? ''}`.replace(/\x1b\[[0-9;]*m/g, '');
-  return { ok: r.status === 0, out, timedOut: r.error?.code === 'ETIMEDOUT' };
-};
-const tail = (text, lines = 120) => text.trimEnd().split(/\r?\n/).slice(-lines).join('\n');
-// ng test prints the whole bundle table before the results; keep only what says why a test failed.
-const withoutBundleTable = (text) =>
-  text
-    .split(/\r?\n/)
-    .filter((l) => l.trim() !== '' && !/ \| /.test(l) && !/^\S*\s*Building\.\.\./.test(l))
-    .join('\n');
 
 const git = (args) => run(`git ${args}`, projectDir, 15_000);
 const changed = [
@@ -47,15 +43,14 @@ const changed = [
 ];
 if (changed.length === 0) process.exit(0); // Q&A turn: nothing to check
 
-const webChanged = changed.filter((f) => f.startsWith('web/') && !f.endsWith('.md'));
+const webChanged = changed.filter(isWeb);
 const lintFiles = webChanged
-  .filter((f) => /^web\/src\/.+\.(ts|html)$/.test(f) && existsSync(path.join(projectDir, f)))
+  .filter((f) => isWebSource(f) && existsSync(path.join(projectDir, f)))
   .map((f) => f.slice('web/'.length));
-const dotnetChanged = changed.some(
-  (f) => !f.startsWith('web/') && (/\.(cs|csproj|sln|props|targets)$/.test(f) || /(^|\/)appsettings[^/]*\.json$/.test(f)),
-);
+const dotnetChanged = changed.some(isDotnet);
 
 const report = [];
+const notes = [];
 
 if (webChanged.length > 0) {
   if (lintFiles.length > 0) {
@@ -72,37 +67,28 @@ if (webChanged.length > 0) {
 
 if (dotnetChanged) {
   const build = run('dotnet build rewise.sln -nologo -v q -clp:NoSummary', projectDir, 90_000);
-  const diagnostics = [...new Set(build.out.split(/\r?\n/).filter((l) => /: (error|warning) [A-Z]+\d+/.test(l)))];
-  // API running from Visual Studio (F5) locks bin/: the copy fails after compiling. Not a code defect — skip, do not block.
-  const isLock = (l) => /: (error|warning) MSB30(21|26|27)\b/.test(l);
-  const blocking = diagnostics.filter((l) => !isLock(l));
-  const locked = diagnostics.some(isLock);
+  // A locked bin/ (API running from Visual Studio, F5) is not a code defect: it does not block here, and skips the tests.
+  const { blocking, locked } = dotnetBuildReport(build.out);
 
   if (blocking.length > 0) {
     report.push(`dotnet build rewise.sln reports errors/warnings (the baseline has 0 warnings):\n${tail(blocking.join('\n'))}`);
   } else if (!build.ok && !locked) {
     report.push(`dotnet build rewise.sln fails:\n${tail(build.out)}`);
-  } else if (build.ok && run('docker info', projectDir, 15_000).ok) {
-    // Integration tests need Docker (Testcontainers). Without it they are left to the commit gate.
-    // -v q alone drops the assertion message; the console logger at normal keeps it, but also every passed test
-    // and the app's own logs (EF Core SQL). Keep only the "Failed <test>" blocks and the totals.
-    const test = run('dotnet test rewise.sln --no-build -nologo -v q --logger "console;verbosity=normal"', projectDir, 120_000);
+  } else if (build.ok) {
+    // Integration tests need Docker (Testcontainers). Without it only the classes marked [Trait("Category", "NoDocker")]
+    // run here; a new class without the trait runs only in the commit gate.
+    const docker = dockerUp(projectDir);
+    const filter = docker ? '' : ' --filter Category=NoDocker';
+    const cmd = `dotnet test rewise.sln --no-build${filter} -nologo -v q --logger "console;verbosity=normal"`;
+    const test = run(cmd, projectDir, 120_000);
     if (!test.ok) {
-      const blocks = [];
-      let current = null;
-      for (const l of test.out.split(/\r?\n/)) {
-        if (/^ {2}Failed \S/.test(l)) {
-          current = [l];
-          blocks.push(current);
-        } else if (current && (/^ {2}(Passed|Skipped) \S/.test(l) || /^(info|warn|dbug|fail|trce|crit): /.test(l) || l.startsWith('[') || current.length >= 25)) {
-          current = null;
-        } else if (current && l.trim() !== '') {
-          current.push(l);
-        }
-      }
-      const totals = test.out.split(/\r?\n/).filter((l) => /^\s*(Total tests|Passed|Failed|Skipped):/.test(l));
-      const detail = blocks.length > 0 ? [...blocks.map((b) => b.join('\n')), ...totals].join('\n') : tail(test.out, 150);
-      report.push(`dotnet test rewise.sln fails${test.timedOut ? ' (timed out)' : ''}:\n${tail(detail, 200)}`);
+      report.push(`${cmd.split(' -nologo')[0]} fails${test.timedOut ? ' (timed out)' : ''}:\n${tail(dotnetTestFailures(test.out), 200)}`);
+    } else if (!docker) {
+      notes.push(
+        'Docker is not running, so only the Category=NoDocker tests ran (passed). The integration tests (test-plan ' +
+          '#1 contract fixtures, #2 post-add signal, #5 account barrier and API route registry, #6 answer-key leak) ' +
+          'run in the commit gate (.githooks/pre-commit), which blocks the commit until Docker is up.',
+      );
     }
   }
 }
@@ -111,4 +97,6 @@ if (report.length > 0) {
   process.stderr.write(`Fix these before you finish:\n\n${report.join('\n\n')}\n`);
   process.exit(2);
 }
+// Information, not an error: no block.
+if (notes.length > 0) process.stderr.write(`${notes.join('\n')}\n`);
 process.exit(0);

@@ -4,6 +4,7 @@ using Xunit;
 namespace rewise.Tests;
 
 // FR-011 classification and weights: every decision of the rule as a named case, no drawing involved.
+[Trait("Category", "NoDocker")]
 public sealed class SessionQuestionWeightsTests
 {
     private const int Precision = 10;

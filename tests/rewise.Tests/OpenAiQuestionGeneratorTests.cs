@@ -13,6 +13,7 @@ namespace rewise.Tests;
 // The mapping from OpenAI's answers to a failure category (the S-02 rule: 429/5xx/timeout/network → Transient,
 // unusable output → InvalidOutput, 400/401/403 → Permanent). The category decides whether a paid call is repeated,
 // so it is checked behind a fake HTTP handler: no database, no real model call.
+[Trait("Category", "NoDocker")]
 public sealed class OpenAiQuestionGeneratorTests(ITestOutputHelper output)
 {
     private const string ApiKey = "sk-test-SECRET-key";

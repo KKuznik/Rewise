@@ -6,6 +6,7 @@ namespace rewise.Tests;
 
 // FR-011 selection: places split by WeakQuestionShare, shortages topped up from the other group, weighted draws,
 // shuffled order. A fixed clock and a seeded Random keep every case, including the distribution ones, deterministic.
+[Trait("Category", "NoDocker")]
 public sealed class WeightedSessionQuestionSelectorTests
 {
     private const int Seed = 20260930;

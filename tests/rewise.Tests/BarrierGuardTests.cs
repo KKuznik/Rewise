@@ -6,6 +6,7 @@ namespace rewise.Tests;
 // The FR-003 write barrier lives in SaveChanges and the read barrier in the global query filter.
 // These calls go around one or both, so app code may use them only with a written justification:
 // a `// barrier-exception: <why>` comment on the same line or the line above.
+[Trait("Category", "NoDocker")]
 public sealed class BarrierGuardTests
 {
     private static readonly (string Name, Regex Pattern)[] Bypasses =

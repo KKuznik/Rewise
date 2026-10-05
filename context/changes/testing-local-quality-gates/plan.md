@@ -358,25 +358,25 @@ Brak zmian schematu i danych. Wycofanie: `git config --unset core.hooksPath` prz
 
 #### Automated
 
-- [x] 1.1 `git check-attr eol .githooks/pre-commit` zwraca `lf`, a plik nie zawiera `\r`
-- [x] 1.2 Bez ustawionego `core.hooksPath`: `sh .githooks/pre-commit` przy zastage'owanym, poprawnym pliku `.cs` kończy się kodem 0, a `dotnet test` przechodzi z `--artifacts-path`
-- [x] 1.3 Ten sam przebieg przy uruchomionym API z Visual Studio (zablokowany `bin/`) też kończy się kodem 0 — albo, jeśli `--artifacts-path` nie działa, blokuje z komunikatem o zatrzymaniu API (wynik zapisany w planie)
-- [x] 1.4 Zastage'owany sam plik `.md` → kod 0 w czasie < 2 s
-- [x] 1.5 `dotnet build rewise.sln` bez ostrzeżeń, `dotnet test rewise.sln` zielone, `npm test -- --watch=false` zielone
+- [x] 1.1 `git check-attr eol .githooks/pre-commit` zwraca `lf`, a plik nie zawiera `\r` — 426e412
+- [x] 1.2 Bez ustawionego `core.hooksPath`: `sh .githooks/pre-commit` przy zastage'owanym, poprawnym pliku `.cs` kończy się kodem 0, a `dotnet test` przechodzi z `--artifacts-path` — 426e412
+- [x] 1.3 Ten sam przebieg przy uruchomionym API z Visual Studio (zablokowany `bin/`) też kończy się kodem 0 — albo, jeśli `--artifacts-path` nie działa, blokuje z komunikatem o zatrzymaniu API (wynik zapisany w planie) — 426e412
+- [x] 1.4 Zastage'owany sam plik `.md` → kod 0 w czasie < 2 s — 426e412
+- [x] 1.5 `dotnet build rewise.sln` bez ostrzeżeń, `dotnet test rewise.sln` zielone, `npm test -- --watch=false` zielone — 426e412
 
 #### Manual
 
-- [x] 1.6 Raport porażki jest czytelny: nazwa bramki, polecenie, wycięte błędy bez tabeli bundli i logów EF
+- [x] 1.6 Raport porażki jest czytelny: nazwa bramki, polecenie, wycięte błędy bez tabeli bundli i logów EF — 426e412
 
 ### Phase 2: Hook Stop — testy bez Dockera i wspólny moduł
 
 #### Automated
 
-- [ ] 2.1 `dotnet test rewise.sln --filter Category=NoDocker` uruchamia dokładnie testy 5 oznaczonych klas i przechodzi bez Dockera
-- [ ] 2.2 `echo '{}' | node .claude/hooks/end-of-turn.mjs` przy zmianie `.cs` i wyłączonym Dockerze uruchamia testy `NoDocker` (widać w czasie/wyjściu) i kończy się kodem 0
-- [ ] 2.3 To samo przy zmianie `.cs` i włączonym Dockerze — pełny `dotnet test`, kod 0
-- [ ] 2.4 `echo '{"stop_hook_active":true}' | node .claude/hooks/end-of-turn.mjs` → kod 0 natychmiast
-- [ ] 2.5 `dotnet test rewise.sln` zielone (252 testy, bez zmiany liczby)
+- [x] 2.1 `dotnet test rewise.sln --filter Category=NoDocker` uruchamia dokładnie testy 5 oznaczonych klas i przechodzi bez Dockera
+- [x] 2.2 `echo '{}' | node .claude/hooks/end-of-turn.mjs` przy zmianie `.cs` i wyłączonym Dockerze uruchamia testy `NoDocker` (widać w czasie/wyjściu) i kończy się kodem 0
+- [x] 2.3 To samo przy zmianie `.cs` i włączonym Dockerze — pełny `dotnet test`, kod 0
+- [x] 2.4 `echo '{"stop_hook_active":true}' | node .claude/hooks/end-of-turn.mjs` → kod 0 natychmiast
+- [x] 2.5 `dotnet test rewise.sln` zielone (252 testy, bez zmiany liczby)
 
 ### Phase 3: Włączenie i dowód skuteczności
 
