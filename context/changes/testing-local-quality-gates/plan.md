@@ -372,25 +372,25 @@ Brak zmian schematu i danych. Wycofanie: `git config --unset core.hooksPath` prz
 
 #### Automated
 
-- [x] 2.1 `dotnet test rewise.sln --filter Category=NoDocker` uruchamia dokładnie testy 5 oznaczonych klas i przechodzi bez Dockera
-- [x] 2.2 `echo '{}' | node .claude/hooks/end-of-turn.mjs` przy zmianie `.cs` i wyłączonym Dockerze uruchamia testy `NoDocker` (widać w czasie/wyjściu) i kończy się kodem 0
-- [x] 2.3 To samo przy zmianie `.cs` i włączonym Dockerze — pełny `dotnet test`, kod 0
-- [x] 2.4 `echo '{"stop_hook_active":true}' | node .claude/hooks/end-of-turn.mjs` → kod 0 natychmiast
-- [x] 2.5 `dotnet test rewise.sln` zielone (252 testy, bez zmiany liczby)
+- [x] 2.1 `dotnet test rewise.sln --filter Category=NoDocker` uruchamia dokładnie testy 5 oznaczonych klas i przechodzi bez Dockera — 11be559
+- [x] 2.2 `echo '{}' | node .claude/hooks/end-of-turn.mjs` przy zmianie `.cs` i wyłączonym Dockerze uruchamia testy `NoDocker` (widać w czasie/wyjściu) i kończy się kodem 0 — 11be559
+- [x] 2.3 To samo przy zmianie `.cs` i włączonym Dockerze — pełny `dotnet test`, kod 0 — 11be559
+- [x] 2.4 `echo '{"stop_hook_active":true}' | node .claude/hooks/end-of-turn.mjs` → kod 0 natychmiast — 11be559
+- [x] 2.5 `dotnet test rewise.sln` zielone (252 testy, bez zmiany liczby) — 11be559
 
 ### Phase 3: Włączenie i dowód skuteczności
 
 #### Automated
 
-- [ ] 3.1 `git config --get core.hooksPath` zwraca `.githooks`
-- [ ] 3.2 Każda mutacja Q1–Q12 daje oczekiwany wynik z tabeli; po cofnięciu `git status` jest czysty względem stanu przed mutacją
-- [ ] 3.3 Po Q12 `git diff --stat web/src/testing/contract` jest pusty
-- [ ] 3.4 Commit samej zmiany planu (`.md`) przechodzi bez uruchamiania bramek
-- [ ] 3.5 Poprawny commit z `.cs` i `web/src` przechodzi przez obie gałęzie (czas zapisany)
+- [x] 3.1 `git config --get core.hooksPath` zwraca `.githooks`
+- [x] 3.2 Każda mutacja Q1–Q12 daje oczekiwany wynik z tabeli; po cofnięciu `git status` jest czysty względem stanu przed mutacją
+- [x] 3.3 Po Q12 `git diff --stat web/src/testing/contract` jest pusty
+- [x] 3.4 Commit samej zmiany planu (`.md`) przechodzi bez uruchamiania bramek
+- [x] 3.5 Poprawny commit z `.cs` i `web/src` przechodzi przez obie gałęzie (czas zapisany)
 
 #### Manual
 
-- [ ] 3.6 Commit z Visual Studio 2022 (Git Changes) zmiany `.cs` uruchamia hook: przy zepsutym pliku VS pokazuje raport i commit nie powstaje, przy poprawnym przechodzi
+- [x] 3.6 Commit z Visual Studio 2022 (Git Changes) zmiany `.cs` uruchamia hook: przy zepsutym pliku VS pokazuje raport i commit nie powstaje, przy poprawnym przechodzi
 
 ### Phase 4: Dokumentacja i plan testów
 

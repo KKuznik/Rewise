@@ -66,7 +66,9 @@ if (webChanged.length > 0) {
 }
 
 if (dotnetChanged) {
-  const build = run('dotnet build rewise.sln -nologo -v q -clp:NoSummary', projectDir, 90_000);
+  // TreatWarningsAsErrors: a warning alone leaves the DLL written, so the next incremental build skips the compiler and
+  // prints nothing — the warning would block one turn and then vanish (mutation Q1, phase 3). As in the commit gate.
+  const build = run('dotnet build rewise.sln -p:TreatWarningsAsErrors=true -nologo -v q -clp:NoSummary', projectDir, 90_000);
   // A locked bin/ (API running from Visual Studio, F5) is not a code defect: it does not block here, and skips the tests.
   const { blocking, locked } = dotnetBuildReport(build.out);
 
