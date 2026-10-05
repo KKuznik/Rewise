@@ -261,6 +261,15 @@ przed commitem; wyniki trafiają do Progress i do §6.7 planu testów.
 
 - Komunikaty błędów z obu czerwonych przebiegów wskazują krok, a nie tylko timeout ogólny
 
+**Wyniki (2026-10-05, `E2E_PORT=4210`, oba serwery z zimnego startu):**
+
+- Złamanie 1 (`withToken` bez nagłówka) → czerwony w kroku 1, `smoke.spec.ts:49`: brak „Logged in as <e-mail>”;
+  strona pokazuje „Could not load your account.” (401 z `/api/me`). Nagłówek „Your library” i „Log out” są widoczne
+  mimo złamania — połączenie łapie dopiero asercja na e-mailu z `/api/me`.
+- Złamanie 2 (`isFinalStatus` z `Generating`) → czerwony w kroku 3, `smoke.spec.ts:63`: oczekiwano `Ready|Generation failed`,
+  otrzymano „Generating questions… (0 s)” — asercja statusu, nie limit testu (90 s).
+- Po cofnięciu obu: `git diff --quiet web/src`, zielony w 21,9 s.
+
 ---
 
 ## Phase 4: Dokumentacja i plan testów
@@ -358,9 +367,9 @@ Brak zmian schematu. `dotnet ef database update` w przygotowaniu tylko nakłada 
 
 #### Automated
 
-- [x] 2.1 `npm run e2e` zielony z zimnego startu
-- [x] 2.2 `npm run e2e` zielony trzy razy z rzędu (bez danych z poprzednich przebiegów — każdy na nowym koncie)
-- [x] 2.3 `grep -n "waitForTimeout\|toHaveCount(5)\|'5 questions'" web/tests/e2e/smoke.spec.ts` nic nie zwraca
+- [x] 2.1 `npm run e2e` zielony z zimnego startu — 9071b4c
+- [x] 2.2 `npm run e2e` zielony trzy razy z rzędu (bez danych z poprzednich przebiegów — każdy na nowym koncie) — 9071b4c
+- [x] 2.3 `grep -n "waitForTimeout\|toHaveCount(5)\|'5 questions'" web/tests/e2e/smoke.spec.ts` nic nie zwraca — 9071b4c
 
 #### Manual
 
@@ -371,9 +380,9 @@ Brak zmian schematu. `dotnet ef database update` w przygotowaniu tylko nakłada 
 
 #### Automated
 
-- [ ] 3.1 Złamanie 1: `npm run e2e` czerwony w kroku po rejestracji
-- [ ] 3.2 Złamanie 2: `npm run e2e` czerwony na oczekiwaniu na `Ready`
-- [ ] 3.3 Po cofnięciu obu: `git diff --quiet web/src` i `npm run e2e` zielony
+- [x] 3.1 Złamanie 1: `npm run e2e` czerwony w kroku po rejestracji
+- [x] 3.2 Złamanie 2: `npm run e2e` czerwony na oczekiwaniu na `Ready`
+- [x] 3.3 Po cofnięciu obu: `git diff --quiet web/src` i `npm run e2e` zielony
 
 #### Manual
 
