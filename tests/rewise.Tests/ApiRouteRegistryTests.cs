@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
@@ -78,9 +79,12 @@ public sealed class ApiRouteRegistryTests(ApiFactory api) : IClassFixture<ApiFac
         var mapped = api.Services.GetRequiredService<EndpointDataSource>().Endpoints
             .OfType<RouteEndpoint>()
             .SelectMany(e => (e.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods ?? new[] { "*" })
-                .Select(method => (Method: method, Pattern: "/" + (e.RoutePattern.RawText ?? "").TrimStart('/'))))
+                .Select(method => (Method: method, Pattern: "/" + (e.RoutePattern.RawText ?? "").TrimStart('/'),
+                    Anonymous: e.Metadata.GetMetadata<IAllowAnonymous>() is not null)))
             .ToList();
-        var actual = mapped.Where(r => r.Pattern.StartsWith("/api", StringComparison.Ordinal)).ToHashSet();
+        var actual = mapped.Where(r => r.Pattern.StartsWith("/api", StringComparison.Ordinal))
+            .Select(r => (r.Method, r.Pattern))
+            .ToHashSet();
         var expected = Registry.Select(r => (r.Method, r.Pattern)).ToHashSet();
 
         var missing = actual.Except(expected).Order().ToList();
@@ -98,7 +102,19 @@ public sealed class ApiRouteRegistryTests(ApiFactory api) : IClassFixture<ApiFac
                 : ""));
 
         // CLAUDE.md: no top-level endpoint except /health, so nothing escapes the /api group and this registry.
-        Assert.Equal(new[] { ("GET", "/health") }, mapped.Where(r => !r.Pattern.StartsWith("/api", StringComparison.Ordinal)));
+        Assert.Equal(new[] { ("GET", "/health") }, mapped
+            .Where(r => !r.Pattern.StartsWith("/api", StringComparison.Ordinal))
+            .Select(r => (r.Method, r.Pattern)));
+
+        // The kind is checked against the endpoint: a stray .AllowAnonymous() leaves the route without an account, so the
+        // query filter still answers 404 and the probe alone would stay green (CLAUDE.md: IAllowAnonymous wins).
+        var kinds = Registry.ToDictionary(r => (r.Method, r.Pattern), r => r.Kind);
+        var wrongAnonymity = mapped
+            .Where(r => kinds.TryGetValue((r.Method, r.Pattern), out var kind) && r.Anonymous != (kind == RouteKind.Anonymous))
+            .Select(r => $"{r.Method} {r.Pattern} ({(r.Anonymous ? "anonymous" : "requires a token")}, registered as {kinds[(r.Method, r.Pattern)]})")
+            .ToList();
+        Assert.True(wrongAnonymity.Count == 0,
+            "A route's AllowAnonymous metadata does not match its RouteKind: " + string.Join(", ", wrongAnonymity));
     }
 
     [Fact]

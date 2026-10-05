@@ -92,6 +92,23 @@ public sealed class DailyLimitConcurrencyTests(ApiFactory api) : IClassFixture<A
         Assert.Equal(Limits.DailyGenerationLimit, await CountInWindowAsync(db));
     }
 
+    // Far below the limit, so only the article's row version decides: one retry wins, the others are a 409 that uses no slot.
+    [Fact]
+    public async Task Parallel_retries_of_one_article_accept_exactly_one_and_log_one_request()
+    {
+        using var caller = await api.CreateCallerAsync();
+        var article = await api.SeedArticleAsync(caller.AccountId, GenerationStatus.Failed);
+
+        var statuses = await SendTogetherAsync(caller, Enumerable.Range(0, ParallelRequests).Select(_ => RetryRequest(article)));
+
+        var accepted = statuses.Count(s => s == HttpStatusCode.Accepted);
+        Assert.True(accepted == 1 && statuses.Count(s => s == HttpStatusCode.Conflict) == statuses.Count - 1,
+            $"Expected 1 × 202 and {statuses.Count - 1} × 409, got {accepted} accepted: {Histogram(statuses)}.");
+        await using var db = api.CreateContext(caller.AccountId);
+        Assert.Equal(GenerationStatus.Queued, (await db.Articles.SingleAsync()).GenerationStatus);
+        Assert.Equal(1, await CountInWindowAsync(db));
+    }
+
     private HttpRequestMessage AddRequest() =>
         new(HttpMethod.Post, "/api/articles")
         {

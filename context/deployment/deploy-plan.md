@@ -59,6 +59,11 @@ updated_at: 2026-09-28
 >   - **Rate limiting per IP na `/api/auth/*`** (wbudowany w .NET 8, `AddRateLimiter`) — dziś go nie ma, a
 >     otwarta rejestracja to wektor kosztowy z rejestru ryzyk. IP klienta pochodzi z `X-Forwarded-For`
 >     (już skonfigurowane `UseForwardedHeaders`).
+>     Rozważyć też `POST /api/articles` i `/retry`. Od testing-account-barrier-abuse dzienny limit jest
+>     sprawdzany pod `pg_advisory_xact_lock` na konto (`BeginLimitTransactionAsync`). Każde żądanie, które
+>     czeka na tę blokadę, trzyma połączenie z puli Npgsql (domyślnie 100), bez `lock_timeout`, więc czeka
+>     do `CommandTimeout` (30 s, potem 500). Ponad 100 równoległych żądań jednego konta chwilowo
+>     wyczerpałoby pulę dla wszystkich.
 >   - **Lockout 5 prób / 5 min** pozwala każdemu trzymać znany e-mail stale zablokowany; rate limiting
 >     go łagodzi — zdecydować, czy lockout zostaje jedyną ochroną przed brute force.
 >   - **Enumeracja kont jest możliwa** (`/register` zwraca `DuplicateUserName`; login dla nieznanego

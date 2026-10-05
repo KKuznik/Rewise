@@ -290,6 +290,24 @@ Blokada serializuje wyłącznie żądania generowania jednego konta. Dodanie art
 
 Brak migracji i zmian schematu. Wycofanie to cofnięcie kodu; dane nie zależą od blokady.
 
+## Odstępstwa przy implementacji
+
+Dopisane po przeglądzie (`reviews/impl-review.md`, F2). Bloki faz i tytuły w Progress zostają w brzmieniu z planowania.
+
+- **15 tras, nie 13.** Research liczył `register|login|refresh` jako jeden wiersz. Rejestr ma wszystkie 15, a kryterium 1.5 sprawdzono dla 15. Trasy grupy zmapowane pod `""` mają w `RawText` końcowy ukośnik (`/api/articles/`).
+- **Dodatki w `ApiRouteRegistryTests` ponad plan:**
+  - jedyna trasa spoza `/api` to `GET /health`;
+  - test spójności: `{id}` w ścieżce ⇔ `ForeignIdNotFound` z co najmniej jednym `ProbeResource`;
+  - tabela `questions` w migawce;
+  - po przeglądzie (F1) zgodność `IAllowAnonymous` z `RouteKind.Anonymous`.
+- **Faza 2 → 3 bez przerwy.** Hook końca tury (`.claude/hooks/end-of-turn.mjs`) wymaga zielonego `dotnet test rewise.sln`. Po commicie czerwonej fazy 2 (`9e99152`) poprawkę z fazy 3 zrobiono od razu w głównym kontekście, nie przez subagenta (decyzja autora).
+- **`CLAUDE.md` poza dwoma planowanymi bulletami:**
+  - bullet „`CurrentAccount.Id` has exactly two writers” mówi teraz o jedynym wyjątku *po stronie odczytu*, bo blokada advisory to drugie miejsce z `// barrier-exception:` (nie czyta ani nie zapisuje danych konta);
+  - do listy testów w „Repository state” dopisano obie nowe klasy.
+- **`test-plan.md`:**
+  - wzorzec testu równoległego jest w nowej sekcji §6.4a zamiast przenumerowania §6, bo zarchiwizowana faza 2 odwołuje się do „§6.7”;
+  - §6.7 dostała notatkę o fazie 3.
+
 ## References
 
 - Research: `context/changes/testing-account-barrier-abuse/research.md`
