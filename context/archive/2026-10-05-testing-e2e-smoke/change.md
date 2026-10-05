@@ -1,10 +1,10 @@
 ---
 change_id: testing-e2e-smoke
 title: Smoke e2e minimalnego przepływu (rollout Phase 6, ryzyko #8)
-status: impl_reviewed
+status: archived
 created: 2026-10-05
 updated: 2026-10-05
-archived_at: null
+archived_at: 2026-10-05T13:41:08Z
 ---
 
 ## Notes
