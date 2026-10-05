@@ -155,6 +155,137 @@ public sealed class GenerationFailurePathTests(ApiFactory api) : IClassFixture<A
         Assert.Equal(2, Fake.CallsFor(title));
     }
 
+    [Fact]
+    public async Task Parallel_pickups_of_one_article_call_the_model_once()
+    {
+        var owner = await CreateAccountAsync();
+        var title = NewTitle();
+        // Only the first call is gated; a second claimer would get the unscripted success and show up in CallsFor.
+        // What this pins is the row-version check on the claim. The in-memory IsClaimable re-check after loading
+        // covers a narrower window (picked before the winner's claim, loaded after it) that this race does not reach.
+        var gate = FakeQuestionGenerator.Gate();
+        Fake.ScriptAsync(title, gate.Outcome);
+        var id = await SeedArticleAsync(owner, title);
+
+        // Every call is built first and waits on one start gate, so all of them race for the same queued row.
+        var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var processor = Processor;
+        var calls = Enumerable.Range(0, 8)
+            .Select(_ => Task.Run(async () =>
+            {
+                await start.Task;
+                return await processor.ProcessNextAsync(CancellationToken.None);
+            }))
+            .ToList();
+        start.SetResult();
+
+        await gate.Entered.WaitAsync(WaitLimit);
+
+        // The seven losers finish while the winner is still held mid-call: a dropped claim, a stale read or an empty queue.
+        var pending = calls.ToList();
+        while (pending.Count > 1)
+        {
+            var finished = await Task.WhenAny(pending).WaitAsync(WaitLimit);
+            pending.Remove(finished);
+        }
+        Assert.False(pending[0].IsCompleted);
+
+        gate.Release(FakeQuestionGenerator.ValidSet(5));
+        await Task.WhenAll(calls).WaitAsync(WaitLimit);
+
+        // No call threw; whether a loser saw the job (true) or an empty queue (false) depends on timing.
+        Assert.All(calls, call => Assert.Equal(TaskStatus.RanToCompletion, call.Status));
+        Assert.Equal(1, Fake.CallsFor(title));
+        var ready = await LoadAsync(owner, id);
+        Assert.Equal(GenerationStatus.Ready, ready.GenerationStatus);
+        Assert.Equal(1, ready.GenerationAttempts);
+        Assert.Null(ready.GenerationError);
+        Assert.Equal(ArticleContent, ready.Content);
+        var questions = await QuestionsAsync(owner, id);
+        Assert.Equal(Enumerable.Range(1, 5), questions.Select(q => q.Position));
+    }
+
+    [Fact]
+    public async Task A_lease_takeover_keeps_only_the_second_set_when_the_first_call_returns_late()
+    {
+        var owner = await CreateAccountAsync();
+        var title = NewTitle();
+        var gate = FakeQuestionGenerator.Gate();
+        Fake.ScriptAsync(title, gate.Outcome);
+        Fake.Script(title, FakeQuestionGenerator.Return(TakeoverSet(5)));
+        var id = await SeedArticleAsync(owner, title);
+
+        // A claims the article and is held mid-call.
+        var first = Processor.ProcessNextAsync(CancellationToken.None);
+        await gate.Entered.WaitAsync(WaitLimit);
+
+        // A's lease runs out: B takes the job over and finishes it with its own set.
+        _clock.Advance(TimeSpan.FromMinutes(Settings.LeaseMinutes + 1));
+        Assert.True(await Processor.ProcessNextAsync(CancellationToken.None).WaitAsync(WaitLimit));
+        Assert.Equal(2, Fake.CallsFor(title));
+
+        // A's answer arrives late: it is dropped without overwriting or adding to B's set.
+        gate.Release(FakeQuestionGenerator.ValidSet(5));
+        Assert.True(await first.WaitAsync(WaitLimit));
+
+        var ready = await LoadAsync(owner, id);
+        Assert.Equal(GenerationStatus.Ready, ready.GenerationStatus);
+        Assert.Equal(2, ready.GenerationAttempts);
+        Assert.Null(ready.GenerationError);
+        Assert.Equal(ArticleContent, ready.Content);
+        var questions = await QuestionsAsync(owner, id);
+        Assert.Equal(Enumerable.Range(1, 5), questions.Select(q => q.Position));
+        Assert.All(questions, q => Assert.StartsWith(TakeoverQuestionPrefix, q.Text));
+        Assert.Equal(2, Fake.CallsFor(title));
+    }
+
+    [Fact]
+    public async Task A_late_success_after_an_exhausted_takeover_failed_the_article_is_discarded()
+    {
+        // Accepted behaviour, pinned on purpose rather than required by the PRD: the paid late answer is thrown away,
+        // but the content stays and the owner still has "Try again".
+        var owner = await CreateAccountAsync();
+        var title = NewTitle();
+        var gate = FakeQuestionGenerator.Gate();
+        Fake.ScriptAsync(title, gate.Outcome);
+        var id = await SeedArticleAsync(owner, title, attempts: Settings.MaxAttempts - 1);
+
+        // A takes the last attempt and is held mid-call.
+        var first = Processor.ProcessNextAsync(CancellationToken.None);
+        await gate.Entered.WaitAsync(WaitLimit);
+
+        // Past the lease, B finds every attempt used and fails the article without another call.
+        _clock.Advance(TimeSpan.FromMinutes(Settings.LeaseMinutes + 1));
+        Assert.True(await Processor.ProcessNextAsync(CancellationToken.None).WaitAsync(WaitLimit));
+        var failed = await LoadAsync(owner, id);
+        Assert.Equal(GenerationStatus.Failed, failed.GenerationStatus);
+        Assert.Equal("Transient", failed.GenerationError);
+        Assert.Equal(1, Fake.CallsFor(title));
+
+        // A's success arrives after the failure was recorded: it is dropped, the failure stands.
+        gate.Release(FakeQuestionGenerator.ValidSet(5));
+        Assert.True(await first.WaitAsync(WaitLimit));
+
+        var final = await LoadAsync(owner, id);
+        Assert.Equal(GenerationStatus.Failed, final.GenerationStatus);
+        Assert.Equal("Transient", final.GenerationError);
+        Assert.Equal(Settings.MaxAttempts, final.GenerationAttempts);
+        Assert.Equal(ArticleContent, final.Content);
+        Assert.Empty(await QuestionsAsync(owner, id));
+        Assert.Equal(1, Fake.CallsFor(title));
+    }
+
+    // Bounds every wait on a signal or a call, so a bug fails the test instead of hanging it.
+    private static readonly TimeSpan WaitLimit = TimeSpan.FromSeconds(30);
+
+    private const string TakeoverQuestionPrefix = "Takeover question";
+
+    // A set told apart from ValidSet by its question text; options are shuffled on save, the text is not.
+    private static IReadOnlyList<GeneratedQuestion> TakeoverSet(int count) =>
+        Enumerable.Range(1, count)
+            .Select(n => new GeneratedQuestion($"{TakeoverQuestionPrefix} {n}?", [$"Yes {n}", $"No {n}a", $"No {n}b", $"No {n}c"], 0))
+            .ToList();
+
     private static string NewTitle() => $"Article {Guid.NewGuid():N}";
 
     private async Task DrainAsync()
@@ -182,7 +313,8 @@ public sealed class GenerationFailurePathTests(ApiFactory api) : IClassFixture<A
     }
 
     // A queued article written as its owner, as the add endpoint does, stamped with the test's clock.
-    private async Task<Guid> SeedArticleAsync(Guid accountId, string title)
+    // attempts > 0 is an automatic retry waiting in the queue (RetryDelaySeconds is 0 in tests, so it is claimable at once).
+    private async Task<Guid> SeedArticleAsync(Guid accountId, string title, int attempts = 0)
     {
         var at = _clock.GetUtcNow();
         await using var db = api.CreateContext(accountId);
@@ -191,7 +323,7 @@ public sealed class GenerationFailurePathTests(ApiFactory api) : IClassFixture<A
             Title = title,
             Content = ArticleContent,
             GenerationStatus = GenerationStatus.Queued,
-            GenerationAttempts = 0,
+            GenerationAttempts = attempts,
             CreatedAt = at,
             UpdatedAt = at,
         };

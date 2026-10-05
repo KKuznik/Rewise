@@ -436,26 +436,26 @@ Nie dotyczy: brak zmian schematu i migracji.
 
 #### Automated
 
-- [x] 2.1 Build bez ostrzeżeń: `dotnet build rewise.sln`
-- [x] 2.2 Nowe i zmienione testy zielone: `dotnet test rewise.sln --filter "FullyQualifiedName~GenerationFailurePathTests|FullyQualifiedName~GenerationProcessorTests|FullyQualifiedName~ArticleEndpointsTests"`
+- [x] 2.1 Build bez ostrzeżeń: `dotnet build rewise.sln` — 6e286b6
+- [x] 2.2 Nowe i zmienione testy zielone: `dotnet test rewise.sln --filter "FullyQualifiedName~GenerationFailurePathTests|FullyQualifiedName~GenerationProcessorTests|FullyQualifiedName~ArticleEndpointsTests"` — 6e286b6
 
 #### Manual
 
-- [x] 2.3 Mutacja M1 (filtr w `GenerationProcessor.cs:92` zmieniony na `when (ex is not OperationCanceledException)`) daje czerwony `A_timeout_cancellation_not_requested_by_the_host_counts_as_transient`; cofnięta
-- [x] 2.4 Mutacja M2 (filtr w `GenerationProcessor.cs:92` usunięty, czyli łapany każdy wyjątek) daje czerwony `A_host_shutdown_mid_call_leaves_generating_until_the_lease_then_finishes`; cofnięta
-- [x] 2.5 Mutacja M3 (inny wyjątek zapisywany jako `Permanent` w `GenerationProcessor.cs:97`) daje czerwony `A_non_domain_exception_is_retried_once_then_fails_with_content_kept`; cofnięta
+- [x] 2.3 Mutacja M1 (filtr w `GenerationProcessor.cs:92` zmieniony na `when (ex is not OperationCanceledException)`) daje czerwony `A_timeout_cancellation_not_requested_by_the_host_counts_as_transient`; cofnięta — 6e286b6
+- [x] 2.4 Mutacja M2 (filtr w `GenerationProcessor.cs:92` usunięty, czyli łapany każdy wyjątek) daje czerwony `A_host_shutdown_mid_call_leaves_generating_until_the_lease_then_finishes`; cofnięta — 6e286b6
+- [x] 2.5 Mutacja M3 (inny wyjątek zapisywany jako `Permanent` w `GenerationProcessor.cs:97`) daje czerwony `A_non_domain_exception_is_retried_once_then_fails_with_content_kept`; cofnięta — 6e286b6
 
 ### Phase 3: Procesor — wyścigi i przejęcie lease
 
 #### Automated
 
-- [ ] 3.1 Build bez ostrzeżeń: `dotnet build rewise.sln`
-- [ ] 3.2 Testy wyścigów zielone w 5 kolejnych przebiegach: `dotnet test rewise.sln --filter "FullyQualifiedName~GenerationFailurePathTests"` (pięć razy)
+- [x] 3.1 Build bez ostrzeżeń: `dotnet build rewise.sln`
+- [x] 3.2 Testy wyścigów zielone w 5 kolejnych przebiegach: `dotnet test rewise.sln --filter "FullyQualifiedName~GenerationFailurePathTests"` (pięć razy)
 
 #### Manual
 
-- [ ] 3.3 Mutacja M4 (usunięte ponowne sprawdzenie `IsClaimable` w `GenerationProcessor.cs:57`, zostaje tylko `article is null`) daje czerwony `Parallel_pickups_of_one_article_call_the_model_once`; cofnięta
-- [ ] 3.4 Mutacja M5 (blok `catch` w `TrySaveAsync`, `GenerationProcessor.cs:142-147`, rzuca dalej zamiast zwracać `false`) daje czerwone oba testy przejęcia; cofnięta
+- [x] 3.3 Mutacja M4 (usunięte ponowne sprawdzenie `IsClaimable` w `GenerationProcessor.cs:57`, zostaje tylko `article is null`) daje czerwony `Parallel_pickups_of_one_article_call_the_model_once`; cofnięta
+- [x] 3.4 Mutacja M5 (blok `catch` w `TrySaveAsync`, `GenerationProcessor.cs:142-147`, rzuca dalej zamiast zwracać `false`) daje czerwone oba testy przejęcia; cofnięta
 
 ### Phase 4: `OpenAiQuestionGenerator` — mapowanie przez fałszywy handler HTTP
 
