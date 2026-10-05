@@ -344,8 +344,8 @@ Brak migracji i zmian schematu. Wycofanie to cofnięcie kodu; dane nie zależą 
 
 #### Automated
 
-- [x] 4.1 `git diff --stat` pokazuje `test-plan.md`, `CLAUDE.md`, `lessons.md`
+- [x] 4.1 `git diff --stat` pokazuje `test-plan.md`, `CLAUDE.md`, `lessons.md` — dea3be5
 
 #### Manual
 
-- [x] 4.2 Nowe zdania w `CLAUDE.md` wskazują istniejące ścieżki i nazwy
+- [x] 4.2 Nowe zdania w `CLAUDE.md` wskazują istniejące ścieżki i nazwy — dea3be5
