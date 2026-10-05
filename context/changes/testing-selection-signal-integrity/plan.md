@@ -275,22 +275,22 @@ Brak. Bez zmian schematu.
 
 #### Automated
 
-- [x] 2.1 Nowe testy przechodzą: `dotnet test rewise.sln --filter "FullyQualifiedName~SelectionSignalIntegrityTests"`
-- [x] 2.2 Przepięty `Question_positions_follow_the_selector_order` dalej przechodzi: `dotnet test rewise.sln --filter "FullyQualifiedName~CrossLibrarySessionEndpointsTests"`
-- [x] 2.3 Cały zestaw przechodzi (z Dockerem): `dotnet test rewise.sln`
+- [x] 2.1 Nowe testy przechodzą: `dotnet test rewise.sln --filter "FullyQualifiedName~SelectionSignalIntegrityTests"` — 891379e
+- [x] 2.2 Przepięty `Question_positions_follow_the_selector_order` dalej przechodzi: `dotnet test rewise.sln --filter "FullyQualifiedName~CrossLibrarySessionEndpointsTests"` — 891379e
+- [x] 2.3 Cały zestaw przechodzi (z Dockerem): `dotnet test rewise.sln` — 891379e
 
 #### Manual
 
-- [x] 2.4 Mutacja M3: usunięty `!a.IsPostAdd` w jednym podzapytaniu `SessionPool.LoadAsync` (`Sessions/SessionPool.cs:28`) → test „odpowiedzi post-add nie zmieniają wejścia doboru” czerwony; cofnięte
-- [x] 2.5 Mutacja M4: `IsPostAdd = false` zamiast `session.IsPostAdd` przy zapisie odpowiedzi (`Api/TestSessionEndpoints.cs:333`) → testy flagi i wejścia doboru czerwone; cofnięte
-- [x] 2.6 Mutacja M5: `isPostAdd = false` w `StartAsync` (`Api/TestSessionEndpoints.cs:89`) → test pierwszego startu czerwony; cofnięte
+- [x] 2.4 Mutacja M3: usunięty `!a.IsPostAdd` w jednym podzapytaniu `SessionPool.LoadAsync` (`Sessions/SessionPool.cs:28`) → test „odpowiedzi post-add nie zmieniają wejścia doboru” czerwony; cofnięte — 891379e
+- [x] 2.5 Mutacja M4: `IsPostAdd = false` zamiast `session.IsPostAdd` przy zapisie odpowiedzi (`Api/TestSessionEndpoints.cs:333`) → testy flagi i wejścia doboru czerwone; cofnięte — 891379e
+- [x] 2.6 Mutacja M5: `isPostAdd = false` w `StartAsync` (`Api/TestSessionEndpoints.cs:89`) → test pierwszego startu czerwony; cofnięte — 891379e
 
 ### Phase 3: Aktualizacja planu testów
 
 #### Automated
 
-- [ ] 3.1 §6.3 nie zawiera już „TBD”: `grep -n "TBD — see §3 Phase 2" context/foundation/test-plan.md` nic nie zwraca
+- [x] 3.1 §6.3 nie zawiera już „TBD”: `grep -n "TBD — see §3 Phase 2" context/foundation/test-plan.md` nic nie zwraca
 
 #### Manual
 
-- [ ] 3.2 Wiersz #6 w §2, §6.3 i nota w §6.7 czytają się spójnie z `research.md` i wynikami mutacji z faz 1–2
+- [x] 3.2 Wiersz #6 w §2, §6.3 i nota w §6.7 czytają się spójnie z `research.md` i wynikami mutacji z faz 1–2
