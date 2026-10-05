@@ -60,9 +60,9 @@ w F-01, nie test.
 | #2 | Odpowiedzi post-add nie zmieniają ani klasyfikacji słabe/opanowane, ani wag; serwer ignoruje flagę post-add z żądania; tylko pierwszy test artykułu jest post-add, sesja nigdy | „Filtr w jednym zapytaniu oznacza filtr we wszystkich ścieżkach zasilających dobór” | Każde zapytanie zasilające FR-011; skąd test bierze flagę i jak kopiuje ją odpowiedź; ograniczenia w schemacie | integracja (Testcontainers) | Problem wyroczni: oczekiwana wartość wzięta z logiki selektora zamiast z reguły PRD/CLAUDE.md |
 | #3 | Każda kombinacja stanu wiersza (status × otwarty test × wykluczenie × błąd 404/409/inny) daje właściwą akcję, etykietę i komunikat, a błąd zostaje w swoim wierszu | „Szczęśliwa ścieżka Start/Exclude pokrywa bibliotekę” | Macierz stanów wiersza i karty sesji; reakcje na kody błędów; jednostką jest cały ekran biblioteki (stan błędów trzyma rodzic), nie pojedynczy wiersz | komponent (Vitest) na fiksturach z #1 | Snapshot DOM bez znaczenia; mock serwisu zamiast warstwy HTTP |
 | #4 | Po każdej awarii modelu artykuł istnieje z treścią i kończy w `Failed` albo `Ready`; nic nie wisi po upływie lease; ponowienie nie dubluje pytań | „201 przy dodaniu znaczy, że treść jest bezpieczna” | Kolejność zapis → wywołanie modelu; lease, liczba prób, opóźnienie ponowienia, wyścig na wersji wiersza | integracja z fałszywym generatorem (wyjątek, timeout) + ręczny smoke z kluczem | Test tylko szczęśliwej ścieżki fałszywego generatora |
-| #5 | Każdy endpoint `/api` wywołany z cudzym id zwraca 404 i nie zmienia żadnego wiersza; nowy endpoint bez testu dwóch kont jest wykrywany | „Globalny filtr zapytań chroni wszystko, także zapisy” | Pełna lista endpointów i zapisów; sesje bez artykułu; zapisy odpowiedzi z kluczem złożonym | integracja: dwa konta, przegląd po wszystkich endpointach | Sprawdzanie tylko odczytów, bez zapisów i bez listy endpointów |
+| #5 | Cudzy id w ścieżce endpointu `/api` → 404 i żaden wiersz się nie zmienia; cudzy id w ciele → ta sama odpowiedź co dla nieistniejącego (400 dla `questionId` w `POST /api/tests/{own}/answers`, nie 404); trasy bez id → cudze wiersze ani się nie pojawiają, ani nie liczą; nowy endpoint bez wpisu w rejestrze tras jest wykrywany | „Globalny filtr zapytań chroni wszystko, także zapisy” | Pełna lista endpointów i zapisów; sesje bez artykułu; zapisy odpowiedzi z kluczem złożonym | integracja: dwa konta, przegląd po wszystkich endpointach | Sprawdzanie tylko odczytów, bez zapisów i bez listy endpointów |
 | #6 | Żadna odpowiedź zawierająca pytanie przed udzieleniem odpowiedzi nie niesie poprawnej opcji | „Brak jednego pola w DTO wystarczy” | Wszystkie odpowiedzi z pytaniami (szczegóły artykułu, test, sesja, wznowienie) | integracja / kontrakt | Sprawdzenie jednej nazwy pola zamiast całego kształtu odpowiedzi |
-| #7 | Zlecenie ponad limit w oknie 24 h dostaje 429 i niczego nie zapisuje — także przez ponowienie i przy równoległych żądaniach | „Limit liczy dodania, więc liczy też ponowienia” | Co wlicza się do limitu; okno czasowe; zachowanie przy wyścigu | integracja | Test wyłącznie sekwencyjny |
+| #7 | Zlecenie ponad limit w oknie 24 h dostaje 429 i niczego nie zapisuje — także przez ponowienie i przy równoległych żądaniach. Wyścig był realny (Faza 3: 10 równoległych dodań przy L − 1 → 10 × 201, 25 od zera → 24–25 × 201); zamknięty blokadą `pg_advisory_xact_lock` na konto braną przed COUNT w tej samej transakcji (a71c7de) | „Limit liczy dodania, więc liczy też ponowienia” | Co wlicza się do limitu; okno czasowe; zachowanie przy wyścigu | integracja | Test wyłącznie sekwencyjny |
 | #8 | Nowy użytkownik w prawdziwej przeglądarce, na prawdziwym API i bazie (generator `Sample`), bez mocków HTTP: zakłada konto, wkleja artykuł, widzi `Ready` z liczbą pytań, odpowiada na wszystkie pytania testu post-add i widzi wynik, w którym poprawne + błędne = liczba pytań, z dopiskiem post-add; artykuł jest na liście biblioteki | „Zielone testy kontraktu i komponentu znaczą, że całość działa razem” — mockują HTTP, pomijają proxy, interceptor, strażnika i odpytywanie | Jak uruchomić stos lokalnie (Postgres w Compose, API w Development z `Sample`, `ng serve` z proxy) i czy zrobi to `webServer`; unikalne konto na przebieg (otwarta rejestracja, limit 20 generowań/24 h na konto); jak czekać na `Ready` bez stałych opóźnień; stabilne selektory (role, etykiety) | jeden test e2e (Playwright, Chromium) — świadomie jeden, smoke przepływu | Dublowanie macierzy stanów z #3 w e2e; stałe `sleep`; oczekiwana liczba poprawnych odpowiedzi wzięta z generatora `Sample` (wyrocznia z implementacji) zamiast sumy = liczba pytań; zależność od danych z poprzednich przebiegów |
 
 ## 3. Phased Rollout
@@ -185,9 +185,39 @@ wdrożeniu odpowiedniej fazy; wcześniej brzmi „TBD — see §3 Phase N”.
   z podziału 7/3 (`WeakQuestionShare`) wiąże test z konfiguracją selektora — test 7 + 3
   w `CrossLibrarySessionEndpointsTests` zostaje jako uzupełnienie, nie wzorzec.
 
-### 6.4 Test nowego endpointu `/api` (dwa konta)
+### 6.4 Nowy endpoint `/api`: wpis w `ApiRouteRegistryTests` (dwa konta)
 
-- TBD — see §3 Phase 3 (cudzy id → 404, brak zmian w wierszach).
+- **Kiedy:** każda nowa trasa w grupie `/api` (albo zmiana metody lub wzorca istniejącej).
+- **Gdzie:** rejestr `Registry` w `tests/rewise.Tests/ApiRouteRegistryTests.cs` — metoda + wzorzec tak,
+  jak podaje `RoutePattern.RawText` (trasa grupy zmapowana na `""` ma końcowy ukośnik: `/api/articles/`),
+  i `RouteKind`: `ForeignIdNotFound` (trasa z `{id}`), `CallerScoped`, `Anonymous`, `CallerOnly`.
+  Trasa `ForeignIdNotFound` podaje co najmniej jeden `ProbeResource` (`Article`, `ArticleTest`,
+  `CrossLibrarySession`) i potrzebuje przypadku w `SeedTargetAsync` (zasób A w stanie, w którym wywołanie
+  właściciela coś by zmieniło, plus ciało żądania) — bez niego sonda rzuca „add a case to SeedTargetAsync”.
+- **Asercja:** detektor porównuje zbiór tras z `EndpointDataSource` z rejestrem (brak i nadmiar w obie
+  strony) i pilnuje, że jedyna trasa spoza `/api` to `GET /health`; sonda: B wywołuje trasę z id A →
+  404, migawka wszystkich wierszy A (z `Version` = `xmin`) bez zmian, B bez żadnych wierszy.
+- **Wyrocznia:** reguła FR-003 (404 dla cudzego id w ścieżce), nie kod handlera. Cudzy id w ciele dostaje
+  odpowiedź jak nieistniejący — osobny test (wzór: `questionId` → 400 w tej samej klasie).
+- **Pułapki:** nowa trasa przechodzi tylko z wpisem w rejestrze — nie „naprawiać” detektora wpisem bez
+  rodzaju lub zasobu; trasa tworząca wiersz z surowego cudzego id (zwykłe FK nie sprawdzają właściciela)
+  jest łapana dopiero przez ponowny odczyt bazy, nie przez sam status.
+
+### 6.4a Test równoległy: bramka startowa + dokładne liczby
+
+- **Kiedy:** niezmiennik liczony odczytem po stronie aplikacji (COUNT → INSERT, sprawdź → zapisz), np. limit
+  generowania.
+- **Gdzie:** wzór `tests/rewise.Tests/DailyLimitConcurrencyTests.cs`; seed przez `ApiFactory.SeedRequestsAsync`.
+- **Jak:** wszystkie żądania zbudowane najpierw, każde `Task` czeka na wspólną bramkę
+  `TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)`, potem `SetResult` i
+  `Task.WhenAll`; jeden `HttpClient` (osobne zakresy i połączenia per żądanie dają prawdziwy Read Committed).
+- **Asercja:** dokładne liczby (np. przy L − 1 dokładnie 1 × 201 i reszta 429), histogram statusów
+  w komunikacie błędu, plus ponowny odczyt bazy (liczba wierszy w oknie = L).
+- **Dowód skuteczności:** na starym kodzie testy były czerwone (10 × 201 przy L − 1); break-check
+  usuwający samą blokadę (transakcja zostaje) → wszystkie 4 czerwone — sama transakcja w Read Committed
+  nie wystarcza.
+- **Pułapki:** test wyłącznie sekwencyjny; asercja „≤ L” zamiast dokładnej liczby, gdy wynik po poprawce
+  jest deterministyczny.
 
 ### 6.5 Test ścieżki awarii generowania
 
@@ -224,6 +254,11 @@ wdrożeniu odpowiedniej fazy; wcześniej brzmi „TBD — see §3 Phase N”.
   2026-10-05. Możliwa kontynuacja: ograniczenie w bazie wiążące `answers.is_post_add`
   z `test_sessions.is_post_add` (dziś równość pilnuje tylko kod zapisu odpowiedzi i test z tej
   fazy).
+- **Phase 3 (`testing-account-barrier-abuse`):** `ApiRouteRegistryTests` (rejestr 15 tras `/api` — research
+  liczył 13, bo `register|login|refresh` był jednym wierszem — sonda dwóch kont dla 6 tras z `{id}`,
+  `/api/tests/{id}` dla testu artykułu i sesji; `questionId` cudzy → 400) i `DailyLimitConcurrencyTests`
+  (4 testy równoległe). Wyścig limitu potwierdzony (p2 9e99152 celowo czerwone), naprawiony blokadą
+  advisory w `CreateAsync`/`RetryAsync` (p3 a71c7de). Korekty przeniesione do §2 (#5, #7) 2026-10-05.
 
 ## 7. What We Deliberately Don't Test
 

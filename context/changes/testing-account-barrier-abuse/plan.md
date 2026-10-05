@@ -330,22 +330,22 @@ Brak migracji i zmian schematu. Wycofanie to cofnięcie kodu; dane nie zależą 
 
 #### Automated
 
-- [x] 3.1 Testy równoległe zielone: `dotnet test rewise.sln --filter DailyLimitConcurrencyTests`
-- [x] 3.2 Testy równoległe stabilne: 5 kolejnych przebiegów bez błędu
-- [x] 3.3 Istniejące testy limitu, `BarrierGuardTests` i `ContractFixtureTests` zielone
-- [x] 3.4 Cały zestaw zielony: `dotnet test rewise.sln`
-- [x] 3.5 Build bez ostrzeżeń: `dotnet build rewise.sln`
+- [x] 3.1 Testy równoległe zielone: `dotnet test rewise.sln --filter DailyLimitConcurrencyTests` — a71c7de
+- [x] 3.2 Testy równoległe stabilne: 5 kolejnych przebiegów bez błędu — a71c7de
+- [x] 3.3 Istniejące testy limitu, `BarrierGuardTests` i `ContractFixtureTests` zielone — a71c7de
+- [x] 3.4 Cały zestaw zielony: `dotnet test rewise.sln` — a71c7de
+- [x] 3.5 Build bez ostrzeżeń: `dotnet build rewise.sln` — a71c7de
 
 #### Manual
 
-- [x] 3.6 Ręczne dodanie artykułu w aplikacji daje `Ready` bez zauważalnej zwłoki
+- [x] 3.6 Ręczne dodanie artykułu w aplikacji daje `Ready` bez zauważalnej zwłoki — a71c7de
 
 ### Phase 4: Dokumentacja i plan testów
 
 #### Automated
 
-- [ ] 4.1 `git diff --stat` pokazuje `test-plan.md`, `CLAUDE.md`, `lessons.md`
+- [x] 4.1 `git diff --stat` pokazuje `test-plan.md`, `CLAUDE.md`, `lessons.md`
 
 #### Manual
 
-- [ ] 4.2 Nowe zdania w `CLAUDE.md` wskazują istniejące ścieżki i nazwy
+- [x] 4.2 Nowe zdania w `CLAUDE.md` wskazują istniejące ścieżki i nazwy
