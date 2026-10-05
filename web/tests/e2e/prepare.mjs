@@ -29,7 +29,8 @@ async function apiIsRunning() {
     const response = await fetch('http://localhost:5084/health', {
       signal: AbortSignal.timeout(2000),
     });
-    return response.ok;
+    // The body Program.cs returns — another app answering 200 on the port is not this API.
+    return response.ok && (await response.json()).status === 'ok';
   } catch {
     return false;
   }
@@ -50,5 +51,7 @@ const reuseApi = await apiIsRunning();
 run(
   'dotnet',
   ['ef', 'database', 'update', ...(reuseApi ? ['--no-build'] : [])],
-  'Is ConnectionStrings:Rewise set in dotnet user-secrets (CLAUDE.md, Commands → Local dependencies)?',
+  reuseApi
+    ? 'An API already answers on :5084, so the update ran with --no-build: was it built from this checkout (bin/ present)? Is ConnectionStrings:Rewise set in dotnet user-secrets?'
+    : 'Is ConnectionStrings:Rewise set in dotnet user-secrets (CLAUDE.md, Commands → Local dependencies)?',
 );

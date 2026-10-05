@@ -42,6 +42,9 @@ export default defineConfig({
       // An API started from Visual Studio (F5, `http` profile) is reused.
       command: 'dotnet run --project rewise.csproj --launch-profile http',
       cwd: resolve(__dirname, '..'),
+      // The free, deterministic generator — even after appsettings.Development.json switches to OpenAI.
+      // A reused API (VS F5) is outside this setting: it must run with `Sample` too.
+      env: { Generation__Generator: 'Sample' },
       url: `${API_URL}/health`,
       reuseExistingServer: !process.env.CI,
       // A cold `dotnet run` builds the project first.

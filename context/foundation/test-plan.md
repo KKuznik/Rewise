@@ -98,7 +98,7 @@ i CI). Stan 2026-10-05: 22 pliki testów backendu (252 testy), 20 plików specyf
 **Stack grounding tools (current session):**
 - Docs: none — Context7 / docs MCP niedostępne w tej sesji; wersje z manifestów lokalnych; checked: 2026-10-03
 - Search: none — Exa.ai niedostępne w tej sesji; WebSearch/WebFetch dostępne, nieużyte; checked: 2026-10-03
-- Runtime/browser: Playwright 1.63.0 na zainstalowanym Google Chrome (`npx playwright install chromium` pada w sieci firmowej — przechwytywanie TLS, `SELF_SIGNED_CERT_IN_CHAIN`); eksploracja przez `npx -y @playwright/cli` 0.1.22 (sesja `-s=rewise`); claude-in-chrome dostępny — nieużyty; checked: 2026-10-05
+- Runtime/browser: Playwright 1.63.0 na zainstalowanym Google Chrome (`npx playwright install chromium` pada w sieci firmowej — przechwytywanie TLS, `SELF_SIGNED_CERT_IN_CHAIN`); eksploracja przez `npx -y @playwright/cli@0.1.22` 0.1.22 (sesja `-s=rewise`); claude-in-chrome dostępny — nieużyty; checked: 2026-10-05
 - Provider/platform: none — faza lokalna, brak GitHub/Azure; checked: 2026-10-03
 
 ## 5. Quality Gates
@@ -281,7 +281,8 @@ wdrożeniu odpowiedniej fazy; wcześniej brzmi „TBD — see §3 Phase N”.
   trace i zrzut tylko przy porażce); przygotowanie bazy `web/tests/e2e/prepare.mjs`. Uruchomienie: `npm run e2e`
   w `web/` (Docker, `.env`, connection string w user-secrets); cały stos z zimnego startu ~22 s, sam test ~12 s.
 - **Asercja:** po każdej akcji widoczny stan ekranu, którego nie da się osiągnąć bez działającego połączenia —
-  np. „Logged in as <e-mail>” (wymaga `/api/me` z tokenem), status `Ready` artykułu (czekanie na tekst do 30 s,
+  np. e-mail zalogowanego obok „Logged in as” (z `/api/me` — wymaga tokenu; nagłówek „Your library” i „Log out”
+  widać także bez niego), status `Ready` artykułu (czekanie na tekst do 30 s,
   `Generation failed` kończy od razu), „Question i of N”, wynik „<c> correct, <i> incorrect” z dopiskiem post-add,
   wiersz biblioteki („Last test: … (post-add)”). Na starcie test sprawdza markę „Rewise” i „API ok” — to pilnuje,
   że `reuseExistingServer` nie podpiął cudzej aplikacji.
@@ -289,7 +290,7 @@ wdrożeniu odpowiedniej fazy; wcześniej brzmi „TBD — see §3 Phase N”.
   Correct/Incorrect po każdej odpowiedzi, a wynik = zliczenie tych komunikatów (c + i = N). Nigdy generator
   `Sample` (jego 5 pytań, opcje z dopiskiem „(correct)”) — to wyrocznia z implementacji.
 - **Selektory:** role, etykiety i tekst; bez `data-testid` i bez selektorów CSS. Nowy krok przed pisaniem sprawdzić
-  w przeglądarce przez `npx -y @playwright/cli -s=rewise` (snapshot ról), nie zgadywać nazw.
+  w przeglądarce przez `npx -y @playwright/cli@0.1.22 -s=rewise` (snapshot ról), nie zgadywać nazw.
 - **Dane:** każdy przebieg rejestruje świeże konto `e2e-<runId>@example.test` (adnotacja `test-data` w raporcie)
   i unikalny tytuł artykułu (treść ≥ 500 znaków). Sprzątania nie ma — MVP nie usuwa kont; konto, artykuł i test
   zostają w bazie dev `rewise`, a bariera kont izoluje przebiegi. Nie polegać na danych z poprzednich przebiegów.
@@ -376,8 +377,9 @@ wdrożeniu odpowiedniej fazy; wcześniej brzmi „TBD — see §3 Phase N”.
   złamanie 2 — `isFinalStatus` w `articles.ts` traktujący `Generating` jako końcowy → czerwony w kroku 3
   (`smoke.spec.ts:63`): otrzymano „Generating questions… (0 s)” — asercja statusu, nie limit testu. Po cofnięciu obu
   zielony w 21,9 s. Na tej maszynie port 4201 trzymał `ng serve` innego projektu — stąd asercja marki i „API ok” na
-  starcie. Ręczne sprawdzenia planu jeszcze otwarte: 1.2 (ponowne użycie API z VS F5), 1.5, 1.6 (komunikat przy
-  wyłączonym Dockerze), 2.4, 2.5 (trace), 3.4.
+  starcie. Ręczne sprawdzenia planu (1.2, 1.5, 1.6, 2.4, 2.5, 3.4, 4.2) potwierdzone przez autora (8c44d5a).
+  Po impl-review API w e2e ma `Generation__Generator=Sample` w `webServer.env` — bez tego przełączenie
+  `appsettings.Development.json` na OpenAI obciążałoby każdy przebieg kosztem modelu.
 
 ## 7. What We Deliberately Don't Test
 
