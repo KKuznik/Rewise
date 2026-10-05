@@ -354,14 +354,14 @@ Brak zmian schematu. `dotnet ef database update` w przygotowaniu tylko nakłada 
 #### Automated
 
 - [x] 1.1 `npm run e2e` w `web/` z zatrzymanym API i `ng serve` (Docker włączony) — seed zielony, oba serwery wstały same — 1756fd2
-- [ ] 1.2 `npm run e2e` drugi raz przy działającym API z VS F5 — seed zielony (reuse), nowe konto
+- [x] 1.2 `npm run e2e` drugi raz przy działającym API z VS F5 — seed zielony (reuse), nowe konto
 - [x] 1.3 `git status --porcelain web/` po przebiegu nie pokazuje `test-results/` ani `playwright-report/` — 1756fd2
 - [x] 1.4 `npm test -- --watch=false`, `npm run lint`, `npm run build` w `web/` zielone (Vitest nie zbiera `tests/e2e`) — 1756fd2
 
 #### Manual
 
-- [ ] 1.5 `context/foundation/test-stack.md` zawiera sekcję `## E2E` z każdym odstępstwem i powodem
-- [ ] 1.6 Przebieg z wyłączonym Dockerem kończy się czytelnym komunikatem o Dockerze, nie timeoutem rejestracji
+- [x] 1.5 `context/foundation/test-stack.md` zawiera sekcję `## E2E` z każdym odstępstwem i powodem
+- [x] 1.6 Przebieg z wyłączonym Dockerem kończy się czytelnym komunikatem o Dockerze, nie timeoutem rejestracji
 
 ### Phase 2: Pełny przepływ smoke (`/10x-e2e testing-e2e-smoke`)
 
@@ -373,8 +373,8 @@ Brak zmian schematu. `dotnet ef database update` w przygotowaniu tylko nakłada 
 
 #### Manual
 
-- [ ] 2.4 Przegląd testu: każda oczekiwana wartość pochodzi z UI (N, informacja zwrotna serwera), żadna z `Sample`
-- [ ] 2.5 Trace z jednego przebiegu (`--trace on`) pokazuje rejestrację, odpytywanie do `Ready` i odpowiedzi bez mocków
+- [x] 2.4 Przegląd testu: każda oczekiwana wartość pochodzi z UI (N, informacja zwrotna serwera), żadna z `Sample`
+- [x] 2.5 Trace z jednego przebiegu (`--trace on`) pokazuje rejestrację, odpytywanie do `Ready` i odpowiedzi bez mocków
 
 ### Phase 3: Dowód skuteczności
 
@@ -386,14 +386,14 @@ Brak zmian schematu. `dotnet ef database update` w przygotowaniu tylko nakłada 
 
 #### Manual
 
-- [ ] 3.4 Komunikaty błędów z obu czerwonych przebiegów wskazują krok, a nie tylko timeout ogólny
+- [x] 3.4 Komunikaty błędów z obu czerwonych przebiegów wskazują krok, a nie tylko timeout ogólny
 
 ### Phase 4: Dokumentacja i plan testów
 
 #### Automated
 
-- [x] 4.1 `grep -n "npm run e2e" CLAUDE.md context/foundation/test-plan.md context/foundation/test-stack.md` trafia we wszystkich trzech
+- [x] 4.1 `grep -n "npm run e2e" CLAUDE.md context/foundation/test-plan.md context/foundation/test-stack.md` trafia we wszystkich trzech — eb65e67
 
 #### Manual
 
-- [ ] 4.2 §6.6 planu testów pozwala dodać kolejny krok do smoke'a bez czytania tego planu
+- [x] 4.2 §6.6 planu testów pozwala dodać kolejny krok do smoke'a bez czytania tego planu
