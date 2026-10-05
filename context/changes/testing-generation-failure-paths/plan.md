@@ -475,12 +475,12 @@ Nie dotyczy: brak zmian schematu i migracji.
 
 #### Automated
 
-- [x] 5.1 Cały zestaw zielony: `dotnet test rewise.sln`
-- [x] 5.2 Testy frontendu nadal zielone: `npm test -- --watch=false` (w `web/`)
+- [x] 5.1 Cały zestaw zielony: `dotnet test rewise.sln` — 264688f
+- [x] 5.2 Testy frontendu nadal zielone: `npm test -- --watch=false` (w `web/`) — 264688f
 
 #### Manual
 
-- [x] 5.3 §6.5 w `test-plan.md` opisuje wzorzec bez „TBD”, a §6.7 ma notatkę fazy 4 z wynikami M1–M8
+- [x] 5.3 §6.5 w `test-plan.md` opisuje wzorzec bez „TBD”, a §6.7 ma notatkę fazy 4 z wynikami M1–M8 — 264688f
 
 ### Phase 6: Ręczny smoke z kluczem OpenAI
 
