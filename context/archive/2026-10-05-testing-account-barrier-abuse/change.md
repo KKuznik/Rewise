@@ -1,10 +1,10 @@
 ---
 change_id: testing-account-barrier-abuse
 title: Testy bariery kont (IDOR) i szczelności dziennego limitu generowania
-status: impl_reviewed
+status: archived
 created: 2026-10-05
 updated: 2026-10-05
-archived_at: null
+archived_at: 2026-10-05T09:49:12Z
 ---
 
 ## Notes
