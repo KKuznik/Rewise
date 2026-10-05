@@ -77,8 +77,8 @@ aktualizuje go, gdy na dysku pojawiają się artefakty.
 | 2 | Integralność sygnału doboru | Udowodnić, że odpowiedzi post-add i wyciek klucza nie zatruwają doboru FR-011 | #2, #6 | integracja | complete | `context/archive/2026-10-05-testing-selection-signal-integrity/` |
 | 3 | Bariera kont i nadużycia | Udowodnić, że żaden endpoint nie oddaje ani nie zmienia cudzych danych, a limit generowania jest szczelny | #5, #7 | integracja | complete | `context/archive/2026-10-05-testing-account-barrier-abuse/` |
 | 4 | Ścieżki awarii generowania | Udowodnić, że żadna awaria modelu ani restart nie gubi ani nie zawiesza artykułu | #4 | integracja + ręczny smoke | implementing | `context/changes/testing-generation-failure-paths/` |
-| 5 | Bramki jakości lokalnie | Zablokować regresję w pętli agenta i przed commitem (faza lokalna, bez CI) | przekrojowo | hook po edycji + pre-commit | change opened | `context/changes/testing-local-quality-gates/` |
-| 6 | Smoke e2e minimalnego przepływu | Udowodnić jednym testem w przeglądarce, że złożona aplikacja przechodzi rejestrację → artykuł → test post-add → wynik | #8 | e2e (jeden test) | not started | — |
+| 5 | Bramki jakości lokalnie | Zablokować regresję w pętli agenta i przed commitem (faza lokalna, bez CI) | przekrojowo | hook po edycji + pre-commit | complete | `context/changes/testing-local-quality-gates/` |
+| 6 | Smoke e2e minimalnego przepływu | Udowodnić jednym testem w przeglądarce, że złożona aplikacja przechodzi rejestrację → artykuł → test post-add → wynik | #8 | e2e (jeden test) | change opened | `context/changes/testing-e2e-smoke/` |
 
 ## 4. Stack
 
