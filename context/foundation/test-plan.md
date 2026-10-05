@@ -84,7 +84,7 @@ aktualizuje go, gdy na dysku pojawiają się artefakty.
 
 Klasyczna baza testów projektu (profil: `meaningful` — xUnit + Testcontainers,
 15 plików testów backendu; Vitest + jsdom, 17 specyfikacji w `web/`; brak e2e
-i CI).
+i CI). Stan 2026-10-05: 22 pliki testów backendu (252 testy), 20 plików specyfikacji web (253 testy).
 
 | Layer | Tool | Version | Notes |
 |---|---|---|---|
@@ -93,7 +93,7 @@ i CI).
 | unit + komponent (web) | Vitest + jsdom (Angular 21) | ^4.0.8 / ^28.0.0 | `npm test -- --watch=false` w `web/`; dziś mockuje HTTP |
 | kontrakt frontend↔API | xUnit `ContractFixtureTests` → JSON w `web/src/testing/contract/` → strażnik kluczy `contract.ts` w Vitest | — | od §3 Phase 1; regeneracja tylko z `UPDATE_CONTRACT_FIXTURES=1` (CLAUDE.md) |
 | e2e | none yet — see Phase 6 (Playwright, setup przez `/10x-e2e-setup`) | — | dokładnie jeden test smoke (#8); stany i błędy zostają w kontrakcie + komponencie, bo tam są tańsze (§1 zasada 1) |
-| hooki agenta | none yet — see Phase 5 | — | — |
+| hooki agenta + bramka commitu | Claude Code PostToolUse (ESLint pliku) + Stop (`end-of-turn.mjs`); git pre-commit (`.githooks/`, `core.hooksPath`) | — | od §3 Phase 5; mechanika wspólna w `.githooks/gates.mjs`; trait `NoDocker` dla klas bez kontenera |
 
 **Stack grounding tools (current session):**
 - Docs: none — Context7 / docs MCP niedostępne w tej sesji; wersje z manifestów lokalnych; checked: 2026-10-03
@@ -109,7 +109,7 @@ i CI).
 | testy API (`dotnet test rewise.sln`) | lokalnie | required | regresje logiki, bariery, migracji |
 | testy web (`npm test -- --watch=false`) | lokalnie | required | regresje komponentów |
 | test kontraktu frontend↔API (`ContractFixtureTests` w `dotnet test` + specy kontraktu w `npm test`) | lokalnie | required (od §3 Phase 1) | rozjazd kształtu odpowiedzi |
-| hook po edycji + pre-commit | lokalnie (pętla agenta) | recommended after §3 Phase 5 | regresje w chwili edycji |
+| hook po edycji + Stop + pre-commit | lokalnie (pętla agenta i każdy commit, także z VS) | required (od §3 Phase 5) | regresje w chwili edycji i przed commitem; pre-commit blokuje bez Dockera przy zmianie .NET |
 | smoke e2e | lokalnie, przed zamknięciem zmiany dotykającej przepływu | recommended after §3 Phase 6 | zerwane połączenia między warstwami (proxy, token, strażnik, odpytywanie) |
 | CI | — | planned (F-01, poza tym planem) | — |
 
@@ -249,6 +249,25 @@ wdrożeniu odpowiedniej fazy; wcześniej brzmi „TBD — see §3 Phase N”.
   załadowaniu artykułu chroni węższe okno (pobrane przed przejęciem, załadowane po nim), w które test równoległy nie
   trafia — test pilnuje konfliktu `xmin` przy przejęciu, nie tego sprawdzenia.
 
+### 6.5a Bramki lokalne: co blokuje commit i jak dodać klasę testów
+
+- **Momenty:** po edycji — ESLint jednego pliku `web/src` (`.claude/hooks/lint-edited-file.mjs`); koniec tury —
+  hook Stop dla working tree, best-effort, jedna próba ponowna; commit — `.githooks/pre-commit` dla indeksu, ściśle.
+- **Gałęzie (pre-commit):** plik .NET (`.cs|.csproj|.sln|.props|.targets|appsettings*.json` poza `web/`) albo fikstura
+  kontraktu → `dotnet build` (ostrzeżenia = błędy, `--artifacts-path obj/pre-commit`) + pełny `dotnet test`, bez Dockera
+  blokada; plik `web/` (bez `.md`) → `npm run lint`, `ngc` app + spec, `npm test`, `npm run build`; reszta → nic.
+- **Nowa klasa testów bez kontenera:** `[Trait("Category", "NoDocker")]` — wtedy hook Stop uruchamia ją także bez Dockera
+  (`--filter Category=NoDocker`). Klasa z `ApiFactory`/`PostgresFixture` traitu nie dostaje. Brak traitu nie jest luką
+  w bramce commitu, tylko w pętli agenta.
+- **Nowy typ pliku, od którego zależą testy:** dopisać go do klasyfikatora w `.githooks/gates.mjs` (obie bramki naraz).
+- **Dowód skuteczności:** mutacja przez skrypt, który staguje i uruchamia `sh .githooks/pre-commit` (ten sam plik i indeks
+  co `git commit`, bez ryzyka przypadkowego commita) oraz `echo '{}' | node .claude/hooks/end-of-turn.mjs`, z cofnięciem
+  po każdym przypadku — wzór i wyniki w §6.7 Phase 5.
+- **Pułapki:** `--no-verify`; `UPDATE_CONTRACT_FIXTURES` (obie bramki je usuwają — nie obchodzić); build przyrostowy bez
+  `TreatWarningsAsErrors` pomija kompilator i gubi ostrzeżenie przy drugim przebiegu; argument zaczynający się od `//`
+  w Git Bash jest przerabiany na ścieżkę (`MSYS_NO_PATHCONV=1`); domyślny timeout narzędzia Bash (120 s) krótszy niż
+  commit z kodem; plik zastage'owany częściowo i nieśledzony plik w zakresie są odrzucane.
+
 ### 6.6 Smoke e2e przepływu w przeglądarce
 
 - TBD — see §3 Phase 6 (jeden test: rejestracja → artykuł → test post-add → wynik;
@@ -302,6 +321,19 @@ wdrożeniu odpowiedniej fazy; wcześniej brzmi „TBD — see §3 Phase N”.
   3.6, 4.8 — faza 6 planu, czeka na klucz. Decyzja autora 2026-10-05: odłożona (bez realnego klucza w testach,
   żeby nie nabijać kosztów); rollout Phase 4 zostaje `implementing`, a Phase 5 rusza równolegle. Smoke wraca, gdy
   klucz będzie w użyciu, najpóźniej przed F-01.
+- **Phase 5 (`testing-local-quality-gates`):** hooki agenta istniały od `6099282` (2026-10-03, poza folderem zmiany);
+  research znalazł trzy ciche luki hooka Stop (brak Dockera, commit w trakcie tury, ręczna edycja fikstury) i brak
+  bramki commitu, do której hook odsyłał. Dodane: `.githooks/pre-commit` + `pre-commit.mjs` + wspólny `gates.mjs`,
+  `.githooks/* text eol=lf`, trait `NoDocker` na 5 klasach (65 testów, 1,7 s), hook Stop bez Dockera uruchamia te klasy.
+  Dowody (mutacje Q1–Q12, obie bramki): Q1 CS8602 → build; Q2 ESLint; Q3 błąd szablonu → ngc; Q4 zmiana nazwy pola DTO
+  i Q12 to samo z `UPDATE_CONTRACT_FIXTURES=1` → `ContractFixtureTests`, fikstury bez zmian; Q5 ręczna edycja fikstury →
+  `ContractFixtureTests` tylko w pre-commit (decyzja); Q6 bez `!a.IsPostAdd` → `SelectionSignalIntegrityTests`; Q7
+  nieoznaczony `IgnoreQueryFilters()` → `BarrierGuardTests`, w hooku Stop także bez Dockera; Q8 negacja `openTestId` →
+  macierz biblioteki; Q9 Docker wyłączony → blokada commitu, hook Stop tylko `NoDocker`; Q10 plik mieszany i Q11
+  nieśledzony `.cs` → odrzucenie. Q1 ujawniło defekt hooka Stop: ostrzeżenie znikało przy kolejnym buildzie
+  przyrostowym — naprawione `-p:TreatWarningsAsErrors=true` (81bff2d). Blokada `bin/` przez VS (symulowana uchwytem)
+  nie blokuje commitu dzięki `--artifacts-path`. Czas: commit samego `.md` 0,4 s, `.cs` + web 69 s. Commit z VS 2022
+  potwierdzony przez autora. Ograniczenie: informacja hooka Stop przy kodzie 0 (stderr) nie dociera do agenta.
 
 ## 7. What We Deliberately Don't Test
 

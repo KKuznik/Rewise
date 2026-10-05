@@ -382,24 +382,24 @@ Brak zmian schematu i danych. Wycofanie: `git config --unset core.hooksPath` prz
 
 #### Automated
 
-- [x] 3.1 `git config --get core.hooksPath` zwraca `.githooks`
-- [x] 3.2 Każda mutacja Q1–Q12 daje oczekiwany wynik z tabeli; po cofnięciu `git status` jest czysty względem stanu przed mutacją
-- [x] 3.3 Po Q12 `git diff --stat web/src/testing/contract` jest pusty
-- [x] 3.4 Commit samej zmiany planu (`.md`) przechodzi bez uruchamiania bramek
-- [x] 3.5 Poprawny commit z `.cs` i `web/src` przechodzi przez obie gałęzie (czas zapisany)
+- [x] 3.1 `git config --get core.hooksPath` zwraca `.githooks` — 81bff2d
+- [x] 3.2 Każda mutacja Q1–Q12 daje oczekiwany wynik z tabeli; po cofnięciu `git status` jest czysty względem stanu przed mutacją — 81bff2d
+- [x] 3.3 Po Q12 `git diff --stat web/src/testing/contract` jest pusty — 81bff2d
+- [x] 3.4 Commit samej zmiany planu (`.md`) przechodzi bez uruchamiania bramek — 81bff2d
+- [x] 3.5 Poprawny commit z `.cs` i `web/src` przechodzi przez obie gałęzie (czas zapisany) — 81bff2d
 
 #### Manual
 
-- [x] 3.6 Commit z Visual Studio 2022 (Git Changes) zmiany `.cs` uruchamia hook: przy zepsutym pliku VS pokazuje raport i commit nie powstaje, przy poprawnym przechodzi
+- [x] 3.6 Commit z Visual Studio 2022 (Git Changes) zmiany `.cs` uruchamia hook: przy zepsutym pliku VS pokazuje raport i commit nie powstaje, przy poprawnym przechodzi — 81bff2d
 
 ### Phase 4: Dokumentacja i plan testów
 
 #### Automated
 
-- [ ] 4.1 `grep -n "core.hooksPath" CLAUDE.md` znajduje wpis
-- [ ] 4.2 `grep -n "NoDocker" context/foundation/test-plan.md CLAUDE.md` znajduje wpisy w obu plikach
-- [ ] 4.3 Commit fazy przechodzi przez pre-commit (same `.md` → bez bramek)
+- [x] 4.1 `grep -n "core.hooksPath" CLAUDE.md` znajduje wpis
+- [x] 4.2 `grep -n "NoDocker" context/foundation/test-plan.md CLAUDE.md` znajduje wpisy w obu plikach
+- [x] 4.3 Commit fazy przechodzi przez pre-commit (same `.md` → bez bramek)
 
 #### Manual
 
-- [ ] 4.4 Autor czyta wpis w CLAUDE.md i potwierdza, że wystarcza do włączenia bramki na nowym klonie
+- [x] 4.4 Autor czyta wpis w CLAUDE.md i potwierdza, że wystarcza do włączenia bramki na nowym klonie
