@@ -306,25 +306,25 @@ Brak migracji i zmian schematu. Wycofanie to cofnięcie kodu; dane nie zależą 
 
 #### Automated
 
-- [x] 1.1 Nowe testy przechodzą: `dotnet test rewise.sln --filter ApiRouteRegistryTests`
-- [x] 1.2 Detektor pada po dodaniu próbnej trasy (zmiana cofnięta)
-- [x] 1.3 Sonda pada po zepsuciu bariery w `SetExclusionAsync` (zmiana cofnięta)
-- [x] 1.4 Cały zestaw zielony: `dotnet test rewise.sln`
+- [x] 1.1 Nowe testy przechodzą: `dotnet test rewise.sln --filter ApiRouteRegistryTests` — 55dc781
+- [x] 1.2 Detektor pada po dodaniu próbnej trasy (zmiana cofnięta) — 55dc781
+- [x] 1.3 Sonda pada po zepsuciu bariery w `SetExclusionAsync` (zmiana cofnięta) — 55dc781
+- [x] 1.4 Cały zestaw zielony: `dotnet test rewise.sln` — 55dc781
 
 #### Manual
 
-- [x] 1.5 Przegląd rejestru: każda z 13 tras ma rodzaj zgodny z tabelą w `research.md`
+- [x] 1.5 Przegląd rejestru: każda z 13 tras ma rodzaj zgodny z tabelą w `research.md` — 55dc781
 
 ### Phase 2: Testy równoległe limitu (#7), najpierw czerwone
 
 #### Automated
 
-- [ ] 2.1 Na obecnym kodzie `DailyLimitConcurrencyTests` padają z nadwyżką przyjętych (odnotowane w commicie)
-- [ ] 2.2 Pozostałe testy bez zmian zielone
+- [x] 2.1 Na obecnym kodzie `DailyLimitConcurrencyTests` padają z nadwyżką przyjętych (odnotowane w commicie)
+- [x] 2.2 Pozostałe testy bez zmian zielone
 
 #### Manual
 
-- [ ] 2.3 Komunikat czerwonego testu potwierdza nadwyżkę przyjętych jako przyczynę
+- [x] 2.3 Komunikat czerwonego testu potwierdza nadwyżkę przyjętych jako przyczynę
 
 ### Phase 3: Serializacja limitu per konto
 

@@ -190,6 +190,22 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         return article.Id;
     }
 
+    // `count` add requests of one seeded article at `requestedAt`, written as its owner: they fill the daily limit.
+    public async Task SeedRequestsAsync(Guid accountId, Guid articleId, int count, DateTimeOffset requestedAt)
+    {
+        await using var db = CreateContext(accountId);
+        for (var i = 0; i < count; i++)
+        {
+            db.GenerationRequests.Add(new GenerationRequest
+            {
+                ArticleId = articleId,
+                Kind = GenerationRequestKind.Add,
+                RequestedAt = requestedAt,
+            });
+        }
+        await db.SaveChangesAsync();
+    }
+
     // A Ready article with 5 questions and a completed post-add test: the article is in the session pool.
     public async Task<Guid> SeedQualifyingArticleAsync(Guid accountId)
     {

@@ -137,7 +137,7 @@ public sealed class ArticleEndpointsTests(ApiFactory api) : IClassFixture<ApiFac
     {
         using var caller = await CreateAccountAsync();
         var seeded = await SeedArticleAsync(caller.AccountId, GenerationStatus.Ready);
-        await SeedRequestsAsync(caller.AccountId, seeded, Limits.DailyGenerationLimit - 1, DateTimeOffset.UtcNow.AddHours(-1));
+        await api.SeedRequestsAsync(caller.AccountId, seeded, Limits.DailyGenerationLimit - 1, DateTimeOffset.UtcNow.AddHours(-1));
 
         // The last request under the limit still goes through...
         using var last = await caller.Client.PostAsJsonAsync("/api/articles", new { content = Content(Limits.MinContentLength) });
@@ -161,7 +161,7 @@ public sealed class ArticleEndpointsTests(ApiFactory api) : IClassFixture<ApiFac
     {
         using var caller = await CreateAccountAsync();
         var seeded = await SeedArticleAsync(caller.AccountId, GenerationStatus.Ready);
-        await SeedRequestsAsync(caller.AccountId, seeded, Limits.DailyGenerationLimit, DateTimeOffset.UtcNow.AddHours(-25));
+        await api.SeedRequestsAsync(caller.AccountId, seeded, Limits.DailyGenerationLimit, DateTimeOffset.UtcNow.AddHours(-25));
 
         using var response = await caller.Client.PostAsJsonAsync("/api/articles", new { content = Content(Limits.MinContentLength) });
 
@@ -173,7 +173,7 @@ public sealed class ArticleEndpointsTests(ApiFactory api) : IClassFixture<ApiFac
     {
         using var other = await CreateAccountAsync();
         var seeded = await SeedArticleAsync(other.AccountId, GenerationStatus.Ready);
-        await SeedRequestsAsync(other.AccountId, seeded, Limits.DailyGenerationLimit, DateTimeOffset.UtcNow.AddHours(-1));
+        await api.SeedRequestsAsync(other.AccountId, seeded, Limits.DailyGenerationLimit, DateTimeOffset.UtcNow.AddHours(-1));
         using var caller = await CreateAccountAsync();
 
         using var response = await caller.Client.PostAsJsonAsync("/api/articles", new { content = Content(Limits.MinContentLength) });
@@ -507,7 +507,7 @@ public sealed class ArticleEndpointsTests(ApiFactory api) : IClassFixture<ApiFac
     {
         using var caller = await CreateAccountAsync();
         var article = await SeedArticleAsync(caller.AccountId, GenerationStatus.Failed);
-        await SeedRequestsAsync(caller.AccountId, article, Limits.DailyGenerationLimit, DateTimeOffset.UtcNow.AddHours(-1));
+        await api.SeedRequestsAsync(caller.AccountId, article, Limits.DailyGenerationLimit, DateTimeOffset.UtcNow.AddHours(-1));
 
         using var retry = await caller.Client.PostAsync($"/api/articles/{article}/retry", content: null);
 
@@ -799,21 +799,6 @@ public sealed class ArticleEndpointsTests(ApiFactory api) : IClassFixture<ApiFac
             Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
             index++;
         }
-    }
-
-    private async Task SeedRequestsAsync(Guid accountId, Guid articleId, int count, DateTimeOffset requestedAt)
-    {
-        await using var db = api.CreateContext(accountId);
-        for (var i = 0; i < count; i++)
-        {
-            db.GenerationRequests.Add(new GenerationRequest
-            {
-                ArticleId = articleId,
-                Kind = GenerationRequestKind.Add,
-                RequestedAt = requestedAt,
-            });
-        }
-        await db.SaveChangesAsync();
     }
 
     private async Task<string> ReadTitleAsync(Caller caller, HttpResponseMessage created)
