@@ -13,7 +13,7 @@ namespace rewise.Tests;
 
 // Pins the article endpoints over HTTP: add, list, details with progress, manual retry, exclusion from the draw
 // (FR-006), the daily limit and FR-003.
-// There is no generation worker yet, so an added article stays Queued; other states are seeded through the barrier.
+// The generation worker is off in ApiFactory, so an added article stays Queued; other states are seeded through the barrier.
 public sealed class ArticleEndpointsTests(ApiFactory api) : IClassFixture<ApiFactory>
 {
     private ArticleOptions Limits => api.Services.GetRequiredService<IOptions<ArticleOptions>>().Value;
@@ -42,6 +42,23 @@ public sealed class ArticleEndpointsTests(ApiFactory api) : IClassFixture<ApiFac
         using var details = await caller.Client.GetFromJsonAsync<JsonDocument>(response.Headers.Location);
         Assert.NotNull(details);
         Assert.Equal("Queued", details.RootElement.GetProperty("status").GetString());
+    }
+
+    [Fact]
+    public async Task A_201_means_the_sent_content_is_saved_trimmed()
+    {
+        using var caller = await CreateAccountAsync();
+        var content = "  \n\t" + Content(Limits.MinContentLength + 20) + " \r\n  ";
+
+        using var response = await caller.Client.PostAsJsonAsync("/api/articles", new { title = "Saved as sent", content });
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var created = await response.Content.ReadFromJsonAsync<CreatedDto>();
+        Assert.NotNull(created);
+        // Read back through the owner's barrier: the stored text is exactly what was sent, minus outer whitespace.
+        await using var db = api.CreateContext(caller.AccountId);
+        var article = await db.Articles.AsNoTracking().SingleAsync(a => a.Id == created.Id);
+        Assert.Equal(content.Trim(), article.Content);
     }
 
     [Theory]

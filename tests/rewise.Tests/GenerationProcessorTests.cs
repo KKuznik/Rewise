@@ -153,6 +153,7 @@ public sealed class GenerationProcessorTests(ApiFactory api) : IClassFixture<Api
         var failed = await LoadAsync(owner, id);
         Assert.Equal(GenerationStatus.Failed, failed.GenerationStatus);
         Assert.Equal("InvalidOutput", failed.GenerationError);
+        Assert.Equal(ArticleContent, failed.Content);
         Assert.Equal(2, Fake.CallsFor(title));
         Assert.Empty(await QuestionsAsync(owner, id));
     }
@@ -210,6 +211,7 @@ public sealed class GenerationProcessorTests(ApiFactory api) : IClassFixture<Api
         var article = await LoadAsync(owner, id);
         Assert.Equal(GenerationStatus.Failed, article.GenerationStatus);
         Assert.Equal(Settings.MaxAttempts, article.GenerationAttempts);
+        Assert.Equal("Transient", article.GenerationError);
         Assert.Equal(ArticleContent, article.Content);
         Assert.Empty(await QuestionsAsync(owner, id));
         Assert.Equal(0, Fake.CallsFor(title));

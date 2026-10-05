@@ -425,25 +425,25 @@ Nie dotyczy: brak zmian schematu i migracji.
 
 #### Automated
 
-- [x] 1.1 Build bez ostrzeżeń: `dotnet build rewise.sln`
-- [x] 1.2 Istniejące testy generowania zielone bez zmian w ich treści: `dotnet test rewise.sln --filter "FullyQualifiedName~GenerationProcessorTests|FullyQualifiedName~ArticleEndpointsTests"`
+- [x] 1.1 Build bez ostrzeżeń: `dotnet build rewise.sln` — 4183a0b
+- [x] 1.2 Istniejące testy generowania zielone bez zmian w ich treści: `dotnet test rewise.sln --filter "FullyQualifiedName~GenerationProcessorTests|FullyQualifiedName~ArticleEndpointsTests"` — 4183a0b
 
 #### Manual
 
-- [x] 1.3 Diff istniejących testów pusty — zmieniły się tylko `FakeQuestionGenerator.cs` i nowy `MutableTimeProvider.cs`
+- [x] 1.3 Diff istniejących testów pusty — zmieniły się tylko `FakeQuestionGenerator.cs` i nowy `MutableTimeProvider.cs` — 4183a0b
 
 ### Phase 2: Procesor — wyjątki i anulowanie
 
 #### Automated
 
-- [ ] 2.1 Build bez ostrzeżeń: `dotnet build rewise.sln`
-- [ ] 2.2 Nowe i zmienione testy zielone: `dotnet test rewise.sln --filter "FullyQualifiedName~GenerationFailurePathTests|FullyQualifiedName~GenerationProcessorTests|FullyQualifiedName~ArticleEndpointsTests"`
+- [x] 2.1 Build bez ostrzeżeń: `dotnet build rewise.sln`
+- [x] 2.2 Nowe i zmienione testy zielone: `dotnet test rewise.sln --filter "FullyQualifiedName~GenerationFailurePathTests|FullyQualifiedName~GenerationProcessorTests|FullyQualifiedName~ArticleEndpointsTests"`
 
 #### Manual
 
-- [ ] 2.3 Mutacja M1 (filtr w `GenerationProcessor.cs:92` zmieniony na `when (ex is not OperationCanceledException)`) daje czerwony `A_timeout_cancellation_not_requested_by_the_host_counts_as_transient`; cofnięta
-- [ ] 2.4 Mutacja M2 (filtr w `GenerationProcessor.cs:92` usunięty, czyli łapany każdy wyjątek) daje czerwony `A_host_shutdown_mid_call_leaves_generating_until_the_lease_then_finishes`; cofnięta
-- [ ] 2.5 Mutacja M3 (inny wyjątek zapisywany jako `Permanent` w `GenerationProcessor.cs:97`) daje czerwony `A_non_domain_exception_is_retried_once_then_fails_with_content_kept`; cofnięta
+- [x] 2.3 Mutacja M1 (filtr w `GenerationProcessor.cs:92` zmieniony na `when (ex is not OperationCanceledException)`) daje czerwony `A_timeout_cancellation_not_requested_by_the_host_counts_as_transient`; cofnięta
+- [x] 2.4 Mutacja M2 (filtr w `GenerationProcessor.cs:92` usunięty, czyli łapany każdy wyjątek) daje czerwony `A_host_shutdown_mid_call_leaves_generating_until_the_lease_then_finishes`; cofnięta
+- [x] 2.5 Mutacja M3 (inny wyjątek zapisywany jako `Permanent` w `GenerationProcessor.cs:97`) daje czerwony `A_non_domain_exception_is_retried_once_then_fails_with_content_kept`; cofnięta
 
 ### Phase 3: Procesor — wyścigi i przejęcie lease
 
