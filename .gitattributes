@@ -1,2 +1,4 @@
 # Contract fixtures are written with LF by ContractFixtureTests; keep them LF in the working tree too.
 web/src/testing/contract/*.json text eol=lf
+# Git hooks run through sh; with core.autocrlf=true a CRLF checkout breaks the shebang (/bin/sh^M). Keep them LF.
+.githooks/* text eol=lf

@@ -76,8 +76,8 @@ aktualizuje go, gdy na dysku pojawiają się artefakty.
 | 1 | Kontrakt frontend↔API i stany biblioteki | Udowodnić, że rozjazd kształtu odpowiedzi łamie test, a macierz stanów wiersza biblioteki jest chroniona | #1, #3 | kontrakt + komponent | complete | `context/changes/testing-api-contract-library/` |
 | 2 | Integralność sygnału doboru | Udowodnić, że odpowiedzi post-add i wyciek klucza nie zatruwają doboru FR-011 | #2, #6 | integracja | complete | `context/archive/2026-10-05-testing-selection-signal-integrity/` |
 | 3 | Bariera kont i nadużycia | Udowodnić, że żaden endpoint nie oddaje ani nie zmienia cudzych danych, a limit generowania jest szczelny | #5, #7 | integracja | complete | `context/archive/2026-10-05-testing-account-barrier-abuse/` |
-| 4 | Ścieżki awarii generowania | Udowodnić, że żadna awaria modelu ani restart nie gubi ani nie zawiesza artykułu | #4 | integracja + ręczny smoke | change opened | `context/changes/testing-generation-failure-paths/` |
-| 5 | Bramki jakości lokalnie | Zablokować regresję w pętli agenta i przed commitem (faza lokalna, bez CI) | przekrojowo | hook po edycji + pre-commit | not started | — |
+| 4 | Ścieżki awarii generowania | Udowodnić, że żadna awaria modelu ani restart nie gubi ani nie zawiesza artykułu | #4 | integracja + ręczny smoke | implementing | `context/changes/testing-generation-failure-paths/` |
+| 5 | Bramki jakości lokalnie | Zablokować regresję w pętli agenta i przed commitem (faza lokalna, bez CI) | przekrojowo | hook po edycji + pre-commit | change opened | `context/changes/testing-local-quality-gates/` |
 | 6 | Smoke e2e minimalnego przepływu | Udowodnić jednym testem w przeglądarce, że złożona aplikacja przechodzi rejestrację → artykuł → test post-add → wynik | #8 | e2e (jeden test) | not started | — |
 
 ## 4. Stack
@@ -299,7 +299,9 @@ wdrożeniu odpowiedniej fazy; wcześniej brzmi „TBD — see §3 Phase N”.
   oba testy przejęcia czerwone; M6 (401 → `Transient`) → czerwony przypadek 401; M7 (`maxRetries: 2`) → 4 czerwone
   (429, 500, sieć, timeout); M8 (OCE bez filtra tokenu) → czerwony test anulowania wywołującego. Timeout SDK OpenAI
   2.14 idzie gałęzią OCE (`TaskCanceledException`), nie `ClientResultException` ze statusem 0. Ręczne kroki S-02 3.5,
-  3.6, 4.8 — faza 6 planu, czeka na klucz.
+  3.6, 4.8 — faza 6 planu, czeka na klucz. Decyzja autora 2026-10-05: odłożona (bez realnego klucza w testach,
+  żeby nie nabijać kosztów); rollout Phase 4 zostaje `implementing`, a Phase 5 rusza równolegle. Smoke wraca, gdy
+  klucz będzie w użyciu, najpóźniej przed F-01.
 
 ## 7. What We Deliberately Don't Test
 
