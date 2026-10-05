@@ -396,10 +396,10 @@ Brak zmian schematu i danych. Wycofanie: `git config --unset core.hooksPath` prz
 
 #### Automated
 
-- [x] 4.1 `grep -n "core.hooksPath" CLAUDE.md` znajduje wpis
-- [x] 4.2 `grep -n "NoDocker" context/foundation/test-plan.md CLAUDE.md` znajduje wpisy w obu plikach
-- [x] 4.3 Commit fazy przechodzi przez pre-commit (same `.md` → bez bramek)
+- [x] 4.1 `grep -n "core.hooksPath" CLAUDE.md` znajduje wpis — e7b4e5a
+- [x] 4.2 `grep -n "NoDocker" context/foundation/test-plan.md CLAUDE.md` znajduje wpisy w obu plikach — e7b4e5a
+- [x] 4.3 Commit fazy przechodzi przez pre-commit (same `.md` → bez bramek) — e7b4e5a
 
 #### Manual
 
-- [x] 4.4 Autor czyta wpis w CLAUDE.md i potwierdza, że wystarcza do włączenia bramki na nowym klonie
+- [x] 4.4 Autor czyta wpis w CLAUDE.md i potwierdza, że wystarcza do włączenia bramki na nowym klonie — e7b4e5a

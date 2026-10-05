@@ -1,7 +1,7 @@
 ---
 change_id: testing-local-quality-gates
 title: Lokalne bramki jakości — hook po edycji i pre-commit (faza 5 planu testów)
-status: implementing
+status: implemented
 created: 2026-10-05
 updated: 2026-10-05
 archived_at: null
