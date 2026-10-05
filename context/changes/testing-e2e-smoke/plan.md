@@ -380,9 +380,9 @@ Brak zmian schematu. `dotnet ef database update` w przygotowaniu tylko nakłada 
 
 #### Automated
 
-- [x] 3.1 Złamanie 1: `npm run e2e` czerwony w kroku po rejestracji
-- [x] 3.2 Złamanie 2: `npm run e2e` czerwony na oczekiwaniu na `Ready`
-- [x] 3.3 Po cofnięciu obu: `git diff --quiet web/src` i `npm run e2e` zielony
+- [x] 3.1 Złamanie 1: `npm run e2e` czerwony w kroku po rejestracji — 929b160
+- [x] 3.2 Złamanie 2: `npm run e2e` czerwony na oczekiwaniu na `Ready` — 929b160
+- [x] 3.3 Po cofnięciu obu: `git diff --quiet web/src` i `npm run e2e` zielony — 929b160
 
 #### Manual
 
@@ -392,7 +392,7 @@ Brak zmian schematu. `dotnet ef database update` w przygotowaniu tylko nakłada 
 
 #### Automated
 
-- [ ] 4.1 `grep -n "npm run e2e" CLAUDE.md context/foundation/test-plan.md context/foundation/test-stack.md` trafia we wszystkich trzech
+- [x] 4.1 `grep -n "npm run e2e" CLAUDE.md context/foundation/test-plan.md context/foundation/test-stack.md` trafia we wszystkich trzech
 
 #### Manual
 

@@ -78,7 +78,7 @@ aktualizuje go, gdy na dysku pojawiają się artefakty.
 | 3 | Bariera kont i nadużycia | Udowodnić, że żaden endpoint nie oddaje ani nie zmienia cudzych danych, a limit generowania jest szczelny | #5, #7 | integracja | complete | `context/archive/2026-10-05-testing-account-barrier-abuse/` |
 | 4 | Ścieżki awarii generowania | Udowodnić, że żadna awaria modelu ani restart nie gubi ani nie zawiesza artykułu | #4 | integracja + ręczny smoke | implementing | `context/changes/testing-generation-failure-paths/` |
 | 5 | Bramki jakości lokalnie | Zablokować regresję w pętli agenta i przed commitem (faza lokalna, bez CI) | przekrojowo | hook po edycji + pre-commit | complete | `context/changes/testing-local-quality-gates/` |
-| 6 | Smoke e2e minimalnego przepływu | Udowodnić jednym testem w przeglądarce, że złożona aplikacja przechodzi rejestrację → artykuł → test post-add → wynik | #8 | e2e (jeden test) | change opened | `context/changes/testing-e2e-smoke/` |
+| 6 | Smoke e2e minimalnego przepływu | Udowodnić jednym testem w przeglądarce, że złożona aplikacja przechodzi rejestrację → artykuł → test post-add → wynik | #8 | e2e (jeden test) | complete | `context/changes/testing-e2e-smoke/` |
 
 ## 4. Stack
 
@@ -92,13 +92,13 @@ i CI). Stan 2026-10-05: 22 pliki testów backendu (252 testy), 20 plików specyf
 | baza w testach | Testcontainers.PostgreSql | 4.15.0 | obraz `postgres:18`, zgodny z `docker-compose.yml` |
 | unit + komponent (web) | Vitest + jsdom (Angular 21) | ^4.0.8 / ^28.0.0 | `npm test -- --watch=false` w `web/`; dziś mockuje HTTP |
 | kontrakt frontend↔API | xUnit `ContractFixtureTests` → JSON w `web/src/testing/contract/` → strażnik kluczy `contract.ts` w Vitest | — | od §3 Phase 1; regeneracja tylko z `UPDATE_CONTRACT_FIXTURES=1` (CLAUDE.md) |
-| e2e | none yet — see Phase 6 (Playwright, setup przez `/10x-e2e-setup`) | — | dokładnie jeden test smoke (#8); stany i błędy zostają w kontrakcie + komponencie, bo tam są tańsze (§1 zasada 1) |
+| e2e | Playwright (`@playwright/test`) na zainstalowanym Google Chrome (`channel: 'chrome'`) | 1.63.0 | od §3 Phase 6; `npm run e2e` w `web/` (najpierw `tests/e2e/prepare.mjs`: Postgres z Compose, `dotnet ef database update`); dokładnie jeden test smoke (#8) w `web/tests/e2e/smoke.spec.ts`; stany i błędy zostają w kontrakcie + komponencie, bo tam są tańsze (§1 zasada 1); konfiguracja w `context/foundation/test-stack.md` § E2E |
 | hooki agenta + bramka commitu | Claude Code PostToolUse (ESLint pliku) + Stop (`end-of-turn.mjs`); git pre-commit (`.githooks/`, `core.hooksPath`) | — | od §3 Phase 5; mechanika wspólna w `.githooks/gates.mjs`; trait `NoDocker` dla klas bez kontenera |
 
 **Stack grounding tools (current session):**
 - Docs: none — Context7 / docs MCP niedostępne w tej sesji; wersje z manifestów lokalnych; checked: 2026-10-03
 - Search: none — Exa.ai niedostępne w tej sesji; WebSearch/WebFetch dostępne, nieużyte; checked: 2026-10-03
-- Runtime/browser: claude-in-chrome dostępny — nieużyty; e2e (Phase 6) idzie przez Playwright, nie przez przeglądarkę agenta; checked: 2026-10-05
+- Runtime/browser: Playwright 1.63.0 na zainstalowanym Google Chrome (`npx playwright install chromium` pada w sieci firmowej — przechwytywanie TLS, `SELF_SIGNED_CERT_IN_CHAIN`); eksploracja przez `npx -y @playwright/cli` 0.1.22 (sesja `-s=rewise`); claude-in-chrome dostępny — nieużyty; checked: 2026-10-05
 - Provider/platform: none — faza lokalna, brak GitHub/Azure; checked: 2026-10-03
 
 ## 5. Quality Gates
@@ -110,7 +110,7 @@ i CI). Stan 2026-10-05: 22 pliki testów backendu (252 testy), 20 plików specyf
 | testy web (`npm test -- --watch=false`) | lokalnie | required | regresje komponentów |
 | test kontraktu frontend↔API (`ContractFixtureTests` w `dotnet test` + specy kontraktu w `npm test`) | lokalnie | required (od §3 Phase 1) | rozjazd kształtu odpowiedzi |
 | hook po edycji + Stop + pre-commit | lokalnie (pętla agenta i każdy commit, także z VS) | required (od §3 Phase 5) | regresje w chwili edycji i przed commitem; pre-commit blokuje bez Dockera przy zmianie .NET |
-| smoke e2e | lokalnie, przed zamknięciem zmiany dotykającej przepływu | recommended after §3 Phase 6 | zerwane połączenia między warstwami (proxy, token, strażnik, odpytywanie) |
+| smoke e2e (`npm run e2e` w `web/`; Docker, `.env`, connection string w user-secrets) | lokalnie, przed zamknięciem zmiany dotykającej przepływu; poza pre-commit, hookiem Stop i CI | recommended (od §3 Phase 6) | zerwane połączenia między warstwami (proxy, token, strażnik, odpytywanie) |
 | CI | — | planned (F-01, poza tym planem) | — |
 
 ## 6. Cookbook Patterns
@@ -270,8 +270,40 @@ wdrożeniu odpowiedniej fazy; wcześniej brzmi „TBD — see §3 Phase N”.
 
 ### 6.6 Smoke e2e przepływu w przeglądarce
 
-- TBD — see §3 Phase 6 (jeden test: rejestracja → artykuł → test post-add → wynik;
-  nowe e2e tylko dla ryzyka, którego nie złapie kontrakt ani komponent).
+- **Kiedy:** nowy krok minimalnego przepływu (PRD Success Criteria), którego połączenia między warstwami
+  (proxy, token, strażnik tras, odpytywanie) nie widzi żaden tańszy test. Nowe e2e tylko dla ryzyka, którego nie
+  złapie kontrakt (§6.1) ani komponent (§6.2) — stany wiersza, kody błędów i warianty zostają tam. Domyślnie
+  rozszerzać **ten sam** test o kolejny krok, nie dopisywać drugiego.
+- **Gdzie:** `web/tests/e2e/smoke.spec.ts` — jeden test `new user gets through the minimal flow in the browser (#8)`,
+  kroki oznaczone numerowanymi komentarzami (`// 1. Register …`, `// 2. Paste an article.` …); limit testu 90 s musi
+  zostać powyżej najdłuższego czekania na krok; konfiguracja `web/playwright.config.ts` (`webServer`: API `dotnet run … --launch-profile http`
+  z `Sample` + `npm start -- --port ${E2E_PORT ?? 4200}`, `reuseExistingServer` poza CI, `retries: 0`, `workers: 1`,
+  trace i zrzut tylko przy porażce); przygotowanie bazy `web/tests/e2e/prepare.mjs`. Uruchomienie: `npm run e2e`
+  w `web/` (Docker, `.env`, connection string w user-secrets); cały stos z zimnego startu ~22 s, sam test ~12 s.
+- **Asercja:** po każdej akcji widoczny stan ekranu, którego nie da się osiągnąć bez działającego połączenia —
+  np. „Logged in as <e-mail>” (wymaga `/api/me` z tokenem), status `Ready` artykułu (czekanie na tekst do 30 s,
+  `Generation failed` kończy od razu), „Question i of N”, wynik „<c> correct, <i> incorrect” z dopiskiem post-add,
+  wiersz biblioteki („Last test: … (post-add)”). Na starcie test sprawdza markę „Rewise” i „API ok” — to pilnuje,
+  że `reuseExistingServer` nie podpiął cudzej aplikacji.
+- **Wyrocznia:** wyłącznie UI i oceny serwera: liczba pytań N z ekranu artykułu, poprawność z komunikatu
+  Correct/Incorrect po każdej odpowiedzi, a wynik = zliczenie tych komunikatów (c + i = N). Nigdy generator
+  `Sample` (jego 5 pytań, opcje z dopiskiem „(correct)”) — to wyrocznia z implementacji.
+- **Selektory:** role, etykiety i tekst; bez `data-testid` i bez selektorów CSS. Nowy krok przed pisaniem sprawdzić
+  w przeglądarce przez `npx -y @playwright/cli -s=rewise` (snapshot ról), nie zgadywać nazw.
+- **Dane:** każdy przebieg rejestruje świeże konto `e2e-<runId>@example.test` (adnotacja `test-data` w raporcie)
+  i unikalny tytuł artykułu (treść ≥ 500 znaków). Sprzątania nie ma — MVP nie usuwa kont; konto, artykuł i test
+  zostają w bazie dev `rewise`, a bariera kont izoluje przebiegi. Nie polegać na danych z poprzednich przebiegów.
+- **Dowód skuteczności:** dwa celowe złamania z §3 Phase 6 dały czerwony test w swoim kroku (wyniki w §6.7). Nowy
+  krok powtarza takie złamanie połączenia, które ma chronić, i sprawdza, że pada jego asercja, a nie limit czasu testu.
+- **Pułapki:** regex w `toHaveText`/`getByText` nie normalizuje białych znaków (string tak) — szablony Angulara łamią
+  tekst w nowych liniach, więc kotwiczone regexy potrzebują `\s*`; kilka `role="status"` naraz (nagłówek „API ok” +
+  strona) — zawężać przez `page.getByRole('main')`; nazwy przycisków opcji zmieniają się po odpowiedzi („(your answer)”,
+  „(correct answer)”) — klikać po pozycji; „Add article” występuje 3× (link, nagłówek, przycisk) — rola w `main`;
+  zoneless render po „Next” — czekać na oczekiwany tekst „Question i of N”, nigdy stały `sleep`; `ng serve`, nie
+  build + preview — tylko serwer deweloperski stosuje `proxy.conf.json`; `reuseExistingServer` bierze każdą aplikację
+  na porcie — przy zajętym 4200 `E2E_PORT=<wolny port>`; goły `npx playwright test` pomija `prepare.mjs` (Playwright 1.63
+  uruchamia `webServer` przed `globalSetup`, a `/health` nie dotyka bazy); przeglądarka to zainstalowany Chrome, bo
+  `npx playwright install` pada w sieci firmowej.
 
 ### 6.7 Per-rollout-phase notes
 
@@ -334,6 +366,18 @@ wdrożeniu odpowiedniej fazy; wcześniej brzmi „TBD — see §3 Phase N”.
   przyrostowym — naprawione `-p:TreatWarningsAsErrors=true` (81bff2d). Blokada `bin/` przez VS (symulowana uchwytem)
   nie blokuje commitu dzięki `--artifacts-path`. Czas: commit samego `.md` 0,4 s, `.cs` + web 69 s. Commit z VS 2022
   potwierdzony przez autora. Ograniczenie: informacja hooka Stop przy kodzie 0 (stderr) nie dociera do agenta.
+- **Phase 6 (`testing-e2e-smoke`, complete):** Playwright 1.63.0 na zainstalowanym Chrome (pobranie Chromium blokuje
+  przechwytywanie TLS w sieci firmowej), `npm run e2e` = `prepare.mjs` + `playwright test`, jeden test w
+  `web/tests/e2e/smoke.spec.ts` (p1 1756fd2 infrastruktura + seed, p2 9071b4c pełny przepływ, p3 929b160 dowód).
+  Zielony 4× z rzędu, zimny start ~22 s (test ~12 s), z istniejącym `ng serve` ~10 s. Dowody (oba serwery z zimnego
+  startu, `E2E_PORT=4210`): złamanie 1 — `withToken` w `auth.interceptor.ts` bez nagłówka `Authorization` → czerwony
+  w kroku 1 (`smoke.spec.ts:49`): brak „Logged in as <e-mail>”, strona „Could not load your account.” (401 z
+  `/api/me`); nagłówek „Your library” i „Log out” były widoczne mimo złamania — łapie je dopiero asercja na e-mailu;
+  złamanie 2 — `isFinalStatus` w `articles.ts` traktujący `Generating` jako końcowy → czerwony w kroku 3
+  (`smoke.spec.ts:63`): otrzymano „Generating questions… (0 s)” — asercja statusu, nie limit testu. Po cofnięciu obu
+  zielony w 21,9 s. Na tej maszynie port 4201 trzymał `ng serve` innego projektu — stąd asercja marki i „API ok” na
+  starcie. Ręczne sprawdzenia planu jeszcze otwarte: 1.2 (ponowne użycie API z VS F5), 1.5, 1.6 (komunikat przy
+  wyłączonym Dockerze), 2.4, 2.5 (trace), 3.4.
 
 ## 7. What We Deliberately Don't Test
 
