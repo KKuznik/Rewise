@@ -319,26 +319,26 @@ Brak migracji i zmian schematu. Wycofanie to cofnięcie kodu; dane nie zależą 
 
 #### Automated
 
-- [x] 2.1 Na obecnym kodzie `DailyLimitConcurrencyTests` padają z nadwyżką przyjętych (odnotowane w commicie)
-- [x] 2.2 Pozostałe testy bez zmian zielone
+- [x] 2.1 Na obecnym kodzie `DailyLimitConcurrencyTests` padają z nadwyżką przyjętych (odnotowane w commicie) — 9e99152
+- [x] 2.2 Pozostałe testy bez zmian zielone — 9e99152
 
 #### Manual
 
-- [x] 2.3 Komunikat czerwonego testu potwierdza nadwyżkę przyjętych jako przyczynę
+- [x] 2.3 Komunikat czerwonego testu potwierdza nadwyżkę przyjętych jako przyczynę — 9e99152
 
 ### Phase 3: Serializacja limitu per konto
 
 #### Automated
 
-- [ ] 3.1 Testy równoległe zielone: `dotnet test rewise.sln --filter DailyLimitConcurrencyTests`
-- [ ] 3.2 Testy równoległe stabilne: 5 kolejnych przebiegów bez błędu
-- [ ] 3.3 Istniejące testy limitu, `BarrierGuardTests` i `ContractFixtureTests` zielone
-- [ ] 3.4 Cały zestaw zielony: `dotnet test rewise.sln`
-- [ ] 3.5 Build bez ostrzeżeń: `dotnet build rewise.sln`
+- [x] 3.1 Testy równoległe zielone: `dotnet test rewise.sln --filter DailyLimitConcurrencyTests`
+- [x] 3.2 Testy równoległe stabilne: 5 kolejnych przebiegów bez błędu
+- [x] 3.3 Istniejące testy limitu, `BarrierGuardTests` i `ContractFixtureTests` zielone
+- [x] 3.4 Cały zestaw zielony: `dotnet test rewise.sln`
+- [x] 3.5 Build bez ostrzeżeń: `dotnet build rewise.sln`
 
 #### Manual
 
-- [ ] 3.6 Ręczne dodanie artykułu w aplikacji daje `Ready` bez zauważalnej zwłoki
+- [x] 3.6 Ręczne dodanie artykułu w aplikacji daje `Ready` bez zauważalnej zwłoki
 
 ### Phase 4: Dokumentacja i plan testów
 

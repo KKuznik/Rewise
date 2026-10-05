@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Options;
 using rewise.Articles;
 using rewise.Data;
@@ -56,6 +57,9 @@ public sealed record ArticleDetailsResponse(
 // Nothing here calls the model: an added or retried article waits as Queued for the generation worker.
 public static class ArticleEndpoints
 {
+    // The project's only advisory-lock namespace (first key of pg_advisory_xact_lock); the second key is the account.
+    private const int GenerationLimitLockClass = 1;
+
     public static RouteGroupBuilder MapArticleEndpoints(this RouteGroupBuilder api)
     {
         var articles = api.MapGroup("/articles");
@@ -97,6 +101,7 @@ public static class ArticleEndpoints
             return TypedResults.ValidationProblem(errors);
         }
 
+        await using var transaction = await BeginLimitTransactionAsync(db, cancellationToken);
         var now = time.GetUtcNow();
         if (await CountRecentRequestsAsync(db, now, cancellationToken) >= limits.DailyGenerationLimit)
         {
@@ -123,6 +128,7 @@ public static class ArticleEndpoints
 
         // One SaveChanges: the article and its request are saved together; SaveChanges stamps both with the account.
         await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
         return TypedResults.Created($"/api/articles/{article.Id}", new ArticleCreatedResponse(article.Id));
     }
@@ -274,6 +280,7 @@ public static class ArticleEndpoints
         }
 
         var limits = options.Value;
+        await using var transaction = await BeginLimitTransactionAsync(db, cancellationToken);
         var now = time.GetUtcNow();
         if (await CountRecentRequestsAsync(db, now, cancellationToken) >= limits.DailyGenerationLimit)
         {
@@ -296,6 +303,7 @@ public static class ArticleEndpoints
         try
         {
             await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -374,7 +382,32 @@ public static class ArticleEndpoints
             .OrderByDescending(s => s.CompletedAt)
             .ThenByDescending(s => s.Id);
 
+    // The daily limit is a count followed by an insert: without a lock, parallel requests of one account all pass the
+    // count before any of them commits. The lock is held until commit or rollback (dispose), so the next request of
+    // the account waits and counts the committed row; other accounts take another key and never wait.
+    private static async Task<IDbContextTransaction> BeginLimitTransactionAsync(
+        RewiseDbContext db, CancellationToken cancellationToken)
+    {
+        var accountId = db.CurrentAccountId
+            ?? throw new InvalidOperationException("The daily generation limit needs a current account.");
+        var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            // barrier-exception: per-account advisory lock for the daily generation limit; reads or writes no owned rows
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT pg_advisory_xact_lock({GenerationLimitLockClass}, hashtext({accountId.ToString()}))",
+                cancellationToken);
+            return transaction;
+        }
+        catch
+        {
+            await transaction.DisposeAsync();
+            throw;
+        }
+    }
+
     // The caller's requests (adds and retries) in the last 24 hours; the query filter scopes the count to the account.
+    // Callers hold the lock from BeginLimitTransactionAsync, or parallel requests overshoot the limit.
     private static Task<int> CountRecentRequestsAsync(RewiseDbContext db, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var since = now.AddHours(-24);
