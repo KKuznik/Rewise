@@ -202,11 +202,7 @@ public sealed class TestSessionEndpointsTests(ApiFactory api) : IClassFixture<Ap
         var test = await ReadTestAsync(start);
 
         using var before = await ReadJsonAsync(caller, $"/api/tests/{test.Id}");
-        Assert.All(before.RootElement.GetProperty("questions").EnumerateArray(), q =>
-        {
-            Assert.False(q.TryGetProperty("correctOptionIndex", out _));
-            Assert.Equal(JsonValueKind.Null, q.GetProperty("answer").ValueKind);
-        });
+        AnswerKeyShape.AssertHidesUnansweredKeys(before.RootElement, new HashSet<Guid>());
 
         using (var answer = await AnswerAsync(caller, test.Id, test.Questions[1].QuestionId, 0))
         {
@@ -214,10 +210,8 @@ public sealed class TestSessionEndpointsTests(ApiFactory api) : IClassFixture<Ap
         }
 
         using var after = await ReadJsonAsync(caller, $"/api/tests/{test.Id}");
+        AnswerKeyShape.AssertHidesUnansweredKeys(after.RootElement, new HashSet<Guid> { test.Questions[1].QuestionId });
         var questions = after.RootElement.GetProperty("questions").EnumerateArray().ToList();
-        Assert.All(questions, q => Assert.False(q.TryGetProperty("correctOptionIndex", out _)));
-        Assert.Equal(JsonValueKind.Null, questions[0].GetProperty("answer").ValueKind);
-        Assert.Equal(JsonValueKind.Null, questions[2].GetProperty("answer").ValueKind);
         var answered = questions[1].GetProperty("answer");
         Assert.Equal(2, answered.GetProperty("correctOptionIndex").GetInt32());
         Assert.Equal(0, answered.GetProperty("selectedOptionIndex").GetInt32());

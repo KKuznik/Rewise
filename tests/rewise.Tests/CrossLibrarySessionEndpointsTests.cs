@@ -181,11 +181,7 @@ public sealed class CrossLibrarySessionEndpointsTests(ApiFactory api) : IClassFi
 
         var questions = root.GetProperty("questions").EnumerateArray().ToList();
         Assert.Equal(Enumerable.Range(1, SessionSize), questions.Select(q => q.GetProperty("position").GetInt32()));
-        Assert.All(questions, q =>
-        {
-            Assert.False(q.TryGetProperty("correctOptionIndex", out _));
-            Assert.Equal(JsonValueKind.Null, q.GetProperty("answer").ValueKind);
-        });
+        AnswerKeyShape.AssertHidesUnansweredKeys(root, new HashSet<Guid>());
         var pool = await PoolAsync(caller, first, second);
         Assert.Equal(pool.Order(), questions.Select(q => q.GetProperty("questionId").GetGuid()).Order());
 
