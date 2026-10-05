@@ -289,8 +289,8 @@ Brak. Bez zmian schematu.
 
 #### Automated
 
-- [x] 3.1 §6.3 nie zawiera już „TBD”: `grep -n "TBD — see §3 Phase 2" context/foundation/test-plan.md` nic nie zwraca
+- [x] 3.1 §6.3 nie zawiera już „TBD”: `grep -n "TBD — see §3 Phase 2" context/foundation/test-plan.md` nic nie zwraca — 4ec2e3e
 
 #### Manual
 
-- [x] 3.2 Wiersz #6 w §2, §6.3 i nota w §6.7 czytają się spójnie z `research.md` i wynikami mutacji z faz 1–2
+- [x] 3.2 Wiersz #6 w §2, §6.3 i nota w §6.7 czytają się spójnie z `research.md` i wynikami mutacji z faz 1–2 — 4ec2e3e
