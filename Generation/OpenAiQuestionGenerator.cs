@@ -45,8 +45,20 @@ public sealed class OpenAiQuestionGenerator : IQuestionGenerator
     private readonly GenerationOptions _generation;
     private readonly ILogger<OpenAiQuestionGenerator> _logger;
 
+    // The only constructor DI can see: the SDK's default HTTP transport.
     public OpenAiQuestionGenerator(
         IOptions<OpenAiOptions> openAi, IOptions<GenerationOptions> generation, ILogger<OpenAiQuestionGenerator> logger)
+        : this(openAi, generation, logger, transport: null)
+    {
+    }
+
+    // For tests only (a fake HTTP handler behind the transport); internal, so nothing registered in DI can reach it.
+    // Retries and the network timeout are the same as in the app.
+    internal OpenAiQuestionGenerator(
+        IOptions<OpenAiOptions> openAi,
+        IOptions<GenerationOptions> generation,
+        ILogger<OpenAiQuestionGenerator> logger,
+        PipelineTransport? transport)
     {
         var options = openAi.Value;
         // ValidateOnStart has already rejected a missing key or model; this only narrows the nullable types.
@@ -55,11 +67,17 @@ public sealed class OpenAiQuestionGenerator : IQuestionGenerator
             throw new InvalidOperationException("OpenAI:ApiKey and OpenAI:Model must be set.");
         }
 
-        _client = new ChatClient(options.Model, new ApiKeyCredential(options.ApiKey), new OpenAIClientOptions
+        var clientOptions = new OpenAIClientOptions
         {
             RetryPolicy = new ClientRetryPolicy(maxRetries: 0),
             NetworkTimeout = TimeSpan.FromSeconds(options.TimeoutSeconds),
-        });
+        };
+        if (transport is not null)
+        {
+            clientOptions.Transport = transport;
+        }
+
+        _client = new ChatClient(options.Model, new ApiKeyCredential(options.ApiKey), clientOptions);
         _generation = generation.Value;
         _logger = logger;
     }

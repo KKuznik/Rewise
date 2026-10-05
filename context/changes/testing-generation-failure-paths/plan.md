@@ -449,27 +449,27 @@ Nie dotyczy: brak zmian schematu i migracji.
 
 #### Automated
 
-- [x] 3.1 Build bez ostrzeżeń: `dotnet build rewise.sln`
-- [x] 3.2 Testy wyścigów zielone w 5 kolejnych przebiegach: `dotnet test rewise.sln --filter "FullyQualifiedName~GenerationFailurePathTests"` (pięć razy)
+- [x] 3.1 Build bez ostrzeżeń: `dotnet build rewise.sln` — 287ab00
+- [x] 3.2 Testy wyścigów zielone w 5 kolejnych przebiegach: `dotnet test rewise.sln --filter "FullyQualifiedName~GenerationFailurePathTests"` (pięć razy) — 287ab00
 
 #### Manual
 
-- [x] 3.3 Mutacja M4 (usunięte ponowne sprawdzenie `IsClaimable` w `GenerationProcessor.cs:57`, zostaje tylko `article is null`) daje czerwony `Parallel_pickups_of_one_article_call_the_model_once`; cofnięta
-- [x] 3.4 Mutacja M5 (blok `catch` w `TrySaveAsync`, `GenerationProcessor.cs:142-147`, rzuca dalej zamiast zwracać `false`) daje czerwone oba testy przejęcia; cofnięta
+- [x] 3.3 Mutacja M4 (usunięte ponowne sprawdzenie `IsClaimable` w `GenerationProcessor.cs:57`, zostaje tylko `article is null`) daje czerwony `Parallel_pickups_of_one_article_call_the_model_once`; cofnięta — 287ab00
+- [x] 3.4 Mutacja M5 (blok `catch` w `TrySaveAsync`, `GenerationProcessor.cs:142-147`, rzuca dalej zamiast zwracać `false`) daje czerwone oba testy przejęcia; cofnięta — 287ab00
 
 ### Phase 4: `OpenAiQuestionGenerator` — mapowanie przez fałszywy handler HTTP
 
 #### Automated
 
-- [ ] 4.1 Build bez ostrzeżeń: `dotnet build rewise.sln`
-- [ ] 4.2 Testy mapowania zielone: `dotnet test rewise.sln --filter "FullyQualifiedName~OpenAiQuestionGeneratorTests"`
-- [ ] 4.3 Brak podatnych pakietów: `dotnet list package --vulnerable --include-transitive`
+- [x] 4.1 Build bez ostrzeżeń: `dotnet build rewise.sln`
+- [x] 4.2 Testy mapowania zielone: `dotnet test rewise.sln --filter "FullyQualifiedName~OpenAiQuestionGeneratorTests"`
+- [x] 4.3 Brak podatnych pakietów: `dotnet list package --vulnerable --include-transitive`
 
 #### Manual
 
-- [ ] 4.4 Mutacja M6 (401 mapowany na `Transient` w `OpenAiQuestionGenerator.cs:93`) daje czerwony przypadek 401; cofnięta
-- [ ] 4.5 Mutacja M7 (`maxRetries: 2` w `OpenAiQuestionGenerator.cs:60`) daje czerwone sprawdzenie jednego żądania przy 429/500; cofnięta
-- [ ] 4.6 Mutacja M8 (usunięty filtr `when (!ct.IsCancellationRequested)` w `OpenAiQuestionGenerator.cs:99`) daje czerwony test anulowania przez wywołującego; cofnięta
+- [x] 4.4 Mutacja M6 (401 mapowany na `Transient` w `OpenAiQuestionGenerator.cs:93`) daje czerwony przypadek 401; cofnięta
+- [x] 4.5 Mutacja M7 (`maxRetries: 2` w `OpenAiQuestionGenerator.cs:60`) daje czerwone sprawdzenie jednego żądania przy 429/500; cofnięta
+- [x] 4.6 Mutacja M8 (usunięty filtr `when (!ct.IsCancellationRequested)` w `OpenAiQuestionGenerator.cs:99`) daje czerwony test anulowania przez wywołującego; cofnięta
 
 ### Phase 5: Dokumentacja i plan testów
 
