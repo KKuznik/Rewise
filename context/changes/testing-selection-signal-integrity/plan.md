@@ -262,28 +262,28 @@ Brak. Bez zmian schematu.
 
 #### Automated
 
-- [x] 1.1 Nowe testy przechodzą: `dotnet test rewise.sln --filter "FullyQualifiedName~AnswerKeyExposureTests"`
-- [x] 1.2 Cały zestaw przechodzi (z Dockerem): `dotnet test rewise.sln`
-- [x] 1.3 Build bez ostrzeżeń: `dotnet build rewise.sln`
+- [x] 1.1 Nowe testy przechodzą: `dotnet test rewise.sln --filter "FullyQualifiedName~AnswerKeyExposureTests"` — 7f231f4
+- [x] 1.2 Cały zestaw przechodzi (z Dockerem): `dotnet test rewise.sln` — 7f231f4
+- [x] 1.3 Build bez ostrzeżeń: `dotnet build rewise.sln` — 7f231f4
 
 #### Manual
 
-- [x] 1.4 Mutacja M1: w `LoadStateAsync` (`Api/TestSessionEndpoints.cs:439-441`) `Answer` budowany dla każdego pytania → `AnswerKeyExposureTests` czerwone na każdej ścieżce; cofnięte
-- [x] 1.5 Mutacja M2: dodatkowe pole `CorrectOptionIndex` w `TestQuestionResponse` → `AnswerKeyExposureTests` i oba przepięte testy czerwone; cofnięte
+- [x] 1.4 Mutacja M1: w `LoadStateAsync` (`Api/TestSessionEndpoints.cs:439-441`) `Answer` budowany dla każdego pytania → `AnswerKeyExposureTests` czerwone na każdej ścieżce; cofnięte — 7f231f4
+- [x] 1.5 Mutacja M2: dodatkowe pole `CorrectOptionIndex` w `TestQuestionResponse` → `AnswerKeyExposureTests` i oba przepięte testy czerwone; cofnięte — 7f231f4
 
 ### Phase 2: Integralność sygnału doboru (#2)
 
 #### Automated
 
-- [ ] 2.1 Nowe testy przechodzą: `dotnet test rewise.sln --filter "FullyQualifiedName~SelectionSignalIntegrityTests"`
-- [ ] 2.2 Przepięty `Question_positions_follow_the_selector_order` dalej przechodzi: `dotnet test rewise.sln --filter "FullyQualifiedName~CrossLibrarySessionEndpointsTests"`
-- [ ] 2.3 Cały zestaw przechodzi (z Dockerem): `dotnet test rewise.sln`
+- [x] 2.1 Nowe testy przechodzą: `dotnet test rewise.sln --filter "FullyQualifiedName~SelectionSignalIntegrityTests"`
+- [x] 2.2 Przepięty `Question_positions_follow_the_selector_order` dalej przechodzi: `dotnet test rewise.sln --filter "FullyQualifiedName~CrossLibrarySessionEndpointsTests"`
+- [x] 2.3 Cały zestaw przechodzi (z Dockerem): `dotnet test rewise.sln`
 
 #### Manual
 
-- [ ] 2.4 Mutacja M3: usunięty `!a.IsPostAdd` w jednym podzapytaniu `SessionPool.LoadAsync` (`Sessions/SessionPool.cs:28`) → test „odpowiedzi post-add nie zmieniają wejścia doboru” czerwony; cofnięte
-- [ ] 2.5 Mutacja M4: `IsPostAdd = false` zamiast `session.IsPostAdd` przy zapisie odpowiedzi (`Api/TestSessionEndpoints.cs:333`) → testy flagi i wejścia doboru czerwone; cofnięte
-- [ ] 2.6 Mutacja M5: `isPostAdd = false` w `StartAsync` (`Api/TestSessionEndpoints.cs:89`) → test pierwszego startu czerwony; cofnięte
+- [x] 2.4 Mutacja M3: usunięty `!a.IsPostAdd` w jednym podzapytaniu `SessionPool.LoadAsync` (`Sessions/SessionPool.cs:28`) → test „odpowiedzi post-add nie zmieniają wejścia doboru” czerwony; cofnięte
+- [x] 2.5 Mutacja M4: `IsPostAdd = false` zamiast `session.IsPostAdd` przy zapisie odpowiedzi (`Api/TestSessionEndpoints.cs:333`) → testy flagi i wejścia doboru czerwone; cofnięte
+- [x] 2.6 Mutacja M5: `isPostAdd = false` w `StartAsync` (`Api/TestSessionEndpoints.cs:89`) → test pierwszego startu czerwony; cofnięte
 
 ### Phase 3: Aktualizacja planu testów
 

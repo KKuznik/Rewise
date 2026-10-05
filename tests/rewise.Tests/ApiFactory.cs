@@ -139,6 +139,35 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         return new Caller(CreateClient(tokens.AccessToken), accountId);
     }
 
+    // The same through a derived host (WithWebHostBuilder, e.g. with a replaced service): registered and logged in
+    // through `host`, so the bearer token is issued by the host that checks it; the database is this factory's.
+    public async Task<Caller> CreateCallerAsync(WebApplicationFactory<Program> host)
+    {
+        ArgumentNullException.ThrowIfNull(host);
+
+        var email = NewEmail();
+        using var anonymous = host.CreateClient();
+        using (var register = await anonymous.PostAsJsonAsync("/api/auth/register", new { email, password = Password }))
+        {
+            register.EnsureSuccessStatusCode();
+        }
+
+        using var login = await anonymous.PostAsJsonAsync("/api/auth/login", new { email, password = Password });
+        login.EnsureSuccessStatusCode();
+        var tokens = await login.Content.ReadFromJsonAsync<AccessTokenResponse>()
+            ?? throw new InvalidOperationException("Login returned no token response.");
+
+        Guid accountId;
+        await using (var db = CreateContext())
+        {
+            accountId = await db.Users.Where(a => a.Email == email).Select(a => a.Id).SingleAsync();
+        }
+
+        var client = host.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokens.AccessToken);
+        return new Caller(client, accountId);
+    }
+
     // An article in a given state, written as its owner, as the generation worker does.
     // Question at position p has CorrectOptionIndex p % 4. A non-null `excludedFromDrawAt` seeds it excluded (FR-006).
     // A fixed `id` and `title` keep the response identical across runs (contract fixtures).

@@ -203,24 +203,7 @@ public sealed class CrossLibrarySessionEndpointsTests(ApiFactory api) : IClassFi
             services.AddScoped<ISessionQuestionSelector, DescendingIdSelector>();
         }));
         // Registered and logged in through this host, so the bearer token is issued by the host that checks it.
-        var email = ApiFactory.NewEmail();
-        using var anonymous = app.CreateClient();
-        using (var register = await anonymous.PostAsJsonAsync("/api/auth/register", new { email, password = ApiFactory.Password }))
-        {
-            register.EnsureSuccessStatusCode();
-        }
-        using var login = await anonymous.PostAsJsonAsync("/api/auth/login", new { email, password = ApiFactory.Password });
-        login.EnsureSuccessStatusCode();
-        var tokens = await login.Content.ReadFromJsonAsync<AccessTokenResponse>()
-            ?? throw new InvalidOperationException("Login returned no token response.");
-        Guid accountId;
-        await using (var db = api.CreateContext())
-        {
-            accountId = await db.Users.Where(a => a.Email == email).Select(a => a.Id).SingleAsync();
-        }
-        var client = app.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokens.AccessToken);
-        using var caller = new Caller(client, accountId);
+        using var caller = await api.CreateCallerAsync(app);
         var articles = new[]
         {
             await SeedQualifyingArticleAsync(caller),
