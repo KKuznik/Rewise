@@ -344,10 +344,10 @@ Brak zmian schematu. `dotnet ef database update` w przygotowaniu tylko nakłada 
 
 #### Automated
 
-- [x] 1.1 `npm run e2e` w `web/` z zatrzymanym API i `ng serve` (Docker włączony) — seed zielony, oba serwery wstały same
+- [x] 1.1 `npm run e2e` w `web/` z zatrzymanym API i `ng serve` (Docker włączony) — seed zielony, oba serwery wstały same — 1756fd2
 - [ ] 1.2 `npm run e2e` drugi raz przy działającym API z VS F5 — seed zielony (reuse), nowe konto
-- [x] 1.3 `git status --porcelain web/` po przebiegu nie pokazuje `test-results/` ani `playwright-report/`
-- [x] 1.4 `npm test -- --watch=false`, `npm run lint`, `npm run build` w `web/` zielone (Vitest nie zbiera `tests/e2e`)
+- [x] 1.3 `git status --porcelain web/` po przebiegu nie pokazuje `test-results/` ani `playwright-report/` — 1756fd2
+- [x] 1.4 `npm test -- --watch=false`, `npm run lint`, `npm run build` w `web/` zielone (Vitest nie zbiera `tests/e2e`) — 1756fd2
 
 #### Manual
 
@@ -358,9 +358,9 @@ Brak zmian schematu. `dotnet ef database update` w przygotowaniu tylko nakłada 
 
 #### Automated
 
-- [ ] 2.1 `npm run e2e` zielony z zimnego startu
-- [ ] 2.2 `npm run e2e` zielony trzy razy z rzędu (bez danych z poprzednich przebiegów — każdy na nowym koncie)
-- [ ] 2.3 `grep -n "waitForTimeout\|toHaveCount(5)\|'5 questions'" web/tests/e2e/smoke.spec.ts` nic nie zwraca
+- [x] 2.1 `npm run e2e` zielony z zimnego startu
+- [x] 2.2 `npm run e2e` zielony trzy razy z rzędu (bez danych z poprzednich przebiegów — każdy na nowym koncie)
+- [x] 2.3 `grep -n "waitForTimeout\|toHaveCount(5)\|'5 questions'" web/tests/e2e/smoke.spec.ts` nic nie zwraca
 
 #### Manual
 

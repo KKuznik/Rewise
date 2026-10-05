@@ -17,14 +17,18 @@ function run(command, args, hint) {
   const result = spawnSync(command, args, { cwd: repoRoot, stdio: 'inherit' });
   if (result.error || result.status !== 0) {
     const reason = result.error ? result.error.message : `exit code ${result.status}`;
-    console.error(`\n[e2e prepare] failed: ${command} ${args.join(' ')} (${reason})\n[e2e prepare] ${hint}`);
+    console.error(
+      `\n[e2e prepare] failed: ${command} ${args.join(' ')} (${reason})\n[e2e prepare] ${hint}`,
+    );
     process.exit(1);
   }
 }
 
 async function apiIsRunning() {
   try {
-    const response = await fetch('http://localhost:5084/health', { signal: AbortSignal.timeout(2000) });
+    const response = await fetch('http://localhost:5084/health', {
+      signal: AbortSignal.timeout(2000),
+    });
     return response.ok;
   } catch {
     return false;
@@ -36,7 +40,11 @@ run(
   ['compose', 'up', '-d', '--wait', 'postgres'],
   'Is Docker running, and does the repository root have a .env copied from .env.example?',
 );
-run('dotnet', ['tool', 'restore'], 'The local dotnet-ef tool could not be restored (.config/dotnet-tools.json).');
+run(
+  'dotnet',
+  ['tool', 'restore'],
+  'The local dotnet-ef tool could not be restored (.config/dotnet-tools.json).',
+);
 
 const reuseApi = await apiIsRunning();
 run(
