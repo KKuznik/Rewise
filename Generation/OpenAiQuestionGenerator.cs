@@ -9,10 +9,14 @@ namespace rewise.Generation;
 
 // FR-007 through OpenAI Chat Completions with a strict JSON schema (structured outputs).
 // A singleton with one ChatClient. The client's own retries are off: the worker's bounded retry is the only one.
-// Nothing here logs the article, the model's answer or the key.
+// The generator writes no records of its own: the cause of a failure travels in the QuestionGenerationException
+// message (status, error code, limits, type names only), and the processor records it once, with the article id.
 public sealed class OpenAiQuestionGenerator : IQuestionGenerator
 {
     private const string SchemaName = "question_set";
+
+    // The longest error code or type copied from an OpenAI error body into a message.
+    private const int MaxTokenLength = 64;
 
     // Strict mode needs every property required and additionalProperties false; it does not enforce
     // minItems/maxItems, so counts are checked by QuestionSetValidator instead.
@@ -43,12 +47,11 @@ public sealed class OpenAiQuestionGenerator : IQuestionGenerator
 
     private readonly ChatClient _client;
     private readonly GenerationOptions _generation;
-    private readonly ILogger<OpenAiQuestionGenerator> _logger;
+    private readonly int _timeoutSeconds;
 
     // The only constructor DI can see: the SDK's default HTTP transport.
-    public OpenAiQuestionGenerator(
-        IOptions<OpenAiOptions> openAi, IOptions<GenerationOptions> generation, ILogger<OpenAiQuestionGenerator> logger)
-        : this(openAi, generation, logger, transport: null)
+    public OpenAiQuestionGenerator(IOptions<OpenAiOptions> openAi, IOptions<GenerationOptions> generation)
+        : this(openAi, generation, transport: null)
     {
     }
 
@@ -57,7 +60,6 @@ public sealed class OpenAiQuestionGenerator : IQuestionGenerator
     internal OpenAiQuestionGenerator(
         IOptions<OpenAiOptions> openAi,
         IOptions<GenerationOptions> generation,
-        ILogger<OpenAiQuestionGenerator> logger,
         PipelineTransport? transport)
     {
         var options = openAi.Value;
@@ -79,7 +81,7 @@ public sealed class OpenAiQuestionGenerator : IQuestionGenerator
 
         _client = new ChatClient(options.Model, new ApiKeyCredential(options.ApiKey), clientOptions);
         _generation = generation.Value;
-        _logger = logger;
+        _timeoutSeconds = options.TimeoutSeconds;
     }
 
     public async Task<IReadOnlyList<GeneratedQuestion>> GenerateAsync(string title, string content, CancellationToken ct)
@@ -103,27 +105,41 @@ public sealed class OpenAiQuestionGenerator : IQuestionGenerator
         {
             completion = (await _client.CompleteChatAsync(messages, options, ct)).Value;
         }
+        catch (ClientResultException ex) when (ex.Status == 0 && ex.InnerException is HttpRequestException or IOException)
+        {
+            // No response at all: the transport wrapped the network failure.
+            throw new QuestionGenerationException(
+                QuestionGenerationErrorCategory.Transient, NetworkFailureMessage(ex.InnerException), ex);
+        }
         catch (ClientResultException ex)
         {
+            var (code, type) = ReadErrorCodeAndType(ex);
             var category = ex.Status switch
             {
+                // An exhausted quota is a 429 too, but it stays exhausted until someone pays: retrying cannot help.
+                429 when code == "insufficient_quota" => QuestionGenerationErrorCategory.Permanent,
                 // 0: no response at all (network failure).
                 0 or 408 or 429 or >= 500 => QuestionGenerationErrorCategory.Transient,
                 _ => QuestionGenerationErrorCategory.Permanent,
             };
-            _logger.LogWarning("OpenAI call failed with status {Status} ({Category})", ex.Status, category);
-            throw new QuestionGenerationException(category, $"OpenAI returned status {ex.Status}.", ex);
+            var details = (code, type) switch
+            {
+                (null, null) => string.Empty,
+                (not null, null) => $" ({code})",
+                (null, not null) => $" ({type})",
+                _ => $" ({code}, {type})",
+            };
+            throw new QuestionGenerationException(category, $"OpenAI returned status {ex.Status}{details}.", ex);
         }
         catch (OperationCanceledException ex) when (!ct.IsCancellationRequested)
         {
             // Not our cancellation: the client's NetworkTimeout fired.
-            _logger.LogWarning("OpenAI call timed out");
-            throw new QuestionGenerationException(QuestionGenerationErrorCategory.Transient, "OpenAI call timed out.", ex);
+            throw new QuestionGenerationException(
+                QuestionGenerationErrorCategory.Transient, $"OpenAI call timed out after {_timeoutSeconds} s.", ex);
         }
         catch (Exception ex) when (ex is HttpRequestException or IOException)
         {
-            _logger.LogWarning("OpenAI call failed ({ExceptionType})", ex.GetType().Name);
-            throw new QuestionGenerationException(QuestionGenerationErrorCategory.Transient, "OpenAI call failed.", ex);
+            throw new QuestionGenerationException(QuestionGenerationErrorCategory.Transient, NetworkFailureMessage(ex), ex);
         }
 
         // Length: the JSON was cut off; ContentFilter or a refusal: no usable set.
@@ -158,6 +174,66 @@ public sealed class OpenAiQuestionGenerator : IQuestionGenerator
         return set.Questions
             .Select(q => new GeneratedQuestion(q?.Text ?? string.Empty, q?.Options ?? [], q?.CorrectOptionIndex ?? -1))
             .ToList();
+    }
+
+    // Type names only: the exception's own message may carry a host name or a proxy address.
+    private static string NetworkFailureMessage(Exception ex) => ex is HttpRequestException http
+        ? $"OpenAI call failed ({ex.GetType().Name}, {http.HttpRequestError})."
+        : $"OpenAI call failed ({ex.GetType().Name}).";
+
+    // error.code and error.type from OpenAI's error body, each only when it passes the allow-list; never error.message,
+    // which can quote a fragment of the key ("Incorrect API key provided: sk-..."). An empty, non-JSON or
+    // differently shaped body yields nothing, and the category falls back to the status alone.
+    private static (string? Code, string? Type) ReadErrorCodeAndType(ClientResultException ex)
+    {
+        try
+        {
+            var content = ex.GetRawResponse()?.Content;
+            if (content is null)
+            {
+                return (null, null);
+            }
+
+            using var document = JsonDocument.Parse(content.ToMemory());
+            if (document.RootElement.ValueKind != JsonValueKind.Object
+                || !document.RootElement.TryGetProperty("error", out var error)
+                || error.ValueKind != JsonValueKind.Object)
+            {
+                return (null, null);
+            }
+
+            return (AllowedToken(error, "code"), AllowedToken(error, "type"));
+        }
+        catch (Exception parseFailure) when (parseFailure is JsonException or InvalidOperationException)
+        {
+            // InvalidOperationException: the response body was not buffered and can no longer be read.
+            return (null, null);
+        }
+    }
+
+    // Lower-case letters, digits, '_', '.' and '-', at most 64 characters; anything else is dropped whole.
+    private static string? AllowedToken(JsonElement error, string property)
+    {
+        if (!error.TryGetProperty(property, out var value) || value.ValueKind != JsonValueKind.String)
+        {
+            return null;
+        }
+
+        var token = value.GetString();
+        if (string.IsNullOrEmpty(token) || token.Length > MaxTokenLength)
+        {
+            return null;
+        }
+
+        foreach (var c in token)
+        {
+            if (c is not ((>= 'a' and <= 'z') or (>= '0' and <= '9') or '_' or '.' or '-'))
+            {
+                return null;
+            }
+        }
+
+        return token;
     }
 
     private string SystemPrompt(string marker) => $"""

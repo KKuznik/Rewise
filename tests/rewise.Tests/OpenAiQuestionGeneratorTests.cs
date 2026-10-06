@@ -2,7 +2,6 @@ using System.ClientModel.Primitives;
 using System.Net;
 using System.Text;
 using System.Text.Json;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using rewise.Generation;
 using Xunit;
@@ -11,8 +10,9 @@ using Xunit.Abstractions;
 namespace rewise.Tests;
 
 // The mapping from OpenAI's answers to a failure category (the S-02 rule: 429/5xx/timeout/network → Transient,
-// unusable output → InvalidOutput, 400/401/403 → Permanent). The category decides whether a paid call is repeated,
-// so it is checked behind a fake HTTP handler: no database, no real model call.
+// unusable output → InvalidOutput, 400/401/403 and an exhausted quota → Permanent). The category decides whether a paid
+// call is repeated, and the message is the only record of the cause, so both are checked behind a fake HTTP handler:
+// no database, no real model call.
 [Trait("Category", "NoDocker")]
 public sealed class OpenAiQuestionGeneratorTests(ITestOutputHelper output)
 {
@@ -59,14 +59,110 @@ public sealed class OpenAiQuestionGeneratorTests(ITestOutputHelper output)
         Assert.Equal(1, handler.RequestCount);
     }
 
+    // An exhausted quota answers 429 like a rate limit, but stays exhausted until someone pays: not retried.
+    [Fact]
+    public async Task Exhausted_quota_is_permanent_and_named()
+    {
+        var handler = FakeHandler.Returning(
+            () => ErrorResponse(HttpStatusCode.TooManyRequests, code: "insufficient_quota", type: "insufficient_quota"));
+
+        var ex = await AssertFailsAsync(handler, QuestionGenerationErrorCategory.Permanent);
+
+        Assert.Equal(1, handler.RequestCount);
+        Assert.Contains("insufficient_quota", ex.Message);
+    }
+
+    [Fact]
+    public async Task Rate_limit_is_transient_and_named()
+    {
+        var handler = FakeHandler.Returning(
+            () => ErrorResponse(HttpStatusCode.TooManyRequests, code: "rate_limit_exceeded", type: "requests"));
+
+        var ex = await AssertFailsAsync(handler, QuestionGenerationErrorCategory.Transient);
+
+        Assert.Equal("OpenAI returned status 429 (rate_limit_exceeded, requests).", ex.Message);
+    }
+
+    [Fact]
+    public async Task Invalid_key_is_permanent_and_named()
+    {
+        var handler = FakeHandler.Returning(
+            () => ErrorResponse(HttpStatusCode.Unauthorized, code: "invalid_api_key", type: "invalid_request_error"));
+
+        var ex = await AssertFailsAsync(handler, QuestionGenerationErrorCategory.Permanent);
+
+        Assert.Equal("OpenAI returned status 401 (invalid_api_key, invalid_request_error).", ex.Message);
+    }
+
+    // The body may be empty, not JSON or shaped differently: the category then follows the status alone.
+    [Theory]
+    [InlineData(HttpStatusCode.TooManyRequests, "", QuestionGenerationErrorCategory.Transient)]
+    [InlineData(HttpStatusCode.TooManyRequests, "<html>Too Many Requests</html>", QuestionGenerationErrorCategory.Transient)]
+    [InlineData(HttpStatusCode.Unauthorized, "not json at all", QuestionGenerationErrorCategory.Permanent)]
+    [InlineData(HttpStatusCode.Unauthorized, "[1,2,3]", QuestionGenerationErrorCategory.Permanent)]
+    [InlineData(HttpStatusCode.InternalServerError, """{"error":"plain string"}""", QuestionGenerationErrorCategory.Transient)]
+    [InlineData(HttpStatusCode.InternalServerError, """{"error":{"code":42,"type":null}}""", QuestionGenerationErrorCategory.Transient)]
+    public async Task Unreadable_error_body_falls_back_to_the_status(
+        HttpStatusCode status, string body, QuestionGenerationErrorCategory expected)
+    {
+        var handler = FakeHandler.Returning(() => Json(status, body));
+
+        var ex = await AssertFailsAsync(handler, expected);
+
+        Assert.Equal($"OpenAI returned status {(int)status}.", ex.Message);
+    }
+
+    // OpenAI's own error text can quote a fragment of the key; it never reaches our message.
+    [Fact]
+    public async Task Provider_error_message_is_not_copied()
+    {
+        var handler = FakeHandler.Returning(() => ErrorResponse(
+            HttpStatusCode.Unauthorized,
+            code: "invalid_api_key",
+            type: "invalid_request_error",
+            message: $"Incorrect API key provided: {ApiKey}. LEAK-MARKER-provider"));
+
+        var ex = await AssertFailsAsync(handler, QuestionGenerationErrorCategory.Permanent);
+
+        Assert.DoesNotContain("Incorrect API key", ex.Message);
+    }
+
+    // Only lower-case letters, digits, '_', '.' and '-', at most 64 characters; anything else is dropped whole.
+    [Theory]
+    [InlineData("insufficient quota")]
+    [InlineData("Invalid_Api_Key")]
+    [InlineData("code\nwith-newline")]
+    [InlineData("insufficient_quota: Incorrect API key provided: sk-test-SECRET-key")]
+    public async Task Code_outside_the_allow_list_is_dropped(string code)
+    {
+        var handler = FakeHandler.Returning(() => ErrorResponse(HttpStatusCode.TooManyRequests, code: code, type: "requests"));
+
+        var ex = await AssertFailsAsync(handler, QuestionGenerationErrorCategory.Transient);
+
+        Assert.Equal("OpenAI returned status 429 (requests).", ex.Message);
+    }
+
+    [Fact]
+    public async Task Overlong_code_is_dropped()
+    {
+        var handler = FakeHandler.Returning(
+            () => ErrorResponse(HttpStatusCode.Unauthorized, code: new string('a', 65), type: "invalid_request_error"));
+
+        var ex = await AssertFailsAsync(handler, QuestionGenerationErrorCategory.Permanent);
+
+        Assert.Equal("OpenAI returned status 401 (invalid_request_error).", ex.Message);
+    }
+
     [Fact]
     public async Task Network_failure_is_transient()
     {
-        var handler = FakeHandler.Throwing(() => new HttpRequestException("Connection refused."));
+        var handler = FakeHandler.Throwing(
+            () => new HttpRequestException(HttpRequestError.NameResolutionError, "No such host: LEAK-MARKER.example."));
 
-        await AssertFailsAsync(handler, QuestionGenerationErrorCategory.Transient);
+        var ex = await AssertFailsAsync(handler, QuestionGenerationErrorCategory.Transient);
 
         Assert.Equal(1, handler.RequestCount);
+        Assert.Equal("OpenAI call failed (HttpRequestException, NameResolutionError).", ex.Message);
     }
 
     // The SDK may report its NetworkTimeout as an OperationCanceledException or as a ClientResultException
@@ -79,13 +175,14 @@ public sealed class OpenAiQuestionGeneratorTests(ITestOutputHelper output)
         var ex = await AssertFailsAsync(handler, QuestionGenerationErrorCategory.Transient, timeoutSeconds: 1);
 
         output.WriteLine($"Timeout surfaced as {ex.InnerException?.GetType().FullName ?? "(no inner exception)"}.");
+        Assert.Equal("OpenAI call timed out after 1 s.", ex.Message);
     }
 
     [Fact]
     public async Task Cancellation_by_the_caller_is_not_a_generation_failure()
     {
         var handler = FakeHandler.Hanging();
-        var generator = CreateGenerator(handler, new CollectingLogger());
+        var generator = CreateGenerator(handler);
         using var cts = new CancellationTokenSource();
 
         var call = generator.GenerateAsync(Title, Content, cts.Token);
@@ -134,7 +231,7 @@ public sealed class OpenAiQuestionGeneratorTests(ITestOutputHelper output)
             ]}
             """;
         var handler = FakeHandler.Returning(() => Completion(json));
-        var generator = CreateGenerator(handler, new CollectingLogger());
+        var generator = CreateGenerator(handler);
 
         var questions = await generator.GenerateAsync(Title, Content, CancellationToken.None);
 
@@ -155,37 +252,34 @@ public sealed class OpenAiQuestionGeneratorTests(ITestOutputHelper output)
         Assert.Equal(1, handler.RequestCount);
     }
 
-    // Every failure path: the category matches, and neither the log nor the exception message carries
-    // the article, its title or the key.
-    private async Task<QuestionGenerationException> AssertFailsAsync(
+    // Every failure path: the category matches, and the exception message (the only record of the cause; the processor
+    // logs it) carries neither the article, its title nor the key.
+    private static async Task<QuestionGenerationException> AssertFailsAsync(
         FakeHandler handler, QuestionGenerationErrorCategory expected, int timeoutSeconds = 120)
     {
-        var logger = new CollectingLogger();
-        var generator = CreateGenerator(handler, logger, timeoutSeconds);
+        var generator = CreateGenerator(handler, timeoutSeconds);
 
         var ex = await Assert.ThrowsAsync<QuestionGenerationException>(
             () => generator.GenerateAsync(Title, Content, CancellationToken.None));
 
         Assert.Equal(expected, ex.Category);
-        foreach (var text in logger.Messages.Append(ex.Message))
-        {
-            Assert.DoesNotContain(Title, text);
-            Assert.DoesNotContain("LEAK-MARKER", text);
-            Assert.DoesNotContain(ApiKey, text);
-        }
+        Assert.DoesNotContain(Title, ex.Message);
+        Assert.DoesNotContain("LEAK-MARKER", ex.Message);
+        Assert.DoesNotContain(ApiKey, ex.Message);
 
         return ex;
     }
 
-    private static OpenAiQuestionGenerator CreateGenerator(FakeHandler handler, CollectingLogger logger, int timeoutSeconds = 120) =>
+    private static OpenAiQuestionGenerator CreateGenerator(FakeHandler handler, int timeoutSeconds = 120) =>
         new(
             Options.Create(new OpenAiOptions { ApiKey = ApiKey, Model = "test-model", TimeoutSeconds = timeoutSeconds }),
             Options.Create(new GenerationOptions()),
-            logger,
             new HttpClientPipelineTransport(new HttpClient(handler)));
 
-    private static HttpResponseMessage ErrorResponse(HttpStatusCode status) =>
-        Json(status, """{"error":{"message":"Fake failure.","type":"test_error","param":null,"code":null}}""");
+    // OpenAI's error body; code and type stay null unless a test names them.
+    private static HttpResponseMessage ErrorResponse(
+        HttpStatusCode status, string? code = null, string? type = null, string message = "Fake failure.") =>
+        Json(status, JsonSerializer.Serialize(new { error = new { message, type, param = (string?)null, code } }));
 
     // The minimal Chat Completions response the SDK parses.
     private static HttpResponseMessage Completion(string? content, string finishReason = "stop", string? refusal = null)
@@ -237,40 +331,6 @@ public sealed class OpenAiQuestionGeneratorTests(ITestOutputHelper output)
             Interlocked.Increment(ref _requestCount);
             _requestStarted.TrySetResult();
             return respond(cancellationToken);
-        }
-    }
-
-    // Keeps every formatted message and the message of any exception passed along with it.
-    private sealed class CollectingLogger : ILogger<OpenAiQuestionGenerator>
-    {
-        private readonly List<string> _messages = [];
-
-        public IReadOnlyList<string> Messages
-        {
-            get
-            {
-                lock (_messages)
-                {
-                    return _messages.ToList();
-                }
-            }
-        }
-
-        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(
-            LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
-        {
-            lock (_messages)
-            {
-                _messages.Add(formatter(state, exception));
-                for (var inner = exception; inner is not null; inner = inner.InnerException)
-                {
-                    _messages.Add(inner.Message);
-                }
-            }
         }
     }
 }

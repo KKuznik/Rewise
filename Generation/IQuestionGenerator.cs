@@ -20,7 +20,9 @@ public enum QuestionGenerationErrorCategory
     Permanent,
 }
 
-// Carries a category only; the message never holds article content or model output.
+// Carries a category and the cause. The message never holds article content or model output: only statuses,
+// allow-listed error codes, counts, limits and type names, so it is safe to log. The inner exception is not:
+// its message can quote the provider's own error text (e.g. a fragment of the key), so it is never logged.
 public sealed class QuestionGenerationException(QuestionGenerationErrorCategory category, string message, Exception? innerException = null)
     : Exception(message, innerException)
 {
