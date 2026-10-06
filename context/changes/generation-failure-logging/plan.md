@@ -336,10 +336,10 @@ Brak zmian schematu i API. Zmiana zachowania dla użytkownika: przy `429 insuffi
 
 #### Automated
 
-- [x] 3.1 Suite kończy się i zapisuje `probe/out/api.log`: `bash probe/suite.sh` w worktree
-- [x] 3.2 P6: w logu jest `fail: rewise.Generation.GenerationProcessor` z `invalid_api_key`: `grep -A2 "^fail: rewise.Generation" probe/out/api.log`
-- [x] 3.3 P7: `warn:`, potem `fail:` z `Expected 5-10 questions, got 0`
+- [x] 3.1 Suite kończy się i zapisuje `probe/out/api.log`: `bash probe/suite.sh` w worktree — 4b68897
+- [x] 3.2 P6: w logu jest `fail: rewise.Generation.GenerationProcessor` z `invalid_api_key`: `grep -A2 "^fail: rewise.Generation" probe/out/api.log` — 4b68897
+- [x] 3.3 P7: `warn:`, potem `fail:` z `Expected 5-10 questions, got 0` — 4b68897
 
 #### Manual
 
-- [x] 3.4 Porównanie P6/P7 z tabelą w sekcji 3 raportu audytu: przyczyna widoczna, Error tylko na końcowym `Failed`, jedna linia na porażkę (brak linii z `rewise.Generation.OpenAiQuestionGenerator`)
+- [x] 3.4 Porównanie P6/P7 z tabelą w sekcji 3 raportu audytu: przyczyna widoczna, Error tylko na końcowym `Failed`, jedna linia na porażkę (brak linii z `rewise.Generation.OpenAiQuestionGenerator`) — 4b68897
