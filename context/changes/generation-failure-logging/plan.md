@@ -323,23 +323,23 @@ Brak zmian schematu i API. Zmiana zachowania dla użytkownika: przy `429 insuffi
 
 #### Automated
 
-- [x] 2.1 Build bez ostrzeżeń: `dotnet build rewise.sln`
-- [x] 2.2 Pełny zestaw testów przechodzi (Docker włączony): `dotnet test rewise.sln`
-- [x] 2.3 Nowe testy logów przechodzą: `dotnet test rewise.sln --filter FullyQualifiedName~GenerationLoggingTests`
-- [x] 2.4 Żadne `LogWarning` nie zostało przy wyniku porażki w procesorze (Warning tylko z `GenerationRequeued` i `GenerationJobDropped`): `grep -n "LogWarning\|LogError" Generation/GenerationProcessor.cs`
+- [x] 2.1 Build bez ostrzeżeń: `dotnet build rewise.sln` — 2a64494
+- [x] 2.2 Pełny zestaw testów przechodzi (Docker włączony): `dotnet test rewise.sln` — 2a64494
+- [x] 2.3 Nowe testy logów przechodzą: `dotnet test rewise.sln --filter FullyQualifiedName~GenerationLoggingTests` — 2a64494
+- [x] 2.4 Żadne `LogWarning` nie zostało przy wyniku porażki w procesorze (Warning tylko z `GenerationRequeued` i `GenerationJobDropped`): `grep -n "LogWarning\|LogError" Generation/GenerationProcessor.cs` — 2a64494
 
 #### Manual
 
-- [x] 2.5 Przegląd: procesor nigdzie nie przekazuje obiektu wyjątku do loggera ani nie loguje `Message` wyjątku nieoczekiwanego czy wewnętrznego
+- [x] 2.5 Przegląd: procesor nigdzie nie przekazuje obiektu wyjątku do loggera ani nie loguje `Message` wyjątku nieoczekiwanego czy wewnętrznego — 2a64494
 
 ### Phase 3: Dowód przed i po w środowisku prób
 
 #### Automated
 
-- [ ] 3.1 Suite kończy się i zapisuje `probe/out/api.log`: `bash probe/suite.sh` w worktree
-- [ ] 3.2 P6: w logu jest `fail: rewise.Generation.GenerationProcessor` z `invalid_api_key`: `grep -A2 "^fail: rewise.Generation" probe/out/api.log`
-- [ ] 3.3 P7: `warn:`, potem `fail:` z `Expected 5-10 questions, got 0`
+- [x] 3.1 Suite kończy się i zapisuje `probe/out/api.log`: `bash probe/suite.sh` w worktree
+- [x] 3.2 P6: w logu jest `fail: rewise.Generation.GenerationProcessor` z `invalid_api_key`: `grep -A2 "^fail: rewise.Generation" probe/out/api.log`
+- [x] 3.3 P7: `warn:`, potem `fail:` z `Expected 5-10 questions, got 0`
 
 #### Manual
 
-- [ ] 3.4 Porównanie P6/P7 z tabelą w sekcji 3 raportu audytu: przyczyna widoczna, Error tylko na końcowym `Failed`, jedna linia na porażkę (brak linii z `rewise.Generation.OpenAiQuestionGenerator`)
+- [x] 3.4 Porównanie P6/P7 z tabelą w sekcji 3 raportu audytu: przyczyna widoczna, Error tylko na końcowym `Failed`, jedna linia na porażkę (brak linii z `rewise.Generation.OpenAiQuestionGenerator`)
