@@ -311,26 +311,26 @@ Brak zmian schematu i API. Zmiana zachowania dla użytkownika: przy `429 insuffi
 
 #### Automated
 
-- [x] 1.1 Build bez ostrzeżeń: `dotnet build rewise.sln`
-- [x] 1.2 Testy generatora przechodzą: `dotnet test rewise.sln --filter FullyQualifiedName~OpenAiQuestionGeneratorTests`
-- [x] 1.3 W `Generation/OpenAiQuestionGenerator.cs` nie ma wywołań `Log`: `grep -n "Log" Generation/OpenAiQuestionGenerator.cs` zwraca pusto
+- [x] 1.1 Build bez ostrzeżeń: `dotnet build rewise.sln` — a31b6e6
+- [x] 1.2 Testy generatora przechodzą: `dotnet test rewise.sln --filter FullyQualifiedName~OpenAiQuestionGeneratorTests` — a31b6e6
+- [x] 1.3 W `Generation/OpenAiQuestionGenerator.cs` nie ma wywołań `Log`: `grep -n "Log" Generation/OpenAiQuestionGenerator.cs` zwraca pusto — a31b6e6
 
 #### Manual
 
-- [x] 1.4 Przegląd komunikatów wyjątków w generatorze: żaden nie interpoluje tekstu z odpowiedzi modelu ani `error.message`
+- [x] 1.4 Przegląd komunikatów wyjątków w generatorze: żaden nie interpoluje tekstu z odpowiedzi modelu ani `error.message` — a31b6e6
 
 ### Phase 2: Procesor — polityka poziomów i przyczyna w logu
 
 #### Automated
 
-- [ ] 2.1 Build bez ostrzeżeń: `dotnet build rewise.sln`
-- [ ] 2.2 Pełny zestaw testów przechodzi (Docker włączony): `dotnet test rewise.sln`
-- [ ] 2.3 Nowe testy logów przechodzą: `dotnet test rewise.sln --filter FullyQualifiedName~GenerationLoggingTests`
-- [ ] 2.4 Żadne `LogWarning` nie zostało przy wyniku porażki w procesorze (Warning tylko z `GenerationRequeued` i `GenerationJobDropped`): `grep -n "LogWarning\|LogError" Generation/GenerationProcessor.cs`
+- [x] 2.1 Build bez ostrzeżeń: `dotnet build rewise.sln`
+- [x] 2.2 Pełny zestaw testów przechodzi (Docker włączony): `dotnet test rewise.sln`
+- [x] 2.3 Nowe testy logów przechodzą: `dotnet test rewise.sln --filter FullyQualifiedName~GenerationLoggingTests`
+- [x] 2.4 Żadne `LogWarning` nie zostało przy wyniku porażki w procesorze (Warning tylko z `GenerationRequeued` i `GenerationJobDropped`): `grep -n "LogWarning\|LogError" Generation/GenerationProcessor.cs`
 
 #### Manual
 
-- [ ] 2.5 Przegląd: procesor nigdzie nie przekazuje obiektu wyjątku do loggera ani nie loguje `Message` wyjątku nieoczekiwanego czy wewnętrznego
+- [x] 2.5 Przegląd: procesor nigdzie nie przekazuje obiektu wyjątku do loggera ani nie loguje `Message` wyjątku nieoczekiwanego czy wewnętrznego
 
 ### Phase 3: Dowód przed i po w środowisku prób
 

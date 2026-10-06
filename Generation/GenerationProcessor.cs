@@ -64,7 +64,8 @@ public sealed class GenerationProcessor(
         // fail it without another paid call, so a crash loop never becomes an unbounded retry loop.
         if (article.GenerationAttempts >= settings.MaxAttempts)
         {
-            await RecordFailureAsync(db, article, QuestionGenerationErrorCategory.Transient, settings);
+            await RecordFailureAsync(db, article, QuestionGenerationErrorCategory.Transient,
+                "attempts exhausted by abandoned runs", settings);
             return true;
         }
 
@@ -86,15 +87,20 @@ public sealed class GenerationProcessor(
         }
         catch (QuestionGenerationException ex)
         {
-            await RecordFailureAsync(db, article, ex.Category, settings);
+            // The message is written to be logged (statuses, codes, limits); an inner exception's is not.
+            await RecordFailureAsync(db, article, ex.Category, ex.Message, settings);
             return true;
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
-            // An unexpected generator failure takes the bounded retry path instead of a lease-long wait.
-            // Type only: an exception message could quote a model response.
-            logger.LogWarning("Question generator threw {ExceptionType}; treated as Transient", ex.GetType().Name);
-            await RecordFailureAsync(db, article, QuestionGenerationErrorCategory.Transient, settings);
+            // An unexpected generator failure is a bug: logged as an Error, then it takes the bounded retry path
+            // instead of a lease-long wait. Types and stack frames only, never a message (ours or an inner one's):
+            // it could quote a model response or the article. Hence no `ex` passed to the logger either.
+            logger.LogError(GenerationLogEvents.GeneratorUnexpectedException,
+                "Question generator threw for article {ArticleId} (attempt {Attempt}): {ExceptionTypes}\n{StackTrace}",
+                article.Id, article.GenerationAttempts, DescribeTypes(ex), DescribeStack(ex));
+            await RecordFailureAsync(db, article, QuestionGenerationErrorCategory.Transient,
+                $"unexpected {ex.GetType().Name}", settings);
             return true;
         }
 
@@ -121,8 +127,8 @@ public sealed class GenerationProcessor(
         {
             return true;
         }
-        logger.LogInformation("Article {ArticleId} ready with {Count} questions (attempt {Attempt})",
-            article.Id, questions.Count, article.GenerationAttempts);
+        logger.LogInformation(GenerationLogEvents.GenerationReady,
+            "Article {ArticleId} ready with {Count} questions (attempt {Attempt})", article.Id, questions.Count, article.GenerationAttempts);
         return true;
     }
 
@@ -142,7 +148,8 @@ public sealed class GenerationProcessor(
         catch (Exception ex) when (ex is DbUpdateConcurrencyException ||
                                    ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: QuestionPositionIndex })
         {
-            logger.LogWarning("Article {ArticleId} was changed by another writer; this generation job is dropped", article.Id);
+            logger.LogWarning(GenerationLogEvents.GenerationJobDropped,
+                "Article {ArticleId} was changed by another writer; this generation job is dropped", article.Id);
             return false;
         }
     }
@@ -156,8 +163,9 @@ public sealed class GenerationProcessor(
 
     // 4. Transient/InvalidOutput with attempts left: back to Queued (one automatic retry by default).
     // Otherwise, and always for Permanent: Failed with the category. No questions are written on failure.
+    // `reason` is logged as is, so it must never carry the article, a model response or a key.
     private async Task RecordFailureAsync(
-        RewiseDbContext db, Article article, QuestionGenerationErrorCategory category, GenerationOptions settings)
+        RewiseDbContext db, Article article, QuestionGenerationErrorCategory category, string reason, GenerationOptions settings)
     {
         var retry = category != QuestionGenerationErrorCategory.Permanent && article.GenerationAttempts < settings.MaxAttempts;
 
@@ -175,7 +183,35 @@ public sealed class GenerationProcessor(
         {
             return;
         }
-        logger.LogWarning("Article {ArticleId} generation failed ({Category}, attempt {Attempt}); now {Status}",
-            article.Id, category, article.GenerationAttempts, article.GenerationStatus);
+        // Logged once per failure: a re-queue is a Warning, the final Failed an Error.
+        if (retry)
+        {
+            logger.LogWarning(GenerationLogEvents.GenerationRequeued, FailureTemplate,
+                article.Id, category, article.GenerationAttempts, reason, article.GenerationStatus);
+        }
+        else
+        {
+            logger.LogError(GenerationLogEvents.GenerationFailed, FailureTemplate,
+                article.Id, category, article.GenerationAttempts, reason, article.GenerationStatus);
+        }
+    }
+
+    private const string FailureTemplate = "Article {ArticleId} generation failed ({Category}, attempt {Attempt}): {Reason}; now {Status}";
+
+    // The InnerException chain by type, outermost first: "System.InvalidOperationException <- System.FormatException".
+    private static string DescribeTypes(Exception ex) =>
+        string.Join(" <- ", Chain(ex).Select(link => link.GetType().FullName ?? link.GetType().Name));
+
+    // The stack frames of each link in the chain; StackTrace holds frames only, unlike ToString(), which adds Message.
+    private static string DescribeStack(Exception ex) =>
+        string.Join(Environment.NewLine, Chain(ex).Select(link =>
+            $"--- {link.GetType().FullName ?? link.GetType().Name}{Environment.NewLine}{link.StackTrace}"));
+
+    private static IEnumerable<Exception> Chain(Exception ex)
+    {
+        for (Exception? link = ex; link is not null; link = link.InnerException)
+        {
+            yield return link;
+        }
     }
 }
