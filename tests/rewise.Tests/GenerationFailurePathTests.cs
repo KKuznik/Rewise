@@ -288,49 +288,15 @@ public sealed class GenerationFailurePathTests(ApiFactory api) : IClassFixture<A
 
     private static string NewTitle() => $"Article {Guid.NewGuid():N}";
 
-    private async Task DrainAsync()
-    {
-        // Bounded, so a processor that keeps finding work fails the test instead of hanging it.
-        for (var i = 0; i < 100; i++)
-        {
-            if (!await Processor.ProcessNextAsync(CancellationToken.None))
-            {
-                return;
-            }
-        }
-        throw new InvalidOperationException("The generation queue did not drain.");
-    }
+    private Task DrainAsync() => ApiFactory.DrainGenerationQueueAsync(Processor);
 
     // Owned rows carry a real FK to the account table, so each test account is a row in asp_net_users.
-    private async Task<Guid> CreateAccountAsync()
-    {
-        await using var db = api.CreateContext();
-        var email = ApiFactory.NewEmail();
-        var account = new Account { Id = Guid.NewGuid(), UserName = email, Email = email };
-        db.Users.Add(account);
-        await db.SaveChangesAsync();
-        return account.Id;
-    }
+    private Task<Guid> CreateAccountAsync() => api.CreateAccountRowAsync();
 
     // A queued article written as its owner, as the add endpoint does, stamped with the test's clock.
     // attempts > 0 is an automatic retry waiting in the queue (RetryDelaySeconds is 0 in tests, so it is claimable at once).
-    private async Task<Guid> SeedArticleAsync(Guid accountId, string title, int attempts = 0)
-    {
-        var at = _clock.GetUtcNow();
-        await using var db = api.CreateContext(accountId);
-        var article = new Article
-        {
-            Title = title,
-            Content = ArticleContent,
-            GenerationStatus = GenerationStatus.Queued,
-            GenerationAttempts = attempts,
-            CreatedAt = at,
-            UpdatedAt = at,
-        };
-        db.Articles.Add(article);
-        await db.SaveChangesAsync();
-        return article.Id;
-    }
+    private Task<Guid> SeedArticleAsync(Guid accountId, string title, int attempts = 0) =>
+        api.SeedGenerationJobAsync(accountId, title, ArticleContent, _clock.GetUtcNow(), attempts: attempts);
 
     private async Task<Article> LoadAsync(Guid accountId, Guid articleId)
     {

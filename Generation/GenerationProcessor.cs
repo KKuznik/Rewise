@@ -96,9 +96,7 @@ public sealed class GenerationProcessor(
             // An unexpected generator failure is a bug: logged as an Error, then it takes the bounded retry path
             // instead of a lease-long wait. Types and stack frames only, never a message (ours or an inner one's):
             // it could quote a model response or the article. Hence no `ex` passed to the logger either.
-            logger.LogError(GenerationLogEvents.GeneratorUnexpectedException,
-                "Question generator threw for article {ArticleId} (attempt {Attempt}): {ExceptionTypes}\n{StackTrace}",
-                article.Id, article.GenerationAttempts, DescribeTypes(ex), DescribeStack(ex));
+            LogUnexpectedException(article, ex);
             await RecordFailureAsync(db, article, QuestionGenerationErrorCategory.Transient,
                 $"unexpected {ex.GetType().Name}", settings);
             return true;
@@ -187,16 +185,36 @@ public sealed class GenerationProcessor(
         if (retry)
         {
             logger.LogWarning(GenerationLogEvents.GenerationRequeued, FailureTemplate,
-                article.Id, category, article.GenerationAttempts, reason, article.GenerationStatus);
+                article.Id, category, article.GenerationAttempts, article.GenerationStatus, reason);
         }
         else
         {
             logger.LogError(GenerationLogEvents.GenerationFailed, FailureTemplate,
-                article.Id, category, article.GenerationAttempts, reason, article.GenerationStatus);
+                article.Id, category, article.GenerationAttempts, article.GenerationStatus, reason);
         }
     }
 
-    private const string FailureTemplate = "Article {ArticleId} generation failed ({Category}, attempt {Attempt}): {Reason}; now {Status}";
+    private const string FailureTemplate = "Article {ArticleId} generation failed ({Category}, attempt {Attempt}), now {Status}: {Reason}";
+
+    private const string UnexpectedExceptionTemplate =
+        "Question generator threw for article {ArticleId} (attempt {Attempt}): {ExceptionTypes}";
+
+    // One line of text; the stack frames go only into the structured state (StackTrace), so a plain console
+    // formatter does not split the event into many records.
+    private void LogUnexpectedException(Article article, Exception ex)
+    {
+        var types = DescribeTypes(ex);
+        List<KeyValuePair<string, object?>> state =
+        [
+            new("ArticleId", article.Id),
+            new("Attempt", article.GenerationAttempts),
+            new("ExceptionTypes", types),
+            new("StackTrace", DescribeStack(ex)),
+            new("{OriginalFormat}", UnexpectedExceptionTemplate),
+        ];
+        logger.Log(LogLevel.Error, GenerationLogEvents.GeneratorUnexpectedException, state, null,
+            (_, _) => $"Question generator threw for article {article.Id} (attempt {article.GenerationAttempts}): {types}");
+    }
 
     // The InnerException chain by type, outermost first: "System.InvalidOperationException <- System.FormatException".
     private static string DescribeTypes(Exception ex) =>

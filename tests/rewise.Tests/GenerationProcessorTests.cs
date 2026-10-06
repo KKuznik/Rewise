@@ -372,18 +372,7 @@ public sealed class GenerationProcessorTests(ApiFactory api) : IClassFixture<Api
 
     private static string NewTitle() => $"Article {Guid.NewGuid():N}";
 
-    private async Task DrainAsync()
-    {
-        // Bounded, so a processor that keeps finding work fails the test instead of hanging it.
-        for (var i = 0; i < 100; i++)
-        {
-            if (!await Processor.ProcessNextAsync(CancellationToken.None))
-            {
-                return;
-            }
-        }
-        throw new InvalidOperationException("The generation queue did not drain.");
-    }
+    private Task DrainAsync() => ApiFactory.DrainGenerationQueueAsync(Processor);
 
     private static List<GeneratedQuestion> ReplaceFirst(GeneratedQuestion question)
     {
@@ -393,15 +382,7 @@ public sealed class GenerationProcessorTests(ApiFactory api) : IClassFixture<Api
     }
 
     // Owned rows carry a real FK to the account table, so each test account is a row in asp_net_users.
-    private async Task<Guid> CreateAccountAsync()
-    {
-        await using var db = api.CreateContext();
-        var email = ApiFactory.NewEmail();
-        var account = new Account { Id = Guid.NewGuid(), UserName = email, Email = email };
-        db.Users.Add(account);
-        await db.SaveChangesAsync();
-        return account.Id;
-    }
+    private Task<Guid> CreateAccountAsync() => api.CreateAccountRowAsync();
 
     // A registered, logged-in client of the given app, plus its account id for assertions through the barrier.
     private async Task<Caller> CreateCallerAsync(WebApplicationFactory<Program> app)
@@ -424,25 +405,9 @@ public sealed class GenerationProcessorTests(ApiFactory api) : IClassFixture<Api
     }
 
     // An article written as its owner, as the add endpoint does.
-    private async Task<Guid> SeedArticleAsync(
-        Guid accountId, string title, GenerationStatus status = GenerationStatus.Queued, DateTimeOffset? startedAt = null, int attempts = 0)
-    {
-        var at = startedAt ?? DateTimeOffset.UtcNow;
-        await using var db = api.CreateContext(accountId);
-        var article = new Article
-        {
-            Title = title,
-            Content = ArticleContent,
-            GenerationStatus = status,
-            GenerationAttempts = attempts,
-            GenerationStartedAt = startedAt,
-            CreatedAt = at,
-            UpdatedAt = at,
-        };
-        db.Articles.Add(article);
-        await db.SaveChangesAsync();
-        return article.Id;
-    }
+    private Task<Guid> SeedArticleAsync(
+        Guid accountId, string title, GenerationStatus status = GenerationStatus.Queued, DateTimeOffset? startedAt = null, int attempts = 0) =>
+        api.SeedGenerationJobAsync(accountId, title, ArticleContent, startedAt ?? DateTimeOffset.UtcNow, status, startedAt, attempts);
 
     // A second worker completing the article with its own 3-question set. Synchronous: it runs inside a fake outcome.
     private void FinishAsAnotherWorker(Guid accountId, Guid articleId)

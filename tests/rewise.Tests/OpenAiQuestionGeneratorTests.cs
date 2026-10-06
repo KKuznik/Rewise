@@ -165,8 +165,8 @@ public sealed class OpenAiQuestionGeneratorTests(ITestOutputHelper output)
         Assert.Equal("OpenAI call failed (HttpRequestException, NameResolutionError).", ex.Message);
     }
 
-    // The SDK may report its NetworkTimeout as an OperationCanceledException or as a ClientResultException
-    // with status 0; both are Transient, so only the category is checked.
+    // The SDK reports its NetworkTimeout as an OperationCanceledException (a TaskCanceledException):
+    // Transient, with the configured limit in the message.
     [Fact]
     public async Task Network_timeout_is_transient()
     {
@@ -198,7 +198,8 @@ public sealed class OpenAiQuestionGeneratorTests(ITestOutputHelper output)
     {
         var handler = FakeHandler.Returning(() => Completion("""{"questions":[{"text":"Wh""", finishReason: "length"));
 
-        await AssertFailsAsync(handler, QuestionGenerationErrorCategory.InvalidOutput);
+        var ex = await AssertFailsAsync(handler, QuestionGenerationErrorCategory.InvalidOutput);
+        Assert.Equal("OpenAI finished with Length.", ex.Message);
     }
 
     [Fact]
@@ -206,7 +207,8 @@ public sealed class OpenAiQuestionGeneratorTests(ITestOutputHelper output)
     {
         var handler = FakeHandler.Returning(() => Completion(content: null, refusal: "I can't help with that."));
 
-        await AssertFailsAsync(handler, QuestionGenerationErrorCategory.InvalidOutput);
+        var ex = await AssertFailsAsync(handler, QuestionGenerationErrorCategory.InvalidOutput);
+        Assert.Equal("OpenAI refused the request.", ex.Message);
     }
 
     [Theory]

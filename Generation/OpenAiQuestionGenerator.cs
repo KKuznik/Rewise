@@ -142,8 +142,14 @@ public sealed class OpenAiQuestionGenerator : IQuestionGenerator
             throw new QuestionGenerationException(QuestionGenerationErrorCategory.Transient, NetworkFailureMessage(ex), ex);
         }
 
-        // Length: the JSON was cut off; ContentFilter or a refusal: no usable set.
-        if (completion.FinishReason != ChatFinishReason.Stop || completion.Refusal is not null)
+        // A refusal: no usable set. Its text is the model's own words, so only the fact is recorded.
+        if (completion.Refusal is not null)
+        {
+            throw new QuestionGenerationException(QuestionGenerationErrorCategory.InvalidOutput, "OpenAI refused the request.");
+        }
+
+        // Length: the JSON was cut off; ContentFilter: no usable set.
+        if (completion.FinishReason != ChatFinishReason.Stop)
         {
             throw new QuestionGenerationException(
                 QuestionGenerationErrorCategory.InvalidOutput, $"OpenAI finished with {completion.FinishReason}.");

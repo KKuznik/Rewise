@@ -77,6 +77,13 @@ updated_at: 2026-09-28
 >   musi dopuścić ten skrypt hashem `sha256-…` (przeliczyć po każdej zmianie skryptu) albo build musi
 >   wstawiać go przez Angular `security.autoCsp`. Bez tego skrypt zostanie zablokowany, a strona przy
 >   każdym wejściu mignie jasnym motywem u osób, które wybrały ciemny.
+> - **Logi jako JSON w Production (od generation-failure-logging, 2026-10-06):** dziś działa domyślny,
+>   wielowierszowy formatter konsoli bez zakresów. Log Analytics zapisuje stdout wiersz po wierszu, więc
+>   stos wyjątku (np. linia Kestrela przy nieobsłużonym 500) rozpada się na wiele rekordów, a `EventId` ma
+>   tylko pierwszy. Zdarzenia generowania (`GenerationLogEvents`, 2001–2005) mają jednowierszowy tekst,
+>   a stos trafia tylko do pola stanu `StackTrace`, które widać dopiero w formatterze strukturalnym. F-01:
+>   `builder.Logging.AddJsonConsole(o => o.IncludeScopes = true)` w Production (albo `Logging:Console:FormatterName=json`
+>   w `appsettings.Production.json`). Zweryfikować na rewizji, że jedno zdarzenie to jeden rekord.
 >
 > Źródło decyzji: `context/foundation/infrastructure.md`, sekcja „Aktualizacja 2026-09-28”.
 

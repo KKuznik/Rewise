@@ -190,6 +190,51 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         return article.Id;
     }
 
+    // Owned rows carry a real FK to the account table, so each generation-test account is a row in asp_net_users.
+    public async Task<Guid> CreateAccountRowAsync()
+    {
+        await using var db = CreateContext();
+        var email = NewEmail();
+        var account = new Account { Id = Guid.NewGuid(), UserName = email, Email = email };
+        db.Users.Add(account);
+        await db.SaveChangesAsync();
+        return account.Id;
+    }
+
+    // A generation job as the add endpoint leaves it (or in a given state), written as its owner.
+    public async Task<Guid> SeedGenerationJobAsync(
+        Guid accountId, string title, string content, DateTimeOffset at,
+        GenerationStatus status = GenerationStatus.Queued, DateTimeOffset? startedAt = null, int attempts = 0)
+    {
+        await using var db = CreateContext(accountId);
+        var article = new Article
+        {
+            Title = title,
+            Content = content,
+            GenerationStatus = status,
+            GenerationAttempts = attempts,
+            GenerationStartedAt = startedAt,
+            CreatedAt = at,
+            UpdatedAt = at,
+        };
+        db.Articles.Add(article);
+        await db.SaveChangesAsync();
+        return article.Id;
+    }
+
+    // Bounded, so a processor that keeps finding work fails the test instead of hanging it.
+    public static async Task DrainGenerationQueueAsync(GenerationProcessor processor)
+    {
+        for (var i = 0; i < 100; i++)
+        {
+            if (!await processor.ProcessNextAsync(CancellationToken.None))
+            {
+                return;
+            }
+        }
+        throw new InvalidOperationException("The generation queue did not drain.");
+    }
+
     // `count` add requests of one seeded article at `requestedAt`, written as its owner: they fill the daily limit.
     public async Task SeedRequestsAsync(Guid accountId, Guid articleId, int count, DateTimeOffset requestedAt)
     {

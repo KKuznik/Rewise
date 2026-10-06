@@ -1,7 +1,7 @@
 ---
 change_id: generation-failure-logging
 title: Poziomy i przyczyny w logach porażek generowania pytań (FR-007)
-status: implemented
+status: impl_reviewed
 created: 2026-10-06
 updated: 2026-10-06
 archived_at: null
