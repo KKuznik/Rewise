@@ -1,10 +1,10 @@
 ---
 change_id: testing-api-contract-library
 title: Testy kontraktu frontend↔API i macierzy stanów wiersza biblioteki (faza 1 planu testów)
-status: impl_reviewed
+status: archived
 created: 2026-10-03
-updated: 2026-10-03
-archived_at: null
+updated: 2026-10-07
+archived_at: 2026-10-07T10:18:11Z
 ---
 
 ## Notes
