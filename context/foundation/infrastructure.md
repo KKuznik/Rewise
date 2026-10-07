@@ -33,7 +33,7 @@ Trzy decyzje autora zmieniają założenia researchu z 2026-09-21. Tam, gdzie te
 | Frontend | `ng serve` | Static Web Apps Free | $0 |
 | Rejestr obrazów | lokalny Docker | GHCR, pakiet publiczny | $0 |
 | Logi | konsola | Log Analytics (5 GB/mc za darmo) | $0 |
-| Model LLM (FR-007) | prawdziwy klucz w `dotnet user-secrets` | sekret Container Apps | **płatny u dostawcy** — każde wywołanie, także lokalne, kosztuje |
+| Model LLM (FR-007) | ~~prawdziwy klucz w `dotnet user-secrets`~~ od S-08: klucz konta wpisany na `/settings` (generator `OpenAI`); domyślnie `Sample` bez klucza | ~~sekret Container Apps~~ od S-08: klucz każdego konta w bazie (`account_api_keys`, szyfrogram Data Protection) — brak sekretu aplikacji | **płatny u dostawcy, przez użytkownika** — od S-08 każde wywołanie idzie na rachunek właściciela klucza, nie autora (autor płaci tylko za własne konto) |
 
 ### Nowe ryzyka z tej zmiany
 
@@ -45,6 +45,8 @@ Trzy decyzje autora zmieniają założenia researchu z 2026-09-21. Tam, gdzie te
 | .NET 8 bez wsparcia od 2026-11-10 | **P** | Ś | Powrót na .NET 10 jako warunek F-01; do tego czasu żadnych API z .NET 9+ |
 | Visual Studio 2022 nie otworzy projektu po powrocie na .NET 10 | **P** | Ś | Przy powrocie: VS 2026, VS Code z C# Dev Kit albo Rider — decyzja autora (roadmap, otwarte pytanie 13) |
 | Wywołania modelu z lokalnego środowiska idą na prawdziwy rachunek | Ś | N | Klucz z limitem wydatków u dostawcy; bez pętli ponawiania bez limitu w kodzie FR-007 |
+
+> **Aktualizacja 2026-10-07 (S-08 `account-model-api-key`, PRD FR-012):** klucz modelu nie jest już konfiguracją aplikacji. Każde konto podaje własny klucz OpenAI w ustawieniach; aplikacja przechowuje go zaszyfrowany przez ASP.NET Core Data Protection, a pierścień kluczy leży w Postgresie (`data_protection_keys`, na Neonie po wdrożeniu). Nie ma globalnego klucza ani rezerwy na klucz autora, więc koszt modelu ponosi właściciel klucza — otwarta rejestracja przestaje być kosztem modelu na rachunku autora. Ryzyko „Wywołania modelu z lokalnego środowiska idą na prawdziwy rachunek” dotyczy odtąd wyłącznie własnego konta autora przy generatorze `OpenAI`. Kompromis: pierścień nie jest szyfrowany certyfikatem ani Key Vault (ostrzeżenie „No XML encryptor configured” przy starcie), więc pełny zrzut bazy zawiera szyfrogram i pierścień — do rewizji w F-01. Szczegóły wdrożeniowe: `context/deployment/deploy-plan.md`, baner.
 
 Nieaktualne od tej zmiany: pozycja rejestru ryzyk „Darmowa oferta Postgresa wygasa po 12 miesiącach” (baza nie jest w Azure) oraz krok 5 w „Pierwsze kroki” (zastąpiony Neonem). Krok 1 zakłada budżet na istniejącej subskrypcji, nie na nowym koncie.
 
@@ -152,7 +154,7 @@ Czwarte: po dwunastu miesiącach wygasła darmowa baza. Migracja Postgresa z dan
 | Ryzyko | Źródło | Prawd. | Wpływ | Mitygacja |
 |---|---|---|---|---|
 | Wyczerpanie darmowego grantu bez ostrzeżenia; naliczanie idzie dalej | Adwokat diabła / Nieznane niewiadome | Ś | W | Założyć Azure Budget z alertem na $1 i $10 **przed pierwszym deployem**; ustawić `--max-replicas` na zadaniach generujących, żeby ograniczyć równoległość |
-| Otwarta rejestracja (FR-001) zamienia się w wektor kosztowy — obce konta palą grant i budżet modelu | Pre-mortem + guardrail PRD | Ś | W | Limit liczby artykułów na konto na dobę; monitoring liczby wykonań joba; świadomie przyjęte w PRD, ale teraz z progiem alertowym |
+| Otwarta rejestracja (FR-001) zamienia się w wektor kosztowy — obce konta palą grant i budżet modelu | Pre-mortem + guardrail PRD | Ś | W | Limit liczby artykułów na konto na dobę; monitoring liczby wykonań joba; świadomie przyjęte w PRD, ale teraz z progiem alertowym. **Aktualizacja 2026-10-07:** część „budżet modelu” zamknięta przez S-08 (FR-012) — każde konto generuje własnym kluczem, aplikacja nie ma klucza autora; część „grant compute” zostaje (budżet z alertami, `--max-replicas`, rate limiting w F-01) |
 | Zimny start scale-to-zero psuje wejście do sesji (NFR „bez zauważalnej zwłoki") | Adwokat diabła | W | Ś | Zmierzyć realny czas pierwszego requestu; jeśli >3 s — `minReplicas=1` (~$5,6/mc przy głównie bezczynnej aplikacji) albo publikacja self-contained / ReadyToRun dla skrócenia startu .NET |
 | Zadanie w tle nie może wystawić postępu (brak ingressu w Jobs) vs NFR „oznaka postępu" | Adwokat diabła | W | Ś | Zaprojektować tabelę stanu generowania od pierwszej migracji; API odczytuje postęp, frontend odpytuje. Decyzja architektoniczna, nie obejście |
 | Rollback nie cofa migracji — utrata rozróżnienia `is_post_add` | Nieznane niewiadome + reguła CLAUDE.md | Ś | **W** | Migracje jako osobny krok przed przełączeniem ruchu, nigdy przy starcie; kolumna `is_post_add boolean not null` obecna w **pierwszej** migracji tabeli odpowiedzi |

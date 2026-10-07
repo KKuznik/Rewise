@@ -600,10 +600,10 @@ Jedno dodatkowe zapytanie i jedno `Unprotect` na zadanie generowania, a `ChatCli
 
 #### Automated
 
-- [x] 4.1 Testy frontendu przechodzą: `cd web && npm test -- --watch=false`
-- [x] 4.2 Lint czysty: `cd web && npm run lint`
-- [x] 4.3 Build frontendu: `cd web && npm run build`
-- [x] 4.4 Fixtures zgodne z API: `dotnet test rewise.sln --filter ContractFixtureTests`
+- [x] 4.1 Testy frontendu przechodzą: `cd web && npm test -- --watch=false` — 68587ff
+- [x] 4.2 Lint czysty: `cd web && npm run lint` — 68587ff
+- [x] 4.3 Build frontendu: `cd web && npm run build` — 68587ff
+- [x] 4.4 Fixtures zgodne z API: `dotnet test rewise.sln --filter ContractFixtureTests` — 68587ff
 
 #### Manual
 
@@ -616,7 +616,7 @@ Jedno dodatkowe zapytanie i jedno `Unprotect` na zadanie generowania, a `ChatCli
 
 #### Automated
 
-- [ ] 5.1 W dokumentach fundamentowych i CLAUDE.md nie ma instrukcji ustawiania `OpenAI:ApiKey` przez `dotnet user-secrets` (poza `context/archive/` i historycznymi wpisami oznaczonymi jako nieaktualne)
+- [x] 5.1 W dokumentach fundamentowych i CLAUDE.md nie ma instrukcji ustawiania `OpenAI:ApiKey` przez `dotnet user-secrets` (poza `context/archive/` i historycznymi wpisami oznaczonymi jako nieaktualne)
 
 #### Manual
 

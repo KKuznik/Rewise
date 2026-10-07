@@ -78,10 +78,13 @@ Najmniejszy pełny przepływ, który dowodzi działania produktu:
 
 - FR-001: Użytkownik może założyć konto. Priority: must-have
   > Socrates: Rozważony kontrargument: „otwarta rejestracja zaprasza obcych — każde nowe konto to koszt generowania pytań na rachunku autora". Rozstrzygnięcie: wymaganie zostaje bez zmian; ryzyko przyjęte świadomie, ograniczanie rejestracji odłożone.
+  > Aktualizacja 2026-10-07 (S-08 `account-model-api-key`): wektor kosztowy modelu zamknięty przez FR-012 — pytania generuje klucz dostawcy modelu podany przez właściciela konta, aplikacja nie ma globalnego klucza ani rezerwy na klucz autora, więc nowe konto nie generuje kosztu modelu na rachunku autora. Rejestracja pozostaje otwarta; koszt compute (grant Container Apps) i rate limiting `/api/auth/*` zostają w F-01.
 - FR-002: Użytkownik może zalogować się i wylogować. Priority: must-have
   > Socrates: Rozważony kontrargument: „wylogowanie to martwy przycisk na własnym urządzeniu". Rozstrzygnięcie: zostaje jak jest.
 - FR-003: Użytkownik widzi wyłącznie własne artykuły, pytania i wyniki. Priority: must-have
   > Socrates: Rozważony kontrargument: „to bariera, nie zdolność użytkownika — ta sama decyzja żyje w dwóch miejscach dokumentu". Rozstrzygnięcie: świadome powielenie; wymaganie zostaje, bariera również.
+- FR-012: Użytkownik podaje własny klucz dostawcy modelu, którym generowane są pytania z jego artykułów; bez klucza dodanie artykułu jest wstrzymane z komunikatem. Priority: must-have
+  > Dodane 2026-10-07 (S-08 `account-model-api-key`). Klucz jest wpisywany na ekranie ustawień, sprawdzany u dostawcy przed zapisem, przechowywany wyłącznie w postaci zaszyfrowanej pod barierą kont (FR-003) i nigdy nie wraca do użytkownika w całości — widać tylko cztery ostatnie znaki. Zamyka ryzyko kosztowe przyjęte przy FR-001.
 
 ### Biblioteka
 
@@ -110,7 +113,7 @@ Najmniejszy pełny przepływ, który dowodzi działania produktu:
 
 ## Non-Functional Requirements
 
-- Treść artykułu wklejona przez użytkownika służy wyłącznie wygenerowaniu pytań dla jego konta; nie jest udostępniana innym kontom ani wykorzystywana do innych celów.
+- Treść artykułu wklejona przez użytkownika służy wyłącznie wygenerowaniu pytań dla jego konta; nie jest udostępniana innym kontom ani wykorzystywana do innych celów. Do wygenerowania pytań treść trafia do dostawcy modelu na koncie użytkownika — wywołaniem z jego własnym kluczem (FR-012), na warunkach, które użytkownik ma u tego dostawcy.
 - Powstawanie zestawu pytań nie ma twardego limitu czasu, ale przez cały czas trwania użytkownik widzi oznakę postępu, a po odejściu od ekranu może wrócić po gotowe pytania.
 - Przejście do kolejnego pytania w trakcie sesji następuje bez zauważalnej zwłoki — sesja zachowuje rytm quizu.
 

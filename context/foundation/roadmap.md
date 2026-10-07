@@ -25,7 +25,7 @@ milestone_status: open
 - **Intent:** Autor przechodzi cały minimalny przepływ z PRD — konto, logowanie, wklejenie artykułu, pytania, test do artykułu, sesja przekrojowa z doborem pytań i wynik — i może zacząć miesiąc realnego używania, od którego zależy kryterium główne.
 - **Source materials:** `context/foundation/prd.md` (v1)
 - **Done when:** every F-NN and S-NN below is `done`.
-- **Scope anchors:** FR-001–FR-011, US-01 (kroki 1–7 minimalnego przepływu z sekcji Kryteria sukcesu).
+- **Scope anchors:** FR-001–FR-012 (FR-012 dodane 2026-10-07 z S-08), US-01 (kroki 1–7 minimalnego przepływu z sekcji Kryteria sukcesu).
 
 ## Vision recap
 
@@ -40,7 +40,7 @@ Wartościowe artykuły trafiają do zakładek i tam zostają; po kilku tygodniac
 | ID   | Change ID                         | Outcome (user can …)                                                                 | Prerequisites | PRD refs                    | Status   |
 | ---- | --------------------------------- | ------------------------------------------------------------------------------------ | ------------- | --------------------------- | -------- |
 | F-03 | local-dev-environment             | (foundation) API na .NET 8 uruchamia się z VS 2022 i łączy z lokalnym Postgresem w Dockerze | —       | FR-003 (baza), NFR 3        | done |
-| F-01 | api-first-deploy                  | (foundation) API działa pod publicznym adresem i przechodzi produkcyjny przegląd     | S-01…S-07 (faza końcowa) | Otwarte pytanie 5, NFR 3 | deferred |
+| F-01 | api-first-deploy                  | (foundation) API działa pod publicznym adresem i przechodzi produkcyjny przegląd     | S-01…S-08 (faza końcowa) | Otwarte pytanie 5, NFR 3 | deferred |
 | F-02 | frontend-shell                    | (foundation) osobny frontend rozmawia z API wyłącznie przez HTTP                     | —             | Access Control              | done |
 | S-01 | account-registration-and-login    | użytkownik zakłada konto, loguje się, wylogowuje i widzi swoją pustą bibliotekę      | F-02, F-03    | FR-001, FR-002, FR-003      | done |
 | S-02 | article-paste-question-generation | użytkownik wkleja artykuł i po wygenerowaniu w tle widzi pytania do niego            | S-01          | US-01, FR-004, FR-007, FR-003 | done |
@@ -49,6 +49,7 @@ Wartościowe artykuły trafiają do zakładek i tam zostają; po kilku tygodniac
 | S-05 | cross-library-session             | użytkownik jednym przyciskiem uruchamia sesję z całej biblioteki i widzi licznik wyników | S-03       | FR-009, FR-010              | done |
 | S-06 | adaptive-question-selection       | użytkownik w kolejnej sesji dostaje pytania dobrane według swojej historii odpowiedzi | S-05          | FR-011                      | done |
 | S-07 | exclude-article-from-draw         | użytkownik wyłącza artykuł z losowania, zachowując historię odpowiedzi               | S-04, S-05    | FR-006                      | done |
+| S-08 | account-model-api-key             | użytkownik zapisuje w ustawieniach własny klucz OpenAI, którym generowane są pytania z jego artykułów | S-02 | FR-012, FR-001, FR-007, FR-003 | in-progress |
 
 ## Streams
 
@@ -82,7 +83,7 @@ Fundamenty poniżej zakładają ten stan i NIE stawiają tych warstw od nowa.
 - **Change ID:** api-first-deploy
 - **PRD refs:** Otwarte pytanie 5, NFR 3
 - **Unlocks:** publiczny adres potrzebny, żeby miesiąc używania z kryterium głównego w ogóle mógł się zacząć; pomiar zimnego startu (kontener + wybudzenie bazy Neon), który rozstrzyga niewiadomą wydajności w S-05.
-- **Prerequisites:** cały przepływ S-01…S-07 działa lokalnie (faza końcowa).
+- **Prerequisites:** cały przepływ S-01…S-08 działa lokalnie (faza końcowa).
 - **Parallel with:** —
 - **Blockers:**
   - Decyzja autora z 2026-09-28: nic nie jest publikowane z komputera firmowego przed fazą końcową.
@@ -90,7 +91,7 @@ Fundamenty poniżej zakładają ten stan i NIE stawiają tych warstw od nowa.
   - Krok 0 z `deploy-plan.md` na **istniejącej** subskrypcji autora — budżet z alertami, Azure CLI, `az login`, grupa zasobów, środowisko, token do rejestru obrazów — plus projekt na Neon Free. Operacje wyłącznie ręczne.
 - **Unknowns:**
   - Czy wybudzenie bazy Neon (usypia po 5 min) razem z zimnym startem kontenera mieści się w „bez zauważalnej zwłoki”? — Owner: autor. Block: no (rozstrzyga pomiar w tym kroku).
-- **Z S-02 (do planu F-01):** generowanie pytań działa dziś jako `GenerationWorker` (`BackgroundService`) w procesie API; F-01 dodaje punkt wejścia Container Apps Job, który woła ten sam `GenerationProcessor` (i wyłącza worker w API przez `Generation:WorkerEnabled=false`). Klucz modelu wchodzi jako sekret Container Apps `OpenAI__ApiKey` (`secretref`) razem z pierwszą rewizją — bez niego API z generatorem OpenAI nie startuje, a `Generation:Generator=Sample` jest poza Development odrzucany.
+- **Z S-02 (do planu F-01):** generowanie pytań działa dziś jako `GenerationWorker` (`BackgroundService`) w procesie API; F-01 dodaje punkt wejścia Container Apps Job, który woła ten sam `GenerationProcessor` (i wyłącza worker w API przez `Generation:WorkerEnabled=false`). ~~Klucz modelu wchodzi jako sekret Container Apps `OpenAI__ApiKey` (`secretref`) razem z pierwszą rewizją — bez niego API z generatorem OpenAI nie startuje, a `Generation:Generator=Sample` jest poza Development odrzucany.~~ **Nieaktualne od S-08 (2026-10-07):** nie ma globalnego klucza modelu ani sekretu `OpenAI__ApiKey` — API startuje bez klucza, a każde konto zapisuje własny klucz w ustawieniach (FR-012); `Generation:Generator=Sample` nadal jest poza Development odrzucany. Zamiast tego F-01 wymaga trwałości tabeli `data_protection_keys` na Neonie (pierścień Data Protection szyfruje zapisane klucze kont i chroni tokeny bearer — jego utrata wylogowuje wszystkich i unieważnia wszystkie klucze) oraz migracji `AddAccountApiKeys` wykonanej osobnym krokiem przed pierwszą rewizją; Job generujący (osobny proces) musi czytać ten sam pierścień — ta sama baza i `SetApplicationName("rewise")` — inaczej nie odszyfruje kluczy kont.
 - **Z S-02 impl-review (F6, przed publicznym adresem):** `GET /api/articles` nie ma paginacji ani limitu — dodać limit albo kursor, skoro rejestracja jest otwarta; `GenerationWorker` przy niedostępnej bazie loguje `LogError` z pełnym stosem co `PollIntervalSeconds` — dodać backoff albo dławienie powtarzanych błędów, zanim logi trafią do Log Analytics (próg 5 GB/mc).
 - **Risk:** Plan istnieje w `deploy-plan.md`, ale w chwili wdrożenia wymaga aktualizacji pod Neon i .NET 10. Przesunięcie na koniec oznacza, że problemy platformy (prywatny pakiet obrazu, pętla przekierowań, zimny start) wyjdą dopiero po zbudowaniu całego przepływu — mitygacją jest profil `full` w Compose z F-03, który uruchamia ten sam obraz lokalnie.
 - **Status:** deferred
@@ -123,7 +124,7 @@ Fundamenty poniżej zakładają ten stan i NIE stawiają tych warstw od nowa.
 - **Scope (ustalone 2026-09-28):**
   - ~~`TargetFramework` → `net8.0`; `Dockerfile` → `sdk:8.0` / `aspnet:8.0`; OpenAPI; `KnownIPNetworks` → `KnownNetworks`; audyt pakietów.~~ **Zrobione 2026-09-28:** `Microsoft.AspNetCore.OpenApi` zastąpiony przez `Swashbuckle.AspNetCore` 10.2.3 (`/swagger` tylko w Development); build bez ostrzeżeń, `dotnet list package --vulnerable --include-transitive` czyste, `/health` → 200 z `dotnet run` i z obrazu `aspnet:8.0` (uid 1654, port 8080).
   - `docker-compose.yml` z usługą `postgres` (nazwany wolumen) i opcjonalnie `pgadmin`; hasło w nieskomitowanym `.env`; profil `full` uruchamiający API z `Dockerfile`.
-  - Connection string i prawdziwy klucz modelu w `dotnet user-secrets`. **Zmiana przy planowaniu:** w F-03 tylko connection string (`ConnectionStrings:Rewise`); klucz modelu przesunięty do S-02, bo dostawca modelu jest nierozstrzygnięty (otwarte pytanie 11).
+  - Connection string i prawdziwy klucz modelu w `dotnet user-secrets`. **Zmiana przy planowaniu:** w F-03 tylko connection string (`ConnectionStrings:Rewise`); klucz modelu przesunięty do S-02, bo dostawca modelu jest nierozstrzygnięty (otwarte pytanie 11). *Od S-08 (2026-10-07) klucza modelu nie ma w `user-secrets` — każde konto wpisuje własny w ustawieniach.*
   - Npgsql + EF Core, `dotnet-ef` jako narzędzie lokalne; bez `Database.Migrate()` w `Program.cs`.
 - **Risk:** Wydzielony, bo zmiana wersji .NET i pierwsze podpięcie bazy dotykają każdego kolejnego plasterka. .NET 8 traci wsparcie 2026-11-10, więc kod nie może sięgać po API z .NET 9+ — wtedy powrót na .NET 10 to sama zmiana `TargetFramework` i obrazów.
 - **Status:** done
@@ -153,10 +154,10 @@ Fundamenty poniżej zakładają ten stan i NIE stawiają tych warstw od nowa.
 - **Parallel with:** —
 - **Blockers:** —
 - **Unknowns:**
-  - ~~Który dostawca modelu językowego i jaki koszt wywołań dla FR-007?~~ **Rozstrzygnięte w S-02:** OpenAI (`OpenAI:Model` = `gpt-4o-mini` w `appsettings.json`, klucz wyłącznie w `dotnet user-secrets`), najwyżej 2 próby na zlecenie, bez ponawiania wbudowanego w klienta. — Owner: autor. Block: no.
+  - ~~Który dostawca modelu językowego i jaki koszt wywołań dla FR-007?~~ **Rozstrzygnięte w S-02:** OpenAI (`OpenAI:Model` = `gpt-4o-mini` w `appsettings.json`, ~~klucz wyłącznie w `dotnet user-secrets`~~ — *nieaktualne od S-08 (2026-10-07): klucz jest danymi konta, wpisywanym przez użytkownika w ustawieniach*), najwyżej 2 próby na zlecenie, bez ponawiania wbudowanego w klienta. — Owner: autor. Block: no.
   - ~~Co z artykułem za długim na jedno przetworzenie (Otwarte pytanie 6)?~~ **Rozstrzygnięte w S-02:** odmowa — treść poza zakresem 500–60 000 znaków (`Articles:*`) dostaje 400 i nie jest zapisywana; bez dzielenia i bez pytań z fragmentu. — Owner: autor. Block: no.
-- **Odstępstwo od planu (decyzja autora 2026-09-30):** autor nie ma jeszcze klucza OpenAI, więc lokalnie `appsettings.Development.json` ustawia `Generation:Generator` = `Sample` — `SampleQuestionGenerator` zwraca te same 5 stałych pytań dla każdego artykułu po ok. 3 s, bez klucza. Poza Development API z `Sample` nie wystartuje (dlatego profil Compose `full` wymaga prawdziwego klucza w `.env`). Do czasu klucza lokalny przepływ działa na generatorze przykładowym, a ręczne sprawdzenia 3.4–3.6 (jakość pytań z prawdziwym kluczem, zły klucz → `Failed`, restart w trakcie `Generating`) czekają. Po otrzymaniu klucza: `dotnet user-secrets set "OpenAI:ApiKey" "<klucz>"` i przełączenie `Generation:Generator` na `OpenAI`.
-- **Risk:** Najryzykowniejsze miejsce produktu — jeśli pytania wychodzą z wiedzy ogólnej zamiast z tekstu, reszta roadmapy traci sens; do tego trzy twarde reguły naraz: artykuł zapisany przed wywołaniem modelu, generowanie w tle bez ingressu (postęp przez tabelę stanu), klucz modelu z konfiguracji.
+- **Odstępstwo od planu (decyzja autora 2026-09-30)** — *nieaktualne od S-08 (2026-10-07) w części o kluczu: globalny `OpenAI:ApiKey` i jego wpis w `dotnet user-secrets` zniknęły, profil `full` nie potrzebuje klucza w `.env`, a lokalnie autor wpisuje klucz w ustawieniach swojego konta; `Sample` w Development zostaje. Tekst poniżej to zapis historyczny:* autor nie ma jeszcze klucza OpenAI, więc lokalnie `appsettings.Development.json` ustawia `Generation:Generator` = `Sample` — `SampleQuestionGenerator` zwraca te same 5 stałych pytań dla każdego artykułu po ok. 3 s, bez klucza. Poza Development API z `Sample` nie wystartuje (dlatego profil Compose `full` wymaga prawdziwego klucza w `.env`). Do czasu klucza lokalny przepływ działa na generatorze przykładowym, a ręczne sprawdzenia 3.4–3.6 (jakość pytań z prawdziwym kluczem, zły klucz → `Failed`, restart w trakcie `Generating`) czekają. Po otrzymaniu klucza: `dotnet user-secrets set "OpenAI:ApiKey" "<klucz>"` i przełączenie `Generation:Generator` na `OpenAI`.
+- **Risk:** Najryzykowniejsze miejsce produktu — jeśli pytania wychodzą z wiedzy ogólnej zamiast z tekstu, reszta roadmapy traci sens; do tego trzy twarde reguły naraz: artykuł zapisany przed wywołaniem modelu, generowanie w tle bez ingressu (postęp przez tabelę stanu), klucz modelu z konfiguracji (od S-08: klucz konta, nie konfiguracji).
 - **Status:** done
 
 ### S-03: Test do artykułu zaraz po dodaniu
@@ -229,6 +230,19 @@ Fundamenty poniżej zakładają ten stan i NIE stawiają tych warstw od nowa.
 - **Risk:** Na końcu, bo wyłączenie ma sens dopiero wtedy, gdy istnieje lista (S-04) i losowanie (S-05); zastępuje trwałe usuwanie, więc nie może kasować żadnych wierszy.
 - **Status:** done
 
+### S-08: Własny klucz modelu na koncie (BYOK)
+
+- **Outcome:** użytkownik zapisuje w ustawieniach własny klucz OpenAI (sprawdzany u dostawcy przed zapisem, widoczny tylko jako maska `sk-…abcd`), zastępuje go albo usuwa; pytania z jego artykułów są generowane wyłącznie tym kluczem, a bez klucza dodanie artykułu i „Try again” są wstrzymane z komunikatem prowadzącym do ustawień.
+- **Change ID:** account-model-api-key
+- **PRD refs:** FR-012, FR-001, FR-007, FR-003
+- **Prerequisites:** S-02
+- **Parallel with:** —
+- **Blockers:** —
+- **Unknowns:**
+  - Szyfrowanie samego pierścienia Data Protection (certyfikat, Key Vault) — dziś pierścień leży w `data_protection_keys` niezaszyfrowany, więc pełny zrzut bazy zawiera szyfrogram i pierścień; świadomie przyjęte, do rewizji w F-01. — Owner: autor. Block: no.
+- **Risk:** Zamyka wektor kosztowy otwartej rejestracji (FR-001): aplikacja nie ma globalnego klucza ani rezerwy na klucz autora, więc żadne konto nie wydaje jego pieniędzy. Klucz to sekret użytkownika przechowywany przez aplikację — szyfrogram Data Protection pod barierą kont (`account_api_keys`, `IAccountOwned`), nigdy w odpowiedzi API ani w logu; pierścień w Postgresie sprawia przy okazji, że tokeny bearer przeżywają restart i redeploy. Utrata wierszy `data_protection_keys` (albo cofnięcie migracji `AddAccountApiKeys`) wylogowuje wszystkich i unieważnia wszystkie zapisane klucze.
+- **Status:** in-progress
+
 ## Backlog Handoff
 
 | Roadmap ID | Change ID                         | Suggested issue title                                        | Ready for `/10x-plan` | Notes |
@@ -243,6 +257,7 @@ Fundamenty poniżej zakładają ten stan i NIE stawiają tych warstw od nowa.
 | S-05       | cross-library-session             | Sesja przekrojowa jednym przyciskiem z licznikiem wyników    | no                    | Czeka na S-03 |
 | S-06       | adaptive-question-selection       | Dobór pytań według historii odpowiedzi                       | no                    | Czeka na S-05 |
 | S-07       | exclude-article-from-draw         | Wyłączenie artykułu z losowania                              | no                    | Czeka na S-04 i S-05 |
+| S-08       | account-model-api-key             | Własny klucz modelu na koncie (BYOK) zamiast globalnego klucza | no                  | W toku (plan `context/changes/account-model-api-key/plan.md`); zależy od S-02 |
 
 ## Open Roadmap Questions
 
@@ -256,8 +271,8 @@ Fundamenty poniżej zakładają ten stan i NIE stawiają tych warstw od nowa.
 8. **Brak historyjki dla sesji przekrojowej** — kroki 5–7 mają FR-009 / FR-010 / FR-011, ale nie mają historyjki z blokiem Given/When/Then. — Owner: autor. Block: S-05, S-06 (nieblokujące; warto domknąć przed ich planowaniem).
 9. **Mierzalne progi dla wymagań niefunkcjonalnych** — „oznaka postępu” i „bez zauważalnej zwłoki” są jakościowe. — Owner: autor, do ustalenia przy implementacji. Block: S-02, S-05 (nieblokujące).
 10. ~~**Próg wejścia do sesji przekrojowej** — minimalna liczba pytań uprawniająca do sesji.~~ **Rozstrzygnięte w S-05:** próg = wielkość sesji = 10 pytań (`Sessions:QuestionCount`, konfigurowalne; brak drugiej wartości progu); poniżej progu `POST /api/sessions` zwraca 409 z liczbą brakujących pytań i artykułów czekających na pierwszy test. — Owner: autor. Block: —.
-11. ~~**Dostawca modelu językowego dla FR-007**~~ **Rozstrzygnięte w S-02:** OpenAI (`gpt-4o-mini`), za interfejsem `IQuestionGenerator`; do czasu klucza lokalnie generator przykładowy (`Generation:Generator=Sample`, tylko Development). — Owner: autor. Block: —.
-12. ~~**Limit generowania na konto**~~ **Rozstrzygnięte w S-02:** 20 zleceń generowania (dodanie albo ponowienie) na konto w ciągu 24 h (`Articles:DailyGenerationLimit`); ponad limit 429, zanim cokolwiek zostanie zapisane. Rate limiting per IP na `/api/auth/*` zostaje w F-01. — Owner: autor. Block: —.
+11. ~~**Dostawca modelu językowego dla FR-007**~~ **Rozstrzygnięte w S-02:** OpenAI (`gpt-4o-mini`), za interfejsem `IQuestionGenerator`; do czasu klucza lokalnie generator przykładowy (`Generation:Generator=Sample`, tylko Development). **Od S-08 (2026-10-07):** klucz OpenAI podaje każde konto we własnych ustawieniach (FR-012) — nie ma klucza aplikacji; `Sample` w Development zostaje, bo nie wymaga klucza. — Owner: autor. Block: —.
+12. ~~**Limit generowania na konto**~~ **Rozstrzygnięte w S-02:** 20 zleceń generowania (dodanie albo ponowienie) na konto w ciągu 24 h (`Articles:DailyGenerationLimit`); ponad limit 429, zanim cokolwiek zostanie zapisane. Rate limiting per IP na `/api/auth/*` zostaje w F-01. **Od S-08:** koszt modelu ponosi właściciel klucza, więc limit chroni już jego rachunek, nie autora; S-08 dodaje osobny limit 10 zapisów klucza na godzinę na konto (`PUT /api/settings/api-key`). — Owner: autor. Block: —.
 13. **Powrót na .NET 10** — projekt chwilowo na .NET 8 (VS 2022, decyzja 2026-09-28); wsparcie .NET 8 kończy się 2026-11-10. Kiedy i w jakim IDE wracamy? — Owner: autor. Block: F-01.
 
 ## Parked

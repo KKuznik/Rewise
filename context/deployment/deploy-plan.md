@@ -5,7 +5,7 @@ platform: Azure Container Apps (Consumption), westeurope
 image_registry: ghcr.io (pakiet publiczny, bezpłatny)
 status: wstrzymane do fazy końcowej (decyzja 2026-09-28); kod zweryfikowany lokalnie na net10.0
 started_at: 2026-09-21
-updated_at: 2026-09-28
+updated_at: 2026-10-07
 ---
 
 # Deploy plan — rewise-api
@@ -54,6 +54,31 @@ updated_at: 2026-09-28
 >   (`autoConfigureDataProtection`, .NET 8.0.4+), ale utrata lub rotacja kluczy unieważnia wszystkie
 >   wydane tokeny, a każde inne środowisko (np. przenosiny na App Service) wymaga własnego,
 >   trwałego magazynu kluczy — inaczej każda replika i każdy restart wylogowują użytkowników.
+>   *Zastąpione od S-08 (2026-10-07) — zob. punkt „Klucz modelu na koncie” niżej: pierścień ma już
+>   trwały magazyn w Postgresie, więc `autoConfigureDataProtection` nie jest potrzebne.*
+> - **Klucz modelu na koncie (od S-08 `account-model-api-key`, 2026-10-07):**
+>   - **Klucz modelu nie jest już sekretem Container Apps.** Nie ma globalnego `OpenAI:ApiKey` ani
+>     zmiennej `OpenAI__ApiKey`; API startuje bez klucza w każdym środowisku. Każde konto zapisuje
+>     własny klucz OpenAI na `/settings` (FR-012), a aplikacja trzyma go w `account_api_keys` wyłącznie
+>     jako szyfrogram Data Protection. Jedynym sekretem aplikacji w kroku 2 zostaje connection string.
+>     Po wdrożeniu każde konto (także autora) musi raz wpisać klucz, zanim doda artykuł (inaczej 409
+>     `api-key-required`).
+>   - **Pierścień Data Protection leży w bazie** — `AddDataProtection().SetApplicationName("rewise")
+>     .PersistKeysToDbContext<RewiseDbContext>()`, tabela `data_protection_keys` na Neonie. Dlatego
+>     `autoConfigureDataProtection` Container Apps nie jest potrzebne, a tokeny bearer i zapisane klucze
+>     kont przeżywają restart, redeploy, skalowanie do zera i przenosiny na inną usługę; Container Apps
+>     Job generujący pytania (krok 6) czyta ten sam pierścień z tej samej bazy. Tabela powstaje
+>     z migracji `AddAccountApiKeys`, więc migracja musi przejść **przed** pierwszą rewizją z tym kodem.
+>     Wierszy `data_protection_keys` nie wolno usuwać — wylogowuje to wszystkich i czyni każdy zapisany
+>     klucz nieczytelnym (artykuły kończą jako `ApiKeyMissing`, dopóki konto nie wpisze klucza ponownie).
+>   - **Ostrzeżenie „No XML encryptor configured” przy starcie jest oczekiwane.** Na Linuksie Data
+>     Protection loguje je, bo pierścień nie jest szyfrowany certyfikatem ani Key Vault — świadomie
+>     przyjęty kompromis: pełny zrzut bazy zawiera szyfrogram i pierścień. Nie wyciszać go w kodzie;
+>     szyfrowanie pierścienia do rozstrzygnięcia w F-01.
+>   - **Pierwszy start po migracji tworzy nowy pierścień** — tokeny wydane wcześniej (pierścień
+>     ulotny) tracą ważność raz; trzeba się zalogować ponownie.
+>   - Limit `PUT /api/settings/api-key` (10 na godzinę na konto, polityka `api-key-write`) jest
+>     w pamięci, więc liczony osobno na każdą replikę — przy `--max-replicas 2` realnie do 20.
 > - **Utwardzenie auth przed publicznym adresem (z impl-review S-01, F8):** lokalnie świadomie pominięte,
 >   w F-01 do rozstrzygnięcia przed pierwszym deployem:
 >   - **Rate limiting per IP na `/api/auth/*`** (wbudowany w .NET 8, `AddRateLimiter`) — dziś go nie ma, a
@@ -99,7 +124,7 @@ zakresem tego wdrożenia.
 | Dockerfile + `.dockerignore` | **gotowe** |
 | NU1903 / GHSA-v5pm-xwqc-g5wc zamknięte | **gotowe** |
 | Pre-flight lokalny (build + run + audyt) | **gotowe** |
-| Faza lokalna (roadmap F-03 … S-07) | **w toku — wdrożenie wstrzymane do jej końca** |
+| Faza lokalna (roadmap F-03 … S-08) | **w toku — wdrożenie wstrzymane do jej końca** |
 | Powrót na .NET 10 (kod chwilowo na .NET 8) | czeka |
 | Krok 0 — budżet, Azure CLI, `az login`, `rg-rewise`, `env-rewise`, PAT do GHCR, projekt Neon | czeka na człowieka (faza końcowa) |
 | Build i push obrazu do GHCR + przestawienie pakietu na Public | czeka |
@@ -120,7 +145,8 @@ Dwie konsekwencje, obie istotne dla komend niżej:
 - **`az containerapp up --source .` odpada** — ta ścieżka sama tworzy ACR. Obraz
   budujemy lokalnie i podajemy przez `--image`.
 - **Obraz jest publiczny.** Zawiera wyłącznie skompilowaną aplikację; connection
-  string i klucz modelu dla FR-007 są sekretami Container Apps, nigdy warstwą obrazu.
+  string jest sekretem Container Apps, nigdy warstwą obrazu. (Klucz modelu dla FR-007
+  od S-08 nie jest sekretem aplikacji, tylko zaszyfrowaną daną konta w bazie — zob. baner.)
   Odpada za to pull przez managed identity.
 
 ## Co już zrobiono
@@ -327,6 +353,12 @@ lub backupu, jako operacja człowieka.
 Cofnięcie poniżej `AddArticleDrawExclusion` (od S-07) usuwa kolumnę
 `excluded_from_draw_at`: historia odpowiedzi zostaje, ale wszystkie wyłączone
 artykuły po cichu wracają do losowania sesji przekrojowej (FR-006).
+
+**Nie cofać schematu poniżej `AddAccountApiKeys` bez kopii** (od S-08). `Down` tej
+migracji usuwa tabele `account_api_keys` i `data_protection_keys`: znikają wszystkie
+zapisane klucze kont i pierścień Data Protection, więc wszyscy zostają wylogowani,
+a każde konto musi ponownie wpisać klucz modelu. Tylko po branchu lub backupie Neona,
+jako operacja człowieka.
 
 ## Rejestr wdrożeń
 
