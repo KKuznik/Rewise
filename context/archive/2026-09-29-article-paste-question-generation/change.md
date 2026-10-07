@@ -1,10 +1,10 @@
 ---
 change_id: article-paste-question-generation
 title: Article paste question generation
-status: impl_reviewed
+status: archived
 created: 2026-09-29
-updated: 2026-10-06
-archived_at: null
+updated: 2026-10-07
+archived_at: 2026-10-07T06:44:44Z
 ---
 
 ## Notes

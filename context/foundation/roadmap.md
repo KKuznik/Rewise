@@ -3,7 +3,7 @@ project: Rewise
 version: 1
 status: draft
 created: 2026-09-23
-updated: 2026-10-01
+updated: 2026-10-07
 prd_version: 1
 main_goal: speed
 top_blocker: time
@@ -43,7 +43,7 @@ Wartościowe artykuły trafiają do zakładek i tam zostają; po kilku tygodniac
 | F-01 | api-first-deploy                  | (foundation) API działa pod publicznym adresem i przechodzi produkcyjny przegląd     | S-01…S-07 (faza końcowa) | Otwarte pytanie 5, NFR 3 | deferred |
 | F-02 | frontend-shell                    | (foundation) osobny frontend rozmawia z API wyłącznie przez HTTP                     | —             | Access Control              | done |
 | S-01 | account-registration-and-login    | użytkownik zakłada konto, loguje się, wylogowuje i widzi swoją pustą bibliotekę      | F-02, F-03    | FR-001, FR-002, FR-003      | done |
-| S-02 | article-paste-question-generation | użytkownik wkleja artykuł i po wygenerowaniu w tle widzi pytania do niego            | S-01          | US-01, FR-004, FR-007, FR-003 | in-progress |
+| S-02 | article-paste-question-generation | użytkownik wkleja artykuł i po wygenerowaniu w tle widzi pytania do niego            | S-01          | US-01, FR-004, FR-007, FR-003 | done |
 | S-03 | post-add-article-test             | użytkownik od razu po dodaniu przechodzi test do artykułu i widzi wynik              | S-02          | US-01, FR-008               | done |
 | S-04 | article-library-list              | użytkownik przegląda listę artykułów i uruchamia test do wybranego                   | S-03          | FR-005, FR-008              | done |
 | S-05 | cross-library-session             | użytkownik jednym przyciskiem uruchamia sesję z całej biblioteki i widzi licznik wyników | S-03       | FR-009, FR-010              | done |
@@ -157,7 +157,7 @@ Fundamenty poniżej zakładają ten stan i NIE stawiają tych warstw od nowa.
   - ~~Co z artykułem za długim na jedno przetworzenie (Otwarte pytanie 6)?~~ **Rozstrzygnięte w S-02:** odmowa — treść poza zakresem 500–60 000 znaków (`Articles:*`) dostaje 400 i nie jest zapisywana; bez dzielenia i bez pytań z fragmentu. — Owner: autor. Block: no.
 - **Odstępstwo od planu (decyzja autora 2026-09-30):** autor nie ma jeszcze klucza OpenAI, więc lokalnie `appsettings.Development.json` ustawia `Generation:Generator` = `Sample` — `SampleQuestionGenerator` zwraca te same 5 stałych pytań dla każdego artykułu po ok. 3 s, bez klucza. Poza Development API z `Sample` nie wystartuje (dlatego profil Compose `full` wymaga prawdziwego klucza w `.env`). Do czasu klucza lokalny przepływ działa na generatorze przykładowym, a ręczne sprawdzenia 3.4–3.6 (jakość pytań z prawdziwym kluczem, zły klucz → `Failed`, restart w trakcie `Generating`) czekają. Po otrzymaniu klucza: `dotnet user-secrets set "OpenAI:ApiKey" "<klucz>"` i przełączenie `Generation:Generator` na `OpenAI`.
 - **Risk:** Najryzykowniejsze miejsce produktu — jeśli pytania wychodzą z wiedzy ogólnej zamiast z tekstu, reszta roadmapy traci sens; do tego trzy twarde reguły naraz: artykuł zapisany przed wywołaniem modelu, generowanie w tle bez ingressu (postęp przez tabelę stanu), klucz modelu z konfiguracji.
-- **Status:** in-progress
+- **Status:** done
 
 ### S-03: Test do artykułu zaraz po dodaniu
 
@@ -284,3 +284,4 @@ Fundamenty poniżej zakładają ten stan i NIE stawiają tych warstw od nowa.
 - **S-05: użytkownik jednym przyciskiem uruchamia sesję o stałej liczbie pytań z całej biblioteki (albo dostaje komunikat, ile materiału brakuje) i po zakończeniu widzi liczbę odpowiedzi poprawnych i błędnych.** — Archived 2026-09-30 → `context/archive/2026-09-30-cross-library-session/`. Lesson: —.
 - **S-06: użytkownik w kolejnej sesji dostaje częściej pytania, na które odpowiadał błędnie i które dawno nie padły, uzupełnione losową próbką pytań opanowanych.** — Archived 2026-09-30 → `context/archive/2026-09-30-adaptive-question-selection/`. Lesson: —.
 - **S-07: użytkownik wyłącza artykuł z losowania pytań (i może go przywrócić), a historia odpowiedzi do tego artykułu zostaje zachowana.** — Archived 2026-10-01 → `context/archive/2026-09-30-exclude-article-from-draw/`. Lesson: —.
+- **S-02: użytkownik wkleja treść artykułu, widzi postęp generowania (także po powrocie do ekranu) i dostaje zestaw pytań jednokrotnego wyboru opartych na tym tekście; nieudane generowanie zostawia zapisany artykuł.** — Archived 2026-10-07 → `context/archive/2026-09-29-article-paste-question-generation/`. Lesson: —.
