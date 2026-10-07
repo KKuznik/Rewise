@@ -356,27 +356,29 @@ Wzorzec testu ścieżki awarii generowania trafia do cookbooka test-planu, a now
 
 Kroki S-02 3.5, 3.6 i 4.8 na prawdziwym kluczu: druga połowa „integracja + ręczny smoke” z test-planu. Wykonuje je autor po otrzymaniu klucza. Do tego czasu zmiana nie idzie do archiwum (tak jak F10 w S-02).
 
+> **Aktualizacja 2026-10-07 (po S-08 `account-model-api-key`):** faza przepisana na model klucza konta. Nie ma globalnego `OpenAI:ApiKey` w `user-secrets` — klucz zapisuje konto na `/settings`, a `PUT /api/settings/api-key` sprawdza go u OpenAI przed zapisem, więc „zły klucz” nie da się już zapisać. Ścieżka odrzuconego klucza to teraz klucz zapisany poprawnie i potem unieważniony u OpenAI → `ApiKeyRejected` (`OpenAiQuestionGenerator.cs:125`, 401/403); kategoria `Permanent` w tym kroku już nie występuje. `ApiKeyMissing` i 409 `api-key-required` pokrywają testy automatyczne S-08 (`SettingsEndpointsTests`, `GenerationProcessorTests`), więc smoke ich nie powtarza.
+
 ### Changes Required:
 
 #### 1. Przygotowanie lokalne (bez zmian w repozytorium)
 
-**File**: brak — tylko `dotnet user-secrets` i `appsettings.Development.json` na czas smoke
+**File**: brak — tylko `appsettings.Development.json` i `dotnet user-secrets` na czas smoke
 
-**Intent**: Uruchomić API z `Generation:Generator = OpenAI`. Żeby nie czekać 10 minut na lease w kroku 3.6, ustawić krótszy lease i timeout tylko na tej maszynie.
+**Intent**: Uruchomić API z `Generation:Generator = OpenAI` na koncie z własnym kluczem. Żeby nie czekać 10 minut na lease w kroku restartu, ustawić krótszy lease i timeout tylko na tej maszynie.
 
 **Contract**:
-- `dotnet user-secrets set "OpenAI:ApiKey" "<klucz>"` — klucz wpisuje autor, nigdy w pliku ani w rozmowie.
-- `Generation:Generator` = `OpenAI` w `appsettings.Development.json` na czas smoke; po smoke wrócić do `Sample` albo usunąć sekcję, jak opisuje CLAUDE.md.
-- Opcjonalnie `dotnet user-secrets set "Generation:LeaseMinutes" "1"` i `dotnet user-secrets set "OpenAI:TimeoutSeconds" "30"`. Reguła startu wymaga, żeby timeout był krótszy niż lease (`Program.cs:105-106`). Po smoke usunąć oba wpisy przez `dotnet user-secrets remove`.
+- `Generation:Generator` = `OpenAI` w `appsettings.Development.json` na czas smoke (nie commitować); po smoke wrócić do `Sample`.
+- Klucz wpisuje autor w aplikacji na `/settings` (konto smoke) — nigdy w pliku, `user-secrets` ani w rozmowie. Do kroku 6.1 potrzebny klucz, który można unieważnić w panelu OpenAI (osobny klucz tylko na smoke), i drugi, ważny klucz do kroku 6.3.
+- Opcjonalnie `dotnet user-secrets set "Generation:LeaseMinutes" "1"` i `dotnet user-secrets set "OpenAI:TimeoutSeconds" "30"`. Reguła startu wymaga, żeby timeout był krótszy niż lease (`Program.cs:114-115`). Po smoke usunąć oba wpisy przez `dotnet user-secrets remove`.
 
 ### Success Criteria:
 
 #### Manual Verification:
 
-- Ze złym kluczem artykuł kończy w `Failed` (`Permanent`) bez utraty treści, a log API nie zawiera treści artykułu ani klucza (S-02 3.5)
-- Restart API w trakcie `Generating` (zatrzymanie w VS w czasie wywołania), a po upływie lease artykuł kończy w `Ready` (S-02 3.6)
-- Artykuł w `Failed` po złym kluczu: po poprawieniu klucza „Try again” kończy w `Ready` (S-02 4.8)
-- Ustawienia smoke przywrócone (`Generator`, lease, timeout), w repozytorium brak zmian po smoke
+- Klucz smoke zapisany na `/settings`, a potem unieważniony w panelu OpenAI: nowo dodany artykuł kończy w `Failed` (`ApiKeyRejected`) bez ponawiania i bez utraty treści, ekran artykułu pokazuje komunikat z linkiem do Settings, a log API nie zawiera treści artykułu, klucza ani `error.message` OpenAI (S-02 3.5)
+- Restart API w trakcie `Generating` (zatrzymanie w VS w czasie wywołania, ważny klucz), a po upływie lease artykuł kończy w `Ready` (S-02 3.6)
+- Artykuł w `Failed` (`ApiKeyRejected`): po zapisaniu ważnego klucza na `/settings` „Try again” kończy w `Ready` (S-02 4.8)
+- Ustawienia smoke przywrócone (`Generator` = `Sample`, lease, timeout), klucz smoke usunięty z `/settings` lub unieważniony, w repozytorium brak zmian po smoke
 
 ---
 
@@ -486,7 +488,7 @@ Nie dotyczy: brak zmian schematu i migracji.
 
 #### Manual
 
-- [ ] 6.1 Ze złym kluczem artykuł kończy w `Failed` (`Permanent`) bez utraty treści, a log API nie zawiera treści artykułu ani klucza (S-02 3.5)
-- [ ] 6.2 Restart API w trakcie `Generating` (zatrzymanie w VS w czasie wywołania), a po upływie lease artykuł kończy w `Ready` (S-02 3.6)
-- [ ] 6.3 Artykuł w `Failed` po złym kluczu: po poprawieniu klucza „Try again” kończy w `Ready` (S-02 4.8)
-- [ ] 6.4 Ustawienia smoke przywrócone (`Generator`, lease, timeout), w repozytorium brak zmian po smoke
+- [x] 6.1 Klucz zapisany na `/settings`, potem unieważniony u OpenAI: artykuł kończy w `Failed` (`ApiKeyRejected`) bez ponawiania i bez utraty treści, komunikat z linkiem do Settings, log bez treści artykułu, klucza i `error.message` (S-02 3.5)
+- [x] 6.2 Restart API w trakcie `Generating` (zatrzymanie w VS w czasie wywołania), a po upływie lease artykuł kończy w `Ready` (S-02 3.6)
+- [x] 6.3 Artykuł w `Failed` (`ApiKeyRejected`): po zapisaniu ważnego klucza „Try again” kończy w `Ready` (S-02 4.8)
+- [x] 6.4 Ustawienia smoke przywrócone (`Generator` = `Sample`, lease, timeout), klucz smoke usunięty, w repozytorium brak zmian po smoke
