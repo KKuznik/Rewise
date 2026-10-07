@@ -1,9 +1,9 @@
 ---
 change_id: testing-generation-failure-paths
 title: Test rollout phase 4 — generation failure paths never lose or strand an article
-status: implementing
+status: implemented
 created: 2026-10-05
-updated: 2026-10-05
+updated: 2026-10-07
 archived_at: null
 ---
 

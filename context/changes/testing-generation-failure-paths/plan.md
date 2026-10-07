@@ -488,7 +488,7 @@ Nie dotyczy: brak zmian schematu i migracji.
 
 #### Manual
 
-- [x] 6.1 Klucz zapisany na `/settings`, potem unieważniony u OpenAI: artykuł kończy w `Failed` (`ApiKeyRejected`) bez ponawiania i bez utraty treści, komunikat z linkiem do Settings, log bez treści artykułu, klucza i `error.message` (S-02 3.5)
-- [x] 6.2 Restart API w trakcie `Generating` (zatrzymanie w VS w czasie wywołania), a po upływie lease artykuł kończy w `Ready` (S-02 3.6)
-- [x] 6.3 Artykuł w `Failed` (`ApiKeyRejected`): po zapisaniu ważnego klucza „Try again” kończy w `Ready` (S-02 4.8)
-- [x] 6.4 Ustawienia smoke przywrócone (`Generator` = `Sample`, lease, timeout), klucz smoke usunięty, w repozytorium brak zmian po smoke
+- [x] 6.1 Klucz zapisany na `/settings`, potem unieważniony u OpenAI: artykuł kończy w `Failed` (`ApiKeyRejected`) bez ponawiania i bez utraty treści, komunikat z linkiem do Settings, log bez treści artykułu, klucza i `error.message` (S-02 3.5) — 4a7a628
+- [x] 6.2 Restart API w trakcie `Generating` (zatrzymanie w VS w czasie wywołania), a po upływie lease artykuł kończy w `Ready` (S-02 3.6) — 4a7a628
+- [x] 6.3 Artykuł w `Failed` (`ApiKeyRejected`): po zapisaniu ważnego klucza „Try again” kończy w `Ready` (S-02 4.8) — 4a7a628
+- [x] 6.4 Ustawienia smoke przywrócone (`Generator` = `Sample`, lease, timeout), klucz smoke usunięty, w repozytorium brak zmian po smoke — 4a7a628
