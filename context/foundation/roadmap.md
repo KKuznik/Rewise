@@ -49,7 +49,7 @@ Wartościowe artykuły trafiają do zakładek i tam zostają; po kilku tygodniac
 | S-05 | cross-library-session             | użytkownik jednym przyciskiem uruchamia sesję z całej biblioteki i widzi licznik wyników | S-03       | FR-009, FR-010              | done |
 | S-06 | adaptive-question-selection       | użytkownik w kolejnej sesji dostaje pytania dobrane według swojej historii odpowiedzi | S-05          | FR-011                      | done |
 | S-07 | exclude-article-from-draw         | użytkownik wyłącza artykuł z losowania, zachowując historię odpowiedzi               | S-04, S-05    | FR-006                      | done |
-| S-08 | account-model-api-key             | użytkownik zapisuje w ustawieniach własny klucz OpenAI, którym generowane są pytania z jego artykułów | S-02 | FR-012, FR-001, FR-007, FR-003 | in-progress |
+| S-08 | account-model-api-key             | użytkownik zapisuje w ustawieniach własny klucz OpenAI, którym generowane są pytania z jego artykułów | S-02 | FR-012, FR-001, FR-007, FR-003 | done |
 
 ## Streams
 
@@ -241,7 +241,7 @@ Fundamenty poniżej zakładają ten stan i NIE stawiają tych warstw od nowa.
 - **Unknowns:**
   - Szyfrowanie samego pierścienia Data Protection (certyfikat, Key Vault) — dziś pierścień leży w `data_protection_keys` niezaszyfrowany, więc pełny zrzut bazy zawiera szyfrogram i pierścień; świadomie przyjęte, do rewizji w F-01. — Owner: autor. Block: no.
 - **Risk:** Zamyka wektor kosztowy otwartej rejestracji (FR-001): aplikacja nie ma globalnego klucza ani rezerwy na klucz autora, więc żadne konto nie wydaje jego pieniędzy. Klucz to sekret użytkownika przechowywany przez aplikację — szyfrogram Data Protection pod barierą kont (`account_api_keys`, `IAccountOwned`), nigdy w odpowiedzi API ani w logu; pierścień w Postgresie sprawia przy okazji, że tokeny bearer przeżywają restart i redeploy. Utrata wierszy `data_protection_keys` (albo cofnięcie migracji `AddAccountApiKeys`) wylogowuje wszystkich i unieważnia wszystkie zapisane klucze.
-- **Status:** in-progress
+- **Status:** done
 
 ## Backlog Handoff
 
@@ -300,3 +300,4 @@ Fundamenty poniżej zakładają ten stan i NIE stawiają tych warstw od nowa.
 - **S-06: użytkownik w kolejnej sesji dostaje częściej pytania, na które odpowiadał błędnie i które dawno nie padły, uzupełnione losową próbką pytań opanowanych.** — Archived 2026-09-30 → `context/archive/2026-09-30-adaptive-question-selection/`. Lesson: —.
 - **S-07: użytkownik wyłącza artykuł z losowania pytań (i może go przywrócić), a historia odpowiedzi do tego artykułu zostaje zachowana.** — Archived 2026-10-01 → `context/archive/2026-09-30-exclude-article-from-draw/`. Lesson: —.
 - **S-02: użytkownik wkleja treść artykułu, widzi postęp generowania (także po powrocie do ekranu) i dostaje zestaw pytań jednokrotnego wyboru opartych na tym tekście; nieudane generowanie zostawia zapisany artykuł.** — Archived 2026-10-07 → `context/archive/2026-09-29-article-paste-question-generation/`. Lesson: —.
+- **S-08: użytkownik zapisuje w ustawieniach własny klucz OpenAI (sprawdzany u dostawcy przed zapisem, widoczny tylko jako maska `sk-…abcd`), zastępuje go albo usuwa; pytania z jego artykułów są generowane wyłącznie tym kluczem, a bez klucza dodanie artykułu i „Try again” są wstrzymane z komunikatem prowadzącym do ustawień.** — Archived 2026-10-07 → `context/archive/2026-10-06-account-model-api-key/`. Lesson: —.
