@@ -568,8 +568,8 @@ Jedno dodatkowe zapytanie i jedno `Unprotect` na zadanie generowania, a `ChatCli
 
 #### Manual
 
-- [ ] 1.5 W pgAdminie `account_api_keys.protected_key` zawiera szyfrogram, a `data_protection_keys` ma wpis pierścienia po pierwszym starcie API
-- [ ] 1.6 Restart API z VS nie wylogowuje zalogowanego użytkownika (token bearer zachowuje ważność)
+- [x] 1.5 W pgAdminie `account_api_keys.protected_key` zawiera szyfrogram, a `data_protection_keys` ma wpis pierścienia po pierwszym starcie API
+- [x] 1.6 Restart API z VS nie wylogowuje zalogowanego użytkownika (token bearer zachowuje ważność)
 
 ### Phase 2: API ustawień klucza
 
@@ -580,8 +580,8 @@ Jedno dodatkowe zapytanie i jedno `Unprotect` na zadanie generowania, a `ChatCli
 
 #### Manual
 
-- [ ] 2.3 Przez Swagger (profil `http`): `PUT` z prawdziwym kluczem daje 204, `GET` pokazuje `last4`, `PUT` z `sk-invalid-…` daje 400 z komunikatem przy `apiKey`, `DELETE` daje 204
-- [ ] 2.4 Drugie konto w `GET` widzi `configured: false`
+- [x] 2.3 Przez Swagger (profil `http`): `PUT` z prawdziwym kluczem daje 204, `GET` pokazuje `last4`, `PUT` z `sk-invalid-…` daje 400 z komunikatem przy `apiKey`, `DELETE` daje 204
+- [x] 2.4 Drugie konto w `GET` widzi `configured: false`
 
 ### Phase 3: Generowanie kluczem konta
 
@@ -593,8 +593,8 @@ Jedno dodatkowe zapytanie i jedno `Unprotect` na zadanie generowania, a `ChatCli
 
 #### Manual
 
-- [ ] 3.4 `docker compose --profile full up -d --build` startuje API bez klucza w `.env`
-- [ ] 3.5 Z `Generation:Generator=OpenAI` w Development: konto bez klucza dostaje 409 `api-key-required` przy dodaniu, a po zapisaniu prawdziwego klucza artykuł kończy w `Ready`
+- [x] 3.4 `docker compose --profile full up -d --build` startuje API bez klucza w `.env`
+- [x] 3.5 Z `Generation:Generator=OpenAI` w Development: konto bez klucza dostaje 409 `api-key-required` przy dodaniu, a po zapisaniu prawdziwego klucza artykuł kończy w `Ready`
 
 ### Phase 4: Frontend
 
@@ -607,17 +607,17 @@ Jedno dodatkowe zapytanie i jedno `Unprotect` na zadanie generowania, a `ChatCli
 
 #### Manual
 
-- [ ] 4.5 W przeglądarce: „Settings” w nagłówku, zapis prawdziwego klucza pokazuje maskę, fałszywy klucz daje komunikat przy polu, usunięcie wraca do „Not set”
-- [ ] 4.6 Bez klucza: formularz dodania pokazuje podpowiedź, wysłanie daje komunikat z linkiem, wklejony tekst zostaje w polu
-- [ ] 4.7 Z kluczem: pełny przepływ biblioteka → Add article → `Ready` → pytania działa jak przed zmianą
-- [ ] 4.8 Oba motywy i szerokość telefonu: ekran ustawień czytelny, bez przewijania w poziomie
+- [x] 4.5 W przeglądarce: „Settings” w nagłówku, zapis prawdziwego klucza pokazuje maskę, fałszywy klucz daje komunikat przy polu, usunięcie wraca do „Not set”
+- [x] 4.6 Bez klucza: formularz dodania pokazuje podpowiedź, wysłanie daje komunikat z linkiem, wklejony tekst zostaje w polu
+- [x] 4.7 Z kluczem: pełny przepływ biblioteka → Add article → `Ready` → pytania działa jak przed zmianą
+- [x] 4.8 Oba motywy i szerokość telefonu: ekran ustawień czytelny, bez przewijania w poziomie
 
 ### Phase 5: Dokumenty
 
 #### Automated
 
-- [x] 5.1 W dokumentach fundamentowych i CLAUDE.md nie ma instrukcji ustawiania `OpenAI:ApiKey` przez `dotnet user-secrets` (poza `context/archive/` i historycznymi wpisami oznaczonymi jako nieaktualne)
+- [x] 5.1 W dokumentach fundamentowych i CLAUDE.md nie ma instrukcji ustawiania `OpenAI:ApiKey` przez `dotnet user-secrets` (poza `context/archive/` i historycznymi wpisami oznaczonymi jako nieaktualne) — 1b3554c
 
 #### Manual
 
-- [ ] 5.2 CLAUDE.md, PRD (FR-012), roadmapa (S-08) i `deploy-plan.md` czytają się spójnie z zaimplementowanym zachowaniem
+- [x] 5.2 CLAUDE.md, PRD (FR-012), roadmapa (S-08) i `deploy-plan.md` czytają się spójnie z zaimplementowanym zachowaniem
