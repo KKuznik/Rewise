@@ -5,6 +5,7 @@
 // not import vitest, because the app build type-checks it too.
 
 import {
+  API_KEY_REQUIRED_CODE,
   ArticleDetail,
   ArticleStatus,
   ArticleSummary,
@@ -12,7 +13,12 @@ import {
   GenerationError,
   PostAddTestSummary,
 } from '../app/articles/articles';
+import { ApiKeyStatus } from '../app/settings/api-key';
 import { OpenSession, SessionShortage } from '../app/tests/tests';
+import apiKeyStatusEmptyJson from './contract/api-key-status-empty.json';
+import apiKeyStatusSetJson from './contract/api-key-status-set.json';
+import articleApiKeyRequiredJson from './contract/article-api-key-required.json';
+import articleDetailsFailedApiKeyJson from './contract/article-details-failed-api-key.json';
 import articleDetailsFailedJson from './contract/article-details-failed.json';
 import articleDetailsReadyJson from './contract/article-details-ready.json';
 import articlesListJson from './contract/articles-list.json';
@@ -107,7 +113,13 @@ function named(label: string, run: () => void): void {
 }
 
 const ARTICLE_STATUSES: Record<ArticleStatus, true> = { Queued: true, Generating: true, Ready: true, Failed: true };
-const GENERATION_ERRORS: Record<GenerationError, true> = { Transient: true, InvalidOutput: true, Permanent: true };
+const GENERATION_ERRORS: Record<GenerationError, true> = {
+  Transient: true,
+  InvalidOutput: true,
+  Permanent: true,
+  ApiKeyMissing: true,
+  ApiKeyRejected: true,
+};
 
 const completedTestShape: Shape<CompletedTestSummary> = {
   id: isString,
@@ -177,6 +189,22 @@ const openSessionShape: Shape<OpenSession> = {
   id: isString,
 };
 
+const apiKeyStatusShape: Shape<ApiKeyStatus> = {
+  configured: isBoolean,
+  required: isBoolean,
+  last4: nullable(isString),
+  updatedAt: nullable(isString),
+};
+
+/** The 409 of POST /api/articles and /retry without a key: recognised by its `code`, so the value is checked too. */
+const apiKeyRequiredShape: Shape<ProblemDetails & { code: string }> = {
+  type: isString,
+  title: isString,
+  status: isNumber,
+  detail: isString,
+  code: (value) => value === API_KEY_REQUIRED_CODE,
+};
+
 export function parseArticleSummaries(value: unknown, label: string): ArticleSummary[] {
   if (!Array.isArray(value)) {
     throw new Error(`${label}: expected an array`);
@@ -196,6 +224,17 @@ export function parseArticleDetail(value: unknown, label: string): ArticleDetail
 /** Checks the 409 body and returns it whole: the ProblemDetails fields stay for a spec to flush. */
 export function parseSessionShortage(value: unknown, label: string): Record<string, unknown> {
   named(label, () => checkShape(value, sessionShortageShape, PROBLEM_OPTIONAL));
+  return value as Record<string, unknown>;
+}
+
+export function parseApiKeyStatus(value: unknown, label: string): ApiKeyStatus {
+  named(label, () => checkShape(value, apiKeyStatusShape));
+  return value as ApiKeyStatus;
+}
+
+/** Checks the 409 body and returns it whole, for a spec to flush. */
+export function parseApiKeyRequired(value: unknown, label: string): Record<string, unknown> {
+  named(label, () => checkShape(value, apiKeyRequiredShape, PROBLEM_OPTIONAL));
   return value as Record<string, unknown>;
 }
 
@@ -229,4 +268,24 @@ export function sessionShortage(): Record<string, unknown> {
 /** GET /api/sessions/open while a session is open. */
 export function sessionOpen(): OpenSession {
   return parseOpenSession(structuredClone(sessionOpenJson), 'session-open.json');
+}
+
+/** GET /api/settings/api-key with a saved key. */
+export function apiKeyStatusSet(): ApiKeyStatus {
+  return parseApiKeyStatus(structuredClone(apiKeyStatusSetJson), 'api-key-status-set.json');
+}
+
+/** GET /api/settings/api-key without a key, while the generator needs one. */
+export function apiKeyStatusEmpty(): ApiKeyStatus {
+  return parseApiKeyStatus(structuredClone(apiKeyStatusEmptyJson), 'api-key-status-empty.json');
+}
+
+/** The raw 409 body of POST /api/articles (and /retry) without an API key, checked, for HttpTestingController.flush. */
+export function articleApiKeyRequired(): Record<string, unknown> {
+  return parseApiKeyRequired(structuredClone(articleApiKeyRequiredJson), 'article-api-key-required.json');
+}
+
+/** GET /api/articles/{id} of an article whose generation failed because OpenAI rejected the account's key. */
+export function articleDetailsFailedApiKey(): ArticleDetail {
+  return parseArticleDetail(structuredClone(articleDetailsFailedApiKeyJson), 'article-details-failed-api-key.json');
 }

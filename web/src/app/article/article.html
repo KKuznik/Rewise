@@ -26,13 +26,23 @@
       </p>
 
       @if (current.status === 'Failed') {
-        <p class="form-error" role="alert">{{ failureMessage() }} Your article is saved.</p>
+        <p class="form-error" role="alert">
+          {{ failureMessage() }} Your article is saved.
+          @if (failureNeedsKey()) {
+            Set your key in <a routerLink="/settings">Settings</a>, then try again.
+          }
+        </p>
         @if (retryError(); as message) {
           <p class="form-error" role="alert">{{ message }}</p>
         }
         <button type="button" (click)="retry()" [disabled]="retrying()">
           {{ retrying() ? 'Starting…' : 'Try again' }}
         </button>
+        @if (retryNeedsKey()) {
+          <p class="form-error api-key-required" role="alert">
+            Add your OpenAI API key in <a routerLink="/settings">Settings</a> to generate questions.
+          </p>
+        }
       }
 
       @if (current.status === 'Ready') {

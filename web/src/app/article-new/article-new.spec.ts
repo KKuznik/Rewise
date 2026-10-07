@@ -3,10 +3,13 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 
+import { ApiKeyStatus } from '../settings/api-key';
 import { ARTICLE_LIMITS } from '../articles/articles';
+import { apiKeyStatusEmpty, apiKeyStatusSet, articleApiKeyRequired } from '../../testing/contract';
 import { ArticleNew } from './article-new';
 
 const ID = '11111111-1111-1111-1111-111111111111';
+const KEY_STATUS_URL = '/api/settings/api-key';
 
 describe('ArticleNew', () => {
   let fixture: ComponentFixture<ArticleNew>;
@@ -22,6 +25,16 @@ describe('ArticleNew', () => {
     navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     fixture = TestBed.createComponent(ArticleNew);
     await fixture.whenStable();
+  });
+
+  /** The form asks for the key status when it opens; most cases run with a saved key. */
+  async function keyStatus(status: ApiKeyStatus): Promise<void> {
+    httpTesting.expectOne(KEY_STATUS_URL).flush(status);
+    await fixture.whenStable();
+  }
+
+  beforeEach(async () => {
+    await keyStatus(apiKeyStatusSet());
   });
 
   afterEach(() => {
@@ -134,5 +147,85 @@ describe('ArticleNew', () => {
     await fixture.whenStable();
 
     expect(el().querySelector('[role="alert"]')?.textContent?.trim()).toBe('Could not add the article. Try again.');
+  });
+
+  it('keeps the pasted text and links to Settings on 409 api-key-required', async () => {
+    await fill('My title', validContent);
+    await submit();
+
+    httpTesting.expectOne('/api/articles').flush(articleApiKeyRequired(), { status: 409, statusText: 'Conflict' });
+    await fixture.whenStable();
+
+    const alert = el().querySelector('[role="alert"]');
+    expect(alert?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'Add your OpenAI API key in Settings to generate questions.',
+    );
+    expect(alert?.querySelector('a')?.getAttribute('href')).toBe('/settings');
+    expect(el().querySelector<HTMLInputElement>('input')?.value).toBe('My title');
+    expect(el().querySelector<HTMLTextAreaElement>('textarea')?.value).toBe(validContent);
+    expect(button()?.disabled).toBe(false);
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('shows a generic error for a 409 without the api-key-required code', async () => {
+    await fill('', validContent);
+    await submit();
+
+    httpTesting.expectOne('/api/articles').flush({ title: 'Conflict' }, { status: 409, statusText: 'Conflict' });
+    await fixture.whenStable();
+
+    expect(el().querySelector('[role="alert"]')?.textContent?.trim()).toBe('Could not add the article. Try again.');
+    expect(el().querySelector('.api-key-required')).toBeNull();
+  });
+
+  it('shows no key hint while a key is saved', () => {
+    expect(el().querySelector('.api-key-hint')).toBeNull();
+  });
+});
+
+describe('ArticleNew without an API key', () => {
+  let fixture: ComponentFixture<ArticleNew>;
+  let httpTesting: HttpTestingController;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [ArticleNew],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+    }).compileComponents();
+    httpTesting = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(ArticleNew);
+    await fixture.whenStable();
+  });
+
+  afterEach(() => {
+    httpTesting.verify();
+  });
+
+  const el = () => fixture.nativeElement as HTMLElement;
+
+  it('shows the hint with a link to Settings above a usable form', async () => {
+    httpTesting.expectOne(KEY_STATUS_URL).flush(apiKeyStatusEmpty());
+    await fixture.whenStable();
+
+    const hint = el().querySelector('.api-key-hint');
+    expect(hint?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'Add your OpenAI API key in Settings to generate questions.',
+    );
+    expect(hint?.querySelector('a')?.getAttribute('href')).toBe('/settings');
+    expect(el().querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(false);
+  });
+
+  it('shows no hint when the generator needs no key', async () => {
+    httpTesting.expectOne(KEY_STATUS_URL).flush({ ...apiKeyStatusEmpty(), required: false });
+    await fixture.whenStable();
+
+    expect(el().querySelector('.api-key-hint')).toBeNull();
+  });
+
+  it('shows no hint when the status cannot be read', async () => {
+    httpTesting.expectOne(KEY_STATUS_URL).flush(null, { status: 500, statusText: 'Server Error' });
+    await fixture.whenStable();
+
+    expect(el().querySelector('.api-key-hint')).toBeNull();
   });
 });

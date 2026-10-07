@@ -1,0 +1,72 @@
+<section class="settings">
+  <h2>Settings</h2>
+  <section class="card api-key-card" aria-labelledby="api-key-heading">
+    <h3 id="api-key-heading">OpenAI API key</h3>
+
+    @if (status(); as current) {
+      <p class="key-status" role="status">
+        @if (current.configured) {
+          <span class="key-mask">sk-…{{ current.last4 }} · saved {{ current.updatedAt | date }}</span>
+        } @else {
+          <span class="badge" [class.badge-warning]="current.required" [class.badge-muted]="!current.required">Not set</span>
+        }
+      </p>
+    } @else if (!loadFailed()) {
+      <p class="key-status" role="status">Loading…</p>
+    } @else {
+      <p class="form-error" role="alert">Could not load the key status. Reload the page to try again.</p>
+    }
+
+    <form class="form" [formGroup]="form" (ngSubmit)="save()" novalidate>
+      <label>
+        {{ status()?.configured ? 'New API key' : 'API key' }}
+        <input
+          type="password"
+          formControlName="apiKey"
+          autocomplete="off"
+          spellcheck="false"
+          aria-describedby="api-key-hint"
+        />
+      </label>
+      <p class="hint" id="api-key-hint">
+        Used only to generate questions for this account. Once saved, the key is never shown again.
+      </p>
+      @if (fieldError(); as message) {
+        <p class="field-error">{{ message }}</p>
+      }
+      @if (saveError(); as message) {
+        <p class="form-error" role="alert">{{ message }}</p>
+      }
+      @if (saved()) {
+        <p class="hint saved" role="status">Key saved.</p>
+      }
+      <button type="submit" class="save-key btn-primary" [disabled]="saving()">
+        {{ saving() ? 'Checking…' : 'Save key' }}
+      </button>
+    </form>
+
+    @if (status()?.configured) {
+      <div class="remove">
+        <button type="button" class="remove-key" (click)="remove()" [disabled]="removing()">
+          @if (removing()) {
+            Removing…
+          } @else if (confirmingRemove()) {
+            Click again to remove
+          } @else {
+            Remove key
+          }
+        </button>
+        @if (confirmingRemove() && !removing()) {
+          <button type="button" class="cancel-remove btn-ghost" (click)="cancelRemove()">Cancel</button>
+        }
+      </div>
+      @if (confirmingRemove()) {
+        <p class="hint">New articles cannot be generated without a key.</p>
+      }
+      @if (removeError(); as message) {
+        <p class="form-error" role="alert">{{ message }}</p>
+      }
+    }
+  </section>
+  <p><a routerLink="/">Back to your library</a></p>
+</section>

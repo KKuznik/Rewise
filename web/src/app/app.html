@@ -16,6 +16,7 @@
     </p>
     <app-theme-toggle />
     @if (auth.isLoggedIn()) {
+      <a class="btn btn-ghost" routerLink="/settings">Settings</a>
       <button type="button" class="logout btn-ghost" (click)="logout()" [disabled]="loggingOut()">Log out</button>
     }
   </div>

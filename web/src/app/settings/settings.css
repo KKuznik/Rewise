@@ -1,0 +1,36 @@
+.settings h2 {
+  margin-top: 0;
+}
+
+.api-key-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.api-key-card h3 {
+  margin: 0;
+}
+
+.key-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+/* A long date or mask wraps instead of widening the page at phone width. */
+.key-mask {
+  overflow-wrap: anywhere;
+}
+
+.api-key-card input {
+  min-width: 0;
+}
+
+.remove {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

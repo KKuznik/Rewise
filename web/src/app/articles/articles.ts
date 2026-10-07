@@ -7,7 +7,22 @@ import { API_TIMEOUT_MS } from '../auth/auth';
 export type ArticleStatus = 'Queued' | 'Generating' | 'Ready' | 'Failed';
 
 /** Why a generation failed, as a category: the API never sends the raw error. */
-export type GenerationError = 'Transient' | 'InvalidOutput' | 'Permanent';
+export type GenerationError = 'Transient' | 'InvalidOutput' | 'Permanent' | 'ApiKeyMissing' | 'ApiKeyRejected';
+
+/** The ProblemDetails `code` of the 409 from POST /api/articles and /retry when the account has no API key. */
+export const API_KEY_REQUIRED_CODE = 'api-key-required';
+
+/**
+ * A 409 of add or retry because the account has no OpenAI API key. Recognised only by the `code`
+ * extension: retry has other 409s (not Failed, a concurrent change) that mean something else.
+ */
+export function isApiKeyRequired(error: unknown): boolean {
+  if (!(error instanceof HttpErrorResponse) || error.status !== 409) {
+    return false;
+  }
+  const body: unknown = error.error;
+  return typeof body === 'object' && body !== null && (body as Record<string, unknown>)['code'] === API_KEY_REQUIRED_CODE;
+}
 
 /** A completed test of the article (post-add or not) and its score. */
 export interface CompletedTestSummary {

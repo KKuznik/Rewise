@@ -1,8 +1,14 @@
 import { ArticleSummary } from '../app/articles/articles';
 import {
+  apiKeyStatusEmpty,
+  apiKeyStatusSet,
+  articleApiKeyRequired,
   articleDetailsFailed,
+  articleDetailsFailedApiKey,
   articleDetailsReady,
   articlesList,
+  parseApiKeyRequired,
+  parseApiKeyStatus,
   parseArticleSummaries,
   parseSessionShortage,
   sessionOpen,
@@ -28,6 +34,27 @@ describe('contract fixtures', () => {
 
   it('session-open.json matches OpenSession', () => {
     expect(sessionOpen().id).toBe('00000000-0000-0000-0000-0000000000e3');
+  });
+
+  it('api-key-status-set.json matches ApiKeyStatus', () => {
+    expect(apiKeyStatusSet()).toEqual({
+      configured: true,
+      required: true,
+      last4: 'abcd',
+      updatedAt: '2026-10-03T08:00:00+00:00',
+    });
+  });
+
+  it('api-key-status-empty.json matches ApiKeyStatus', () => {
+    expect(apiKeyStatusEmpty()).toEqual({ configured: false, required: true, last4: null, updatedAt: null });
+  });
+
+  it('article-api-key-required.json matches the 409 body of POST /api/articles', () => {
+    expect(articleApiKeyRequired()['code']).toBe('api-key-required');
+  });
+
+  it('article-details-failed-api-key.json matches ArticleDetail', () => {
+    expect(articleDetailsFailedApiKey().error).toBe('ApiKeyRejected');
   });
 
   it('returns a fresh copy each time', () => {
@@ -85,6 +112,21 @@ describe('contract guard', () => {
 
     expect(() => parseSessionShortage(body, 'session-shortage.json')).toThrow(
       'session-shortage.json.excludedArticles: missing',
+    );
+  });
+
+  it('rejects a key status without last4', () => {
+    const body: Record<string, unknown> = { ...apiKeyStatusSet() };
+    delete body['last4'];
+
+    expect(() => parseApiKeyStatus(body, 'api-key-status-set.json')).toThrow('api-key-status-set.json.last4: missing');
+  });
+
+  it('rejects a 409 whose code is not api-key-required', () => {
+    const body = { ...articleApiKeyRequired(), code: 'something-else' };
+
+    expect(() => parseApiKeyRequired(body, 'article-api-key-required.json')).toThrow(
+      'article-api-key-required.json.code',
     );
   });
 

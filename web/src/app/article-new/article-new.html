@@ -1,5 +1,10 @@
 <section class="article-new">
   <h2>Add article</h2>
+  @if (keyMissing()) {
+    <p class="hint api-key-hint">
+      Add your OpenAI API key in <a routerLink="/settings">Settings</a> to generate questions.
+    </p>
+  }
   <form class="form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
     <label>
       Title (optional)
@@ -27,6 +32,11 @@
       <p class="field-error">{{ message }}</p>
     }
 
+    @if (keyRequired()) {
+      <p class="form-error api-key-required" role="alert">
+        Add your OpenAI API key in <a routerLink="/settings">Settings</a> to generate questions.
+      </p>
+    }
     @if (error(); as message) {
       <p class="form-error" role="alert">{{ message }}</p>
     }

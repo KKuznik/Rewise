@@ -29,6 +29,11 @@ export const routes: Routes = [
     loadComponent: () => import('./test/test').then((m) => m.Test),
   },
   {
+    path: 'settings',
+    canActivate: [authGuard],
+    loadComponent: () => import('./settings/settings').then((m) => m.Settings),
+  },
+  {
     path: '',
     pathMatch: 'full',
     canActivate: [authGuard],

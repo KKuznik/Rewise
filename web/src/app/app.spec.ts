@@ -86,6 +86,7 @@ describe('App', () => {
     await fixture.whenStable();
 
     expect(logoutButton(fixture.nativeElement)).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelector('a[href="/settings"]')).toBeNull();
   });
 
   it('shows "Log out" with a stored session', async () => {
@@ -96,6 +97,8 @@ describe('App', () => {
     await fixture.whenStable();
 
     expect(logoutButton(fixture.nativeElement)?.textContent?.trim()).toBe('Log out');
+    const settings = (fixture.nativeElement as HTMLElement).querySelector('a[href="/settings"]');
+    expect(settings?.textContent?.trim()).toBe('Settings');
   });
 
   it('logs out and goes to /login', async () => {

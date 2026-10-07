@@ -9,3 +9,7 @@
 .article-new textarea {
   resize: vertical;
 }
+
+.api-key-hint {
+  margin-bottom: var(--space-3);
+}

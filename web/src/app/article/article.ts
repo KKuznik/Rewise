@@ -5,14 +5,19 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subscription } from 'rxjs';
 
-import { ArticleDetail, Articles, GenerationError, exclusionFailure } from '../articles/articles';
+import { ArticleDetail, Articles, GenerationError, exclusionFailure, isApiKeyRequired } from '../articles/articles';
 import { Tests, startTestFailure } from '../tests/tests';
 
 const FAILURE_MESSAGES: Record<GenerationError, string> = {
   Transient: 'The question generator could not be reached.',
   InvalidOutput: 'The generated questions did not pass the checks.',
   Permanent: 'Questions could not be generated for this article.',
+  ApiKeyMissing: 'No OpenAI API key is set for your account.',
+  ApiKeyRejected: 'OpenAI rejected your API key or it has no credit left.',
 };
+
+/** Failures the account fixes in Settings, not by trying again as is. */
+const KEY_ERRORS: ReadonlySet<GenerationError> = new Set<GenerationError>(['ApiKeyMissing', 'ApiKeyRejected']);
 
 /** "42 s" or "3 min 5 s". */
 export function formatElapsed(seconds: number): string {
@@ -41,6 +46,8 @@ export class Article implements OnInit {
   protected readonly loadFailed = signal(false);
   protected readonly retrying = signal(false);
   protected readonly retryError = signal<string | null>(null);
+  /** The retry got 409 api-key-required: the account has no OpenAI API key. */
+  protected readonly retryNeedsKey = signal(false);
   protected readonly starting = signal(false);
   protected readonly startError = signal<string | null>(null);
   protected readonly togglingExclusion = signal(false);
@@ -58,6 +65,12 @@ export class Article implements OnInit {
     return error ? FAILURE_MESSAGES[error] : 'Questions could not be generated.';
   });
 
+  /** The failure points at the account's API key, so the message links to Settings. */
+  protected readonly failureNeedsKey = computed(() => {
+    const error = this.article()?.error;
+    return error ? KEY_ERRORS.has(error) : false;
+  });
+
   constructor() {
     // Polling ends with the component.
     this.destroyRef.onDestroy(() => this.watching?.unsubscribe());
@@ -70,6 +83,7 @@ export class Article implements OnInit {
   retry(): void {
     this.retrying.set(true);
     this.retryError.set(null);
+    this.retryNeedsKey.set(false);
     this.articles.retry(this.id).subscribe({
       next: () => {
         this.retrying.set(false);
@@ -77,7 +91,9 @@ export class Article implements OnInit {
       },
       error: (error: unknown) => {
         this.retrying.set(false);
-        if (error instanceof HttpErrorResponse && error.status === 409) {
+        if (isApiKeyRequired(error)) {
+          this.retryNeedsKey.set(true);
+        } else if (error instanceof HttpErrorResponse && error.status === 409) {
           // Already queued again (another tab): just follow it.
           this.watch();
         } else if (error instanceof HttpErrorResponse && error.status === 429) {

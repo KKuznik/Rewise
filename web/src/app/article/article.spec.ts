@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 
 import { ArticleDetail, ArticleStatus } from '../articles/articles';
+import { articleApiKeyRequired } from '../../testing/contract';
 import { Article, formatElapsed } from './article';
 
 const ID = '11111111-1111-1111-1111-111111111111';
@@ -320,6 +321,37 @@ describe('Article', () => {
     await answer(readyArticle);
     expect(status()).toBe('Ready');
     expect(el().querySelector('.question-count')?.textContent?.trim()).toBe('5 questions');
+  });
+
+  it('shows the missing key under "Try again" when a retry gets 409 api-key-required', async () => {
+    await answer(articleDetail('Failed', { error: 'ApiKeyMissing' }));
+
+    expect(el().querySelector('[role="alert"]')?.textContent).toContain('No OpenAI API key is set for your account.');
+
+    el().querySelector<HTMLButtonElement>('button')?.click();
+    httpTesting.expectOne(`${URL}/retry`).flush(articleApiKeyRequired(), { status: 409, statusText: 'Conflict' });
+    await fixture.whenStable();
+
+    const message = el().querySelector('.api-key-required');
+    expect(message?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'Add your OpenAI API key in Settings to generate questions.',
+    );
+    expect(message?.querySelector('a')?.getAttribute('href')).toBe('/settings');
+    expect(message?.previousElementSibling?.tagName).toBe('BUTTON');
+    httpTesting.expectNone(URL);
+    expect(el().querySelector<HTMLButtonElement>('button')?.disabled).toBe(false);
+  });
+
+  it('follows the article again when a retry gets a 409 without a code', async () => {
+    await answer(articleDetail('Failed', { error: 'Transient' }));
+
+    el().querySelector<HTMLButtonElement>('button')?.click();
+    httpTesting.expectOne(`${URL}/retry`).flush({ title: 'Conflict' }, { status: 409, statusText: 'Conflict' });
+    await fixture.whenStable();
+
+    await answer(readyArticle);
+    expect(status()).toBe('Ready');
+    expect(el().querySelector('.api-key-required')).toBeNull();
   });
 
   it('shows the daily limit message when a retry gets 429', async () => {

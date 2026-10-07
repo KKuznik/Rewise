@@ -587,9 +587,9 @@ Jedno dodatkowe zapytanie i jedno `Unprotect` na zadanie generowania, a `ChatCli
 
 #### Automated
 
-- [x] 3.1 Build bez ostrzeżeń: `dotnet build rewise.sln`
-- [x] 3.2 Testy przechodzą (w tym `ArticleEndpointsTests`, `GenerationProcessorTests`, `GenerationLoggingTests`, `OpenAiQuestionGeneratorTests`, `GenerationFailurePathTests`, `DailyLimitConcurrencyTests`): `dotnet test rewise.sln`
-- [x] 3.3 W kodzie aplikacji nie ma odwołań do `OpenAI:ApiKey` / `OpenAI__ApiKey` / `OPENAI_API_KEY` (poza `context/archive/`)
+- [x] 3.1 Build bez ostrzeżeń: `dotnet build rewise.sln` — 96dfa87
+- [x] 3.2 Testy przechodzą (w tym `ArticleEndpointsTests`, `GenerationProcessorTests`, `GenerationLoggingTests`, `OpenAiQuestionGeneratorTests`, `GenerationFailurePathTests`, `DailyLimitConcurrencyTests`): `dotnet test rewise.sln` — 96dfa87
+- [x] 3.3 W kodzie aplikacji nie ma odwołań do `OpenAI:ApiKey` / `OpenAI__ApiKey` / `OPENAI_API_KEY` (poza `context/archive/`) — 96dfa87
 
 #### Manual
 
@@ -600,10 +600,10 @@ Jedno dodatkowe zapytanie i jedno `Unprotect` na zadanie generowania, a `ChatCli
 
 #### Automated
 
-- [ ] 4.1 Testy frontendu przechodzą: `cd web && npm test -- --watch=false`
-- [ ] 4.2 Lint czysty: `cd web && npm run lint`
-- [ ] 4.3 Build frontendu: `cd web && npm run build`
-- [ ] 4.4 Fixtures zgodne z API: `dotnet test rewise.sln --filter ContractFixtureTests`
+- [x] 4.1 Testy frontendu przechodzą: `cd web && npm test -- --watch=false`
+- [x] 4.2 Lint czysty: `cd web && npm run lint`
+- [x] 4.3 Build frontendu: `cd web && npm run build`
+- [x] 4.4 Fixtures zgodne z API: `dotnet test rewise.sln --filter ContractFixtureTests`
 
 #### Manual
 

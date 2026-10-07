@@ -4,7 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 
 import { ArticleDetail } from '../articles/articles';
-import { articleDetailsFailed, articleDetailsReady } from '../../testing/contract';
+import { articleDetailsFailed, articleDetailsFailedApiKey, articleDetailsReady } from '../../testing/contract';
 import { Article } from './article';
 
 // The article screen rendered from the API's own responses (web/src/testing/contract/). The expected
@@ -70,5 +70,23 @@ describe('Article on the contract fixtures', () => {
     expect(text(el().querySelector('button'))).toBe('Try again');
     expect(el().querySelector('.question-count')).toBeNull();
     expect(el().querySelector('button.toggle-exclusion')).toBeNull();
+  });
+
+  it('renders article-details-failed-api-key.json with a link to Settings', async () => {
+    await render(articleDetailsFailedApiKey());
+
+    expect(text(el().querySelector('h2'))).toBe('Failed, API key rejected');
+    const alert = el().querySelector('[role="alert"]');
+    expect(text(alert)).toBe(
+      'OpenAI rejected your API key or it has no credit left. Your article is saved. Set your key in Settings, then try again.',
+    );
+    expect(alert?.querySelector('a')?.getAttribute('href')).toBe('/settings');
+    expect(text(el().querySelector('button'))).toBe('Try again');
+  });
+
+  it('renders article-details-failed.json without a link to Settings', async () => {
+    await render(articleDetailsFailed());
+
+    expect(el().querySelector('[role="alert"] a')).toBeNull();
   });
 });

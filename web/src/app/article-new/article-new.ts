@@ -1,10 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormControl, FormGroup, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 
-import { ARTICLE_LIMITS, Articles } from '../articles/articles';
+import { ARTICLE_LIMITS, Articles, isApiKeyRequired } from '../articles/articles';
+import { ApiKeys } from '../settings/api-key';
 
 interface FieldErrors {
   title?: string;
@@ -40,9 +41,11 @@ export function articleFieldErrors(error: HttpErrorResponse): FieldErrors {
   templateUrl: './article-new.html',
   styleUrl: './article-new.css',
 })
-export class ArticleNew {
+export class ArticleNew implements OnInit {
   private readonly articles = inject(Articles);
+  private readonly apiKeys = inject(ApiKeys);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
 
   protected readonly limits = ARTICLE_LIMITS;
 
@@ -66,6 +69,21 @@ export class ArticleNew {
   protected readonly pending = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly fieldErrors = signal<FieldErrors>({});
+  /** The account has no OpenAI API key while the generator needs one: a hint above the form, which stays usable. */
+  protected readonly keyMissing = signal(false);
+  /** The API refused the article for want of a key (409 api-key-required); the pasted text stays in the form. */
+  protected readonly keyRequired = signal(false);
+
+  ngOnInit(): void {
+    this.apiKeys
+      .status()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (status) => this.keyMissing.set(status.required && !status.configured),
+        // Only a hint: without it the 409 on submit still says what is missing.
+        error: () => this.keyMissing.set(false),
+      });
+  }
 
   submit(): void {
     if (this.form.invalid) {
@@ -76,6 +94,7 @@ export class ArticleNew {
     this.pending.set(true);
     this.error.set(null);
     this.fieldErrors.set({});
+    this.keyRequired.set(false);
     this.articles.add(title, content).subscribe({
       next: (id) => void this.router.navigateByUrl(`/articles/${id}`),
       error: (error: unknown) => {
@@ -86,6 +105,8 @@ export class ArticleNew {
           if (!fields.title && !fields.content) {
             this.error.set('The article was not accepted. Check the fields and try again.');
           }
+        } else if (isApiKeyRequired(error)) {
+          this.keyRequired.set(true);
         } else if (error instanceof HttpErrorResponse && error.status === 429) {
           this.error.set('You have reached the daily limit for generating questions. Try again later.');
         } else {
