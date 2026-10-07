@@ -10,6 +10,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 using rewise.Data;
 using rewise.Generation;
+using rewise.Settings;
 using Testcontainers.PostgreSql;
 using Xunit;
 
@@ -57,6 +58,10 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             services.RemoveAll<IQuestionGenerator>();
             services.AddSingleton<FakeQuestionGenerator>();
             services.AddSingleton<IQuestionGenerator>(sp => sp.GetRequiredService<FakeQuestionGenerator>());
+            // No test asks OpenAI about a key either: the settings endpoint gets the scriptable fake.
+            services.RemoveAll<IApiKeyVerifier>();
+            services.AddSingleton<FakeApiKeyVerifier>();
+            services.AddSingleton<IApiKeyVerifier>(sp => sp.GetRequiredService<FakeApiKeyVerifier>());
         });
     }
 

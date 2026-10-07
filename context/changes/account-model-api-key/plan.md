@@ -561,10 +561,10 @@ Jedno dodatkowe zapytanie i jedno `Unprotect` na zadanie generowania, a `ChatCli
 
 #### Automated
 
-- [x] 1.1 Build bez ostrzeżeń: `dotnet build rewise.sln`
-- [x] 1.2 Brak podatnych pakietów: `dotnet list package --vulnerable --include-transitive`
-- [x] 1.3 Migracja stosuje się lokalnie i model jest zgodny: `dotnet ef database update` oraz `dotnet ef migrations has-pending-model-changes`
-- [x] 1.4 Testy przechodzą (w tym `AccountApiKeyTests`, `MigrationTests`, `BarrierGuardTests`): `dotnet test rewise.sln`
+- [x] 1.1 Build bez ostrzeżeń: `dotnet build rewise.sln` — 8e484b7
+- [x] 1.2 Brak podatnych pakietów: `dotnet list package --vulnerable --include-transitive` — 8e484b7
+- [x] 1.3 Migracja stosuje się lokalnie i model jest zgodny: `dotnet ef database update` oraz `dotnet ef migrations has-pending-model-changes` — 8e484b7
+- [x] 1.4 Testy przechodzą (w tym `AccountApiKeyTests`, `MigrationTests`, `BarrierGuardTests`): `dotnet test rewise.sln` — 8e484b7
 
 #### Manual
 
@@ -575,8 +575,8 @@ Jedno dodatkowe zapytanie i jedno `Unprotect` na zadanie generowania, a `ChatCli
 
 #### Automated
 
-- [ ] 2.1 Build bez ostrzeżeń: `dotnet build rewise.sln`
-- [ ] 2.2 Testy przechodzą (w tym `SettingsEndpointsTests`, `OpenAiApiKeyVerifierTests`, `ApiRouteRegistryTests`, `ContractFixtureTests`): `dotnet test rewise.sln`
+- [x] 2.1 Build bez ostrzeżeń: `dotnet build rewise.sln`
+- [x] 2.2 Testy przechodzą (w tym `SettingsEndpointsTests`, `OpenAiApiKeyVerifierTests`, `ApiRouteRegistryTests`, `ContractFixtureTests`): `dotnet test rewise.sln`
 
 #### Manual
 

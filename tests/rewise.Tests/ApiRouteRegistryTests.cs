@@ -55,6 +55,9 @@ public sealed class ApiRouteRegistryTests(ApiFactory api) : IClassFixture<ApiFac
         Route("GET", "/api/sessions/open", RouteKind.CallerScoped),
         ForeignId("GET", "/api/tests/{id:guid}", ProbeResource.ArticleTest, ProbeResource.CrossLibrarySession),
         ForeignId("POST", "/api/tests/{id:guid}/answers", ProbeResource.ArticleTest, ProbeResource.CrossLibrarySession),
+        Route("GET", "/api/settings/api-key", RouteKind.CallerScoped),
+        Route("PUT", "/api/settings/api-key", RouteKind.CallerScoped),
+        Route("DELETE", "/api/settings/api-key", RouteKind.CallerScoped),
     ];
 
     public static TheoryData<string, string, ProbeResource> ForeignIdProbes

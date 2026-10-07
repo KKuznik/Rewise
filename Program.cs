@@ -1,3 +1,5 @@
+using System.Security.Claims;
+using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -85,6 +87,12 @@ builder.Services.AddOptions<GenerationOptions>()
     .BindConfiguration(GenerationOptions.SectionName)
     .ValidateDataAnnotations()
     .ValidateOnStart();
+// The model name is needed in every generator mode, Sample included: the settings endpoint checks an account's key
+// against it (IApiKeyVerifier). The OpenAI generator adds its own validation below.
+builder.Services.AddOptions<OpenAiOptions>()
+    .BindConfiguration(OpenAiOptions.SectionName)
+    .Validate(openAi => !string.IsNullOrWhiteSpace(openAi.Model), "'OpenAI:Model' is not set (appsettings.json, e.g. \"gpt-4o-mini\").")
+    .ValidateOnStart();
 var generator = builder.Configuration.GetValue(
     $"{GenerationOptions.SectionName}:{nameof(GenerationOptions.Generator)}", GenerationOptions.OpenAiGenerator);
 if (string.Equals(generator, GenerationOptions.SampleGenerator, StringComparison.OrdinalIgnoreCase))
@@ -100,7 +108,6 @@ if (string.Equals(generator, GenerationOptions.SampleGenerator, StringComparison
 else
 {
     builder.Services.AddOptions<OpenAiOptions>()
-        .BindConfiguration(OpenAiOptions.SectionName)
         .ValidateDataAnnotations()
         // A model call that outlives the lease would let the article be picked up again while it is still running.
         .Validate<IOptions<GenerationOptions>>(
@@ -124,6 +131,30 @@ builder.Services.AddDataProtection()
     .PersistKeysToDbContext<RewiseDbContext>();
 // The account's model key, encrypted at rest; read and written only through this service, under the account barrier.
 builder.Services.AddScoped<AccountApiKeys>();
+// Checks a key with OpenAI before it is saved; holds no key of its own, so one instance serves every request.
+builder.Services.AddSingleton<IApiKeyVerifier, OpenAiApiKeyVerifier>();
+
+// Only PUT /api/settings/api-key carries a policy: a few key checks per account per window (SettingsEndpoints).
+// In-memory, so per instance; partitioned by the account id from the bearer token, which UseAuthentication sets.
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy(SettingsEndpoints.ApiKeyWritePolicy, context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            // Authorization runs first, so an anonymous request never gets here; the empty key is only a fallback.
+            context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty,
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = SettingsEndpoints.ApiKeyWritesPerWindow,
+                Window = SettingsEndpoints.ApiKeyWriteWindow,
+                QueueLimit = 0,
+            }));
+    options.OnRejected = (context, _) => new ValueTask(TypedResults.Problem(
+            title: "Too many attempts",
+            detail: "Too many attempts to save an API key. Try again in an hour.",
+            statusCode: StatusCodes.Status429TooManyRequests)
+        .ExecuteAsync(context.HttpContext));
+});
 
 // The bearer scheme is the only scheme: the Angular boundary is HTTP plus a bearer token (CLAUDE.md).
 // Default lifetimes: access token 1 h, refresh token 14 days.
@@ -195,6 +226,9 @@ if (app.Environment.IsDevelopment())
 
 app.UseAuthentication();
 app.UseAuthorization();
+// After authentication (the policy partitions by the account claim) and authorization (an anonymous request is a 401
+// before it can use up anyone's attempts).
+app.UseRateLimiter();
 
 // The only top-level endpoint: unauthenticated, and what the platform probes hit.
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
@@ -206,6 +240,7 @@ api.MapAuthEndpoints();
 api.MapMeEndpoints();
 api.MapArticleEndpoints();
 api.MapTestSessionEndpoints();
+api.MapSettingsEndpoints();
 
 app.Run();
 

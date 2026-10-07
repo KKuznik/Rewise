@@ -25,6 +25,9 @@ public sealed class FakeQuestionGenerator : IQuestionGenerator
         }
     }
 
+    // Stands in for OpenAI, so it needs a key unless a test says otherwise.
+    public bool RequiresApiKey { get; set; } = true;
+
     public int CallsFor(string title) => _calls.TryGetValue(title, out var count) ? count : 0;
 
     public Task<IReadOnlyList<GeneratedQuestion>> GenerateAsync(string title, string content, CancellationToken ct)

@@ -6,7 +6,7 @@ using Xunit;
 
 namespace rewise.Tests;
 
-// The responses the library and article screens read, from the real API over a fixed state, pinned as the contract
+// The responses the library, article and settings screens read, from the real API over a fixed state, pinned as the contract
 // fixtures in web/src/testing/contract/ (ContractFixture). Fixed ids, titles and whole-second dates, so every run
 // produces the same bytes; the two accounts' ids are random but never appear in a response.
 // Account A holds the library matrix (a1…a9, listed newest first); account B holds the open session, because
@@ -69,6 +69,23 @@ public sealed class ContractFixtureTests(ApiFactory api) : IClassFixture<ApiFact
         await ContractFixture.AssertMatchesAsync("session-open.json", response, HttpStatusCode.OK);
     }
 
+    // The settings screen's status of a saved key; the key row is seeded directly, as GET never decrypts it.
+    [Fact]
+    public async Task Api_key_status_set()
+    {
+        var accounts = await SeedOnceAsync();
+        using var response = await accounts.A.Client.GetAsync("/api/settings/api-key");
+        await ContractFixture.AssertMatchesAsync("api-key-status-set.json", response, HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task Api_key_status_empty()
+    {
+        var accounts = await SeedOnceAsync();
+        using var response = await accounts.B.Client.GetAsync("/api/settings/api-key");
+        await ContractFixture.AssertMatchesAsync("api-key-status-empty.json", response, HttpStatusCode.OK);
+    }
+
     private Task<Accounts> SeedOnceAsync() => Seeded.GetValue(api, SeedAsync);
 
     private static async Task<Accounts> SeedAsync(ApiFactory api)
@@ -105,6 +122,13 @@ public sealed class ContractFixtureTests(ApiFactory api) : IClassFixture<ApiFact
             title: "Excluded, post-add test completed");
         await api.SeedTestSessionAsync(id, A9, isPostAdd: true, Day(9, minute: 5), Day(9, minute: 10),
             correct: 5, incorrect: 0, id: Fixed("b9"));
+
+        // A's key, written as its owner with a fixed date; B has none.
+        await using (var db = api.CreateContext(id))
+        {
+            db.AccountApiKeys.Add(new AccountApiKey { ProtectedKey = "not-a-real-ciphertext", Last4 = "abcd", UpdatedAt = Day(3) });
+            await db.SaveChangesAsync();
+        }
 
         var b = await api.CreateCallerAsync();
         await api.SeedArticleAsync(b.AccountId, GenerationStatus.Ready, Day(1), FiveQuestions, id: Fixed("e1"),

@@ -4,6 +4,9 @@ namespace rewise.Generation;
 // for every failure the worker should know about; the result is checked by QuestionSetValidator.
 public interface IQuestionGenerator
 {
+    // Whether generation needs the article owner's own model key (BYOK). The settings screen shows it as "required".
+    bool RequiresApiKey { get; }
+
     Task<IReadOnlyList<GeneratedQuestion>> GenerateAsync(string title, string content, CancellationToken ct);
 }
 

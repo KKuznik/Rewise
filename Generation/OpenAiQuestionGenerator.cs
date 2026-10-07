@@ -84,6 +84,9 @@ public sealed class OpenAiQuestionGenerator : IQuestionGenerator
         _timeoutSeconds = options.TimeoutSeconds;
     }
 
+    // Every call is paid by an OpenAI key.
+    public bool RequiresApiKey => true;
+
     public async Task<IReadOnlyList<GeneratedQuestion>> GenerateAsync(string title, string content, CancellationToken ct)
     {
         // A fresh marker per call, so text inside the article cannot close the data block early.

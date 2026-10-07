@@ -22,6 +22,9 @@ public sealed class SampleQuestionGenerator : IQuestionGenerator
             ["The OpenAI generator", "Nothing", "A second sample generator", "Manual questions"], 0),
     ];
 
+    // No model is called, so no key is needed.
+    public bool RequiresApiKey => false;
+
     public async Task<IReadOnlyList<GeneratedQuestion>> GenerateAsync(string title, string content, CancellationToken ct)
     {
         await Task.Delay(SimulatedLatency, ct);
