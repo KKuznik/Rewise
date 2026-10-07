@@ -325,6 +325,24 @@ Ekrany dodania i podglądu artykułu z odpytywaniem, lista w bibliotece, aktuali
 4. Zepsuć klucz → `Failed`; naprawić → „Try again” → `Ready`.
 5. Wkleić 60 001 znaków → komunikat o limicie; drugie konto → brak dostępu.
 
+### Domknięcie zaległych kroków ręcznych (dopisane 2026-10-06)
+
+Po przeglądzie implementacji (F10) otwarte zostały 3.4, 3.5, 3.6 i 4.8. Zakres zmiany się nie zmienia. Klucz modelu podawany przez konto w ustawieniach (BYOK) to osobna zmiana, nie faza tego planu — decyzja autora z 2026-10-06. Kolejność:
+
+1. **3.6 — bez klucza, na `Sample`.** Regresji pilnuje test `GenerationFailurePathTests.A_host_shutdown_mid_call_leaves_generating_until_the_lease_then_finishes`. Ręczne potwierdzenie na prawdziwym procesie robimy tak:
+   - ustawić `dotnet user-secrets set "Generation:LeaseMinutes" "1"` (przy `Sample` walidacja timeout < lease nie działa);
+   - dodać artykuł i w ciągu ~3 s (`SampleQuestionGenerator.SimulatedLatency`) zatrzymać API, gdy status to `Generating`;
+   - po ponad minucie uruchomić API ponownie i sprawdzić, że artykuł kończy w `Ready`;
+   - na koniec `dotnet user-secrets remove "Generation:LeaseMinutes"`.
+2. **3.5 — fałszywy klucz, bez kosztu.** Ustawić `dotnet user-secrets set "OpenAI:ApiKey" "sk-invalid"` i przełączyć `Generation:Generator` na `OpenAI` w `appsettings.Development.json`. Przy 401 kategoria to `Permanent` (`OpenAiQuestionGenerator`), więc artykuł od razu trafia do `Failed`. Sprawdzić, że treść artykułu jest zachowana i że w logu (`GenerationLogEvents`) nie ma ani treści, ani klucza.
+3. **4.8, potem 3.4 — prawdziwy klucz, tymczasowo w user-secrets.** Klucz trafia do user-secrets (poza repo, nigdy do pliku w repo ani do konwersacji), na tym samym artykule z kroku 2:
+   - „Try again” musi skończyć w `Ready` (4.8);
+   - potem dodać 2–3 artykuły różnej długości i ocenić, czy pytania trzymają się tekstu (3.4).
+4. **Sprzątanie:**
+   - `dotnet user-secrets remove "OpenAI:ApiKey"`;
+   - przywrócić `Generation:Generator` = `Sample` w `appsettings.Development.json`, bo ta zmiana nie trafia do commita;
+   - następnie `/10x-archive article-paste-question-generation`.
+
 ## Performance Considerations
 
 Jedno wywołanie modelu na próbę, najwyżej 2 próby na zlecenie; dzienny limit na konto ogranicza koszt przy otwartej rejestracji. Worker przetwarza zadania sekwencyjnie — wystarcza dla fazy lokalnej; zapytanie wyboru zadania korzysta z indeksu `(generation_status, updated_at)` dodanego w migracji fazy 1. Odpytywanie co 2 s dotyczy jednego artykułu i kończy się po stanie końcowym.
