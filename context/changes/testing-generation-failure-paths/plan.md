@@ -157,6 +157,8 @@ Nowa klasa `GenerationFailurePathTests` z własnym kontenerem i hostem z `Mutabl
     3. `ProcessNextAsync` przed upływem lease niczego nie bierze.
     4. `Advance(LeaseMinutes + 1 min)`, potem `ProcessNextAsync` z `CancellationToken.None`. Wynik: `Ready`, próby 2, 5 pytań, 2 wywołania.
 
+> **Aktualizacja 2026-10-07 (impl-review F4):** test zatrzymania hosta używa `Gate()` zamiast `HangUntilCancelled()` — bramka daje sygnał `Entered` i respektuje token. Fabryka `HangUntilCancelled()` z fazy 1 nie miała wywołań i została usunięta.
+
 #### 2. Brakujące asercje w istniejących testach
 
 **File**: `tests/rewise.Tests/GenerationProcessorTests.cs`
@@ -233,6 +235,8 @@ Prawdziwe wyścigi dwóch `ProcessNextAsync` w tym samym hoście zamiast symulac
 - Mutacja M4 (usunięte ponowne sprawdzenie `IsClaimable` w `GenerationProcessor.cs:57`, zostaje tylko `article is null`) daje czerwony `Parallel_pickups_of_one_article_call_the_model_once`; cofnięta
 - Mutacja M5 (blok `catch` w `TrySaveAsync`, `GenerationProcessor.cs:142-147`, rzuca dalej zamiast zwracać `false`) daje czerwone oba testy przejęcia; cofnięta
 
+> **Aktualizacja 2026-10-07 (impl-review F3):** M4 zostało zielone w 10/10 przebiegach — okno, które chroni ponowne sprawdzenie `IsClaimable`, jest za wąskie dla testu równoległego, a przegranego odrzuca konflikt `xmin`. Kryterium 3.3 zaliczyła mutacja zastępcza M4′ (ignorowany konflikt `xmin` przy przejęciu) → czerwony `Parallel_pickups_of_one_article_call_the_model_once`. Zob. 287ab00, `test-plan.md` §6.7 i komentarz w `GenerationFailurePathTests.cs`.
+
 **Implementation Note**: Po zielonych sprawdzeniach automatycznych i mutacjach zatrzymaj się i poczekaj na potwierdzenie przed fazą 4.
 
 ---
@@ -242,6 +246,8 @@ Prawdziwe wyścigi dwóch `ProcessNextAsync` w tym samym hoście zamiast symulac
 ### Overview
 
 Konstruktor `internal` przyjmuje transport HTTP. Testy jednostkowe (bez bazy) sprawdzają każde przejście z tabeli „Exception mapping” w researchu, brak wbudowanych ponowień, przepuszczanie anulowania wywołującego i brak treści oraz klucza w logu.
+
+> **Aktualizacja 2026-10-07 (impl-review F5):** kontrakt niżej opisuje stan z 0194c88. Późniejsze zmiany S-08 (`account-model-api-key`) i `generation-failure-logging` przerobiły tę klasę i jej testy: 401/403 i 429 `insufficient_quota` dają `ApiKeyRejected` (400 zostaje `Permanent`), klucz przychodzi w każdym wywołaniu `GenerateAsync(apiKey, …)`, a konstruktor nie ma loggera ani klucza. Sprawdzanie wycieku w `OpenAiQuestionGeneratorTests` obejmuje `Message` wyjątku (także `error.message` OpenAI), a linie logu pilnuje `GenerationLoggingTests`. Intencja fazy — kategoria decyduje o ponowieniu płatnego wywołania, brak ponowień SDK, anulowanie wywołującego jako OCE — jest zachowana.
 
 ### Changes Required:
 

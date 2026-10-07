@@ -61,14 +61,6 @@ public sealed class FakeQuestionGenerator : IQuestionGenerator
     public static Func<CancellationToken, Task<IReadOnlyList<GeneratedQuestion>>> Throw(Exception exception) =>
         _ => Task.FromException<IReadOnlyList<GeneratedQuestion>>(exception);
 
-    // Never returns on its own: waits for the token, then throws OperationCanceledException carrying it.
-    public static Func<CancellationToken, Task<IReadOnlyList<GeneratedQuestion>>> HangUntilCancelled() =>
-        async ct =>
-        {
-            await Task.Delay(Timeout.Infinite, ct);
-            throw new InvalidOperationException("Task.Delay(Infinite) returned without cancellation.");
-        };
-
     // A call that blocks until the test releases it; see GenerationGate.
     public static GenerationGate Gate() => new();
 

@@ -114,18 +114,18 @@ public sealed class GenerationFailurePathTests(ApiFactory api) : IClassFixture<A
     {
         var owner = await CreateAccountAsync();
         var title = NewTitle();
-        // A gate, not HangUntilCancelled: its Entered signal says the call is in flight, without a fixed delay.
+        // A gate: its Entered signal says the call is in flight, without a fixed delay; it honours the token.
         var gate = FakeQuestionGenerator.Gate();
         Fake.ScriptAsync(title, gate.Outcome);
         var id = await SeedArticleAsync(owner, title);
         using var cts = new CancellationTokenSource();
 
         var call = Processor.ProcessNextAsync(cts.Token);
-        await gate.Entered;
+        await gate.Entered.WaitAsync(WaitLimit);
         cts.Cancel();
 
         // The host is stopping: the cancellation propagates instead of being recorded as a failure.
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => call);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => call.WaitAsync(WaitLimit));
 
         var interrupted = await LoadAsync(owner, id);
         Assert.Equal(GenerationStatus.Generating, interrupted.GenerationStatus);

@@ -227,7 +227,7 @@ wdrożeniu odpowiedniej fazy; wcześniej brzmi „TBD — see §3 Phase N”.
 - **Gdzie:** procesor — `tests/rewise.Tests/GenerationFailurePathTests.cs` (każdy test ma własny host z
   `api.WithWebHostBuilder` i `MutableTimeProvider` w miejscu `TimeProvider`; fałszywka, procesor i opcje z tego
   hosta, odczyt z bazy przez kontekst właściciela); scenariusze skryptowane per tytuł w `FakeQuestionGenerator`
-  (`Script` dla wyników synchronicznych, `ScriptAsync` z `Throw(Exception)`, `HangUntilCancelled()` i `Gate()`).
+  (`Script` dla wyników synchronicznych, `ScriptAsync` z `Throw(Exception)` i `Gate()`).
   Klasa OpenAI — `tests/rewise.Tests/OpenAiQuestionGeneratorTests.cs`, bez bazy: konstruktor `internal` z
   `PipelineTransport` (`new HttpClientPipelineTransport(new HttpClient(handler))`), fałszywy `HttpMessageHandler`
   liczy żądania i zwraca odpowiedzi w kształcie Chat Completions.
@@ -235,11 +235,12 @@ wdrożeniu odpowiedniej fazy; wcześniej brzmi „TBD — see §3 Phase N”.
   `Ready`), liczba prób, `GenerationError`, treść równa zapisanej, liczba pytań (0 przy awarii, dokładnie jeden zestaw
   przy sukcesie) i liczba wywołań generatora (`CallsFor`). Dla wyścigów — dokładne liczby (jedno wywołanie przy
   8 równoległych pobraniach, wyłącznie zestaw zwycięzcy po przejęciu lease), żadne zadanie nie rzuca. Dla OpenAI —
-  kategoria wyjątku, liczba żądań (brak ponowień SDK), anulowanie wywołującego jako `OperationCanceledException`, a log
-  i `Message` wyjątku bez tytułu, treści i klucza.
+  kategoria wyjątku, liczba żądań (brak ponowień SDK), anulowanie wywołującego jako `OperationCanceledException`, a
+  `Message` wyjątku bez tytułu, treści, klucza i `error.message` OpenAI (linie logu pilnuje `GenerationLoggingTests`).
 - **Wyrocznia:** guardrail PRD („nieudane generowanie nie kasuje treści”) + CLAUDE.md (stan końcowy `Failed`/`Ready`,
   ponowienia ograniczone `MaxAttempts`) i reguła kategorii z planu S-02 (429/5xx/timeout → `Transient`, zła treść →
-  `InvalidOutput`, 400/401/403 → `Permanent`) — nie kod procesora.
+  `InvalidOutput`, 400 → `Permanent`), od S-08 (FR-012) 401/403/`insufficient_quota` → `ApiKeyRejected` — nie kod
+  procesora.
 - **Dowód skuteczności:** mutacje M1–M8 z §3 Phase 4 dały czerwone testy (wyniki w §6.7). Nowy test w tym obszarze
   powtarza taką mutację.
 - **Pułapki:** czas przesuwany zapisem `GenerationStartedAt`/`UpdatedAt` do bazy zmienia `xmin`, więc w teście
@@ -337,11 +338,11 @@ wdrożeniu odpowiedniej fazy; wcześniej brzmi „TBD — see §3 Phase N”.
   `/api/tests/{id}` dla testu artykułu i sesji; `questionId` cudzy → 400) i `DailyLimitConcurrencyTests`
   (4 testy równoległe). Wyścig limitu potwierdzony (p2 9e99152 celowo czerwone), naprawiony blokadą
   advisory w `CreateAsync`/`RetryAsync` (p3 a71c7de). Korekty przeniesione do §2 (#5, #7) 2026-10-05.
-- **Phase 4 (`testing-generation-failure-paths`, automaty gotowe, smoke z kluczem czeka):** research nie znalazł
+- **Phase 4 (`testing-generation-failure-paths`, smoke z kluczem wykonany 2026-10-07):** research nie znalazł
   defektu w kodzie produkcyjnym; luki były w tym, co umiała fałszywka. `GenerationFailurePathTests` (6: inny wyjątek
   i timeout → `Transient` → `Failed` z treścią; zatrzymanie hosta → `Generating` → po lease `Ready`; 8 równoległych
   pobrań → jedno wywołanie; przejęcie lease → tylko drugi zestaw; spóźniony sukces po wyczerpanym przejęciu odrzucony —
-  zachowanie przyjęte, nie wymóg PRD), `OpenAiQuestionGeneratorTests` (19), dopisane asercje w
+  zachowanie przyjęte, nie wymóg PRD), `OpenAiQuestionGeneratorTests`, dopisane asercje w
   `GenerationProcessorTests` (treść przy `InvalidOutput`, kategoria porzuconego `Generating`) i
   `ArticleEndpointsTests` (201 zapisuje treść po `Trim()`). Jedyna zmiana produkcyjna: konstruktor `internal` z
   transportem w `OpenAiQuestionGenerator`. Dowody: M1 (filtr OCE bez warunku tokenu) → czerwony test timeoutu; M2
@@ -351,9 +352,9 @@ wdrożeniu odpowiedniej fazy; wcześniej brzmi „TBD — see §3 Phase N”.
   oba testy przejęcia czerwone; M6 (401 → `Transient`) → czerwony przypadek 401; M7 (`maxRetries: 2`) → 4 czerwone
   (429, 500, sieć, timeout); M8 (OCE bez filtra tokenu) → czerwony test anulowania wywołującego. Timeout SDK OpenAI
   2.14 idzie gałęzią OCE (`TaskCanceledException`), nie `ClientResultException` ze statusem 0. Ręczne kroki S-02 3.5,
-  3.6, 4.8 — faza 6 planu, czeka na klucz. Decyzja autora 2026-10-05: odłożona (bez realnego klucza w testach,
-  żeby nie nabijać kosztów); rollout Phase 4 zostaje `implementing`, a Phase 5 rusza równolegle. Smoke wraca, gdy
-  klucz będzie w użyciu, najpóźniej przed F-01.
+  3.6, 4.8 (faza 6 planu) odłożone 2026-10-05 do czasu klucza, wykonane 2026-10-07 po S-08 na kluczu konta: klucz
+  unieważniony u OpenAI → `Failed` (`ApiKeyRejected`) bez ponawiania, z treścią i bez klucza w logu; restart API w
+  `Generating` → po lease `Ready`; nowy klucz + „Try again” → `Ready` (4a7a628).
 - **Phase 5 (`testing-local-quality-gates`):** hooki agenta istniały od `6099282` (2026-10-03, poza folderem zmiany);
   research znalazł trzy ciche luki hooka Stop (brak Dockera, commit w trakcie tury, ręczna edycja fikstury) i brak
   bramki commitu, do której hook odsyłał. Dodane: `.githooks/pre-commit` + `pre-commit.mjs` + wspólny `gates.mjs`,
