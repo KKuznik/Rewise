@@ -214,6 +214,25 @@ public sealed class GenerationLoggingTests(ApiFactory api) : IClassFixture<ApiFa
         AssertNoLeak();
     }
 
+    [Fact]
+    public async Task An_undecryptable_account_key_is_api_key_missing_with_its_own_reason()
+    {
+        var owner = await api.CreateAccountRowAsync();
+        await api.SeedApiKeyAsync(owner, KeyWithMarker());
+        await api.CorruptApiKeyAsync(owner);
+        var title = NewTitle();
+        var id = await SeedArticleAsync(owner, title);
+
+        await DrainAsync();
+
+        var failed = Assert.Single(FailuresFor(id));
+        Assert.Equal(GenerationLogEvents.GenerationFailed.Id, failed.EventId);
+        Assert.Equal(nameof(QuestionGenerationErrorCategory.ApiKeyMissing), failed.Value("Category"));
+        Assert.Equal("the account's stored API key cannot be decrypted", failed.Value("Reason"));
+        Assert.Equal(0, Fake.CallsFor(title));
+        AssertNoLeak();
+    }
+
     private static string KeyWithMarker() => $"sk-{LeakMarker}-{Guid.NewGuid():N}";
 
     // Created per call, so each attempt throws its own instance with its own stack.

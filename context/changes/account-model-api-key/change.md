@@ -1,7 +1,7 @@
 ---
 change_id: account-model-api-key
 title: Account model api key
-status: implemented
+status: impl_reviewed
 created: 2026-10-06
 updated: 2026-10-07
 archived_at: null

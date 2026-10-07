@@ -85,7 +85,10 @@ describe('Settings', () => {
 
     const field = input();
     expect(field?.type).toBe('password');
-    expect(field?.getAttribute('autocomplete')).toBe('off');
+    // Not a site password: browsers ignore autocomplete="off" on a password field, password managers need their own opt-outs.
+    expect(field?.getAttribute('autocomplete')).toBe('new-password');
+    expect(field?.getAttribute('data-lpignore')).toBe('true');
+    expect(field?.hasAttribute('data-1p-ignore')).toBe(true);
     expect(field?.getAttribute('spellcheck')).toBe('false');
     expect(text(el().querySelector(`#${field?.getAttribute('aria-describedby') ?? ''}`))).toContain(
       'Used only to generate questions for this account',

@@ -73,14 +73,22 @@ updated_at: 2026-10-07
 >     klucz nieczytelnym (artykuły kończą jako `ApiKeyMissing`, dopóki konto nie wpisze klucza ponownie).
 >   - **Ostrzeżenie „No XML encryptor configured” przy starcie jest oczekiwane.** Na Linuksie Data
 >     Protection loguje je, bo pierścień nie jest szyfrowany certyfikatem ani Key Vault — świadomie
->     przyjęty kompromis: pełny zrzut bazy zawiera szyfrogram i pierścień. Nie wyciszać go w kodzie;
->     szyfrowanie pierścienia do rozstrzygnięcia w F-01.
+>     przyjęty kompromis **wyłącznie na fazę lokalną** (baza tylko na `127.0.0.1`). Skutek: kto odczyta
+>     bazę (zrzut, branch lub backup Neona, pgAdmin, wyciek connection stringa), odszyfruje klucze OpenAI
+>     wszystkich kont i może podrobić tokeny bearer, bo ten sam pierścień je chroni. Nie wyciszać
+>     ostrzeżenia w kodzie. **Warunek F-01, przed pierwszym publicznym adresem:** pierścień szyfrowany
+>     `ProtectKeysWithCertificate` (certyfikat jako sekret Container Apps) albo `ProtectKeysWithAzureKeyVault`.
 >   - **Pierwszy start po migracji tworzy nowy pierścień** — tokeny wydane wcześniej (pierścień
 >     ulotny) tracą ważność raz; trzeba się zalogować ponownie.
 >   - Limit `PUT /api/settings/api-key` (10 na godzinę na konto, polityka `api-key-write`) jest
 >     w pamięci, więc liczony osobno na każdą replikę — przy `--max-replicas 2` realnie do 20.
 > - **Utwardzenie auth przed publicznym adresem (z impl-review S-01, F8):** lokalnie świadomie pominięte,
 >   w F-01 do rozstrzygnięcia przed pierwszym deployem:
+>   - **Limit per IP na `PUT /api/settings/api-key` i `/api/auth/register` (z impl-review S-08, F2).**
+>     Dzisiejszy limit zapisu klucza (10/h) liczy się na konto, a rejestracja jest otwarta: kto założy N kont,
+>     sprawdzi 10·N kluczy na godzinę, więc endpoint pozostaje spowolnioną sprawdzarką skradzionych kluczy.
+>     Rozwiązanie: łańcuch limiterów (`PartitionedRateLimiter.CreateChained`) z partycją per IP
+>     z `X-Forwarded-For` obok partycji per konto.
 >   - **Rate limiting per IP na `/api/auth/*`** (wbudowany w .NET 8, `AddRateLimiter`) — dziś go nie ma, a
 >     otwarta rejestracja to wektor kosztowy z rejestru ryzyk. IP klienta pochodzi z `X-Forwarded-For`
 >     (już skonfigurowane `UseForwardedHeaders`).
@@ -337,6 +345,11 @@ az containerapp ingress traffic set --name rewise-api --resource-group rg-rewise
 
 Warunek: tag obrazu poprzedniej rewizji musi nadal istnieć w GHCR. Nie kasować
 starych tagów pakietu, dopóki odpowiadające im rewizje są osiągalne.
+
+Rewizje z obrazem sprzed S-08 (`account-model-api-key`) nie są celem rollbacku: wymagają globalnego
+`OpenAI:ApiKey`, którego w Container Apps nie ma, więc nie wystartują i nie dostaną ruchu. Dziś to
+bez znaczenia (pierwszy obraz w F-01 będzie już po S-08), ale gdyby kiedyś wdrożono starszy obraz,
+cofać tylko do rewizji z S-08 lub nowszej.
 
 **Zastrzeżenie danych.** Rollback przywraca obraz, nie schemat bazy. Gdy dojdzie
 Postgres, migracje uruchamiać osobnym krokiem **przed** przełączeniem ruchu, nigdy

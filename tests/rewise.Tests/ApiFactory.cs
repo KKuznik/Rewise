@@ -219,6 +219,16 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await keys.RemoveAsync(CancellationToken.None);
     }
 
+    // Replaces an account's stored ciphertext with one no key ring can decrypt (as after a lost ring), keeping the row:
+    // the settings status still says the key is set. Through the barrier, as the account itself.
+    public async Task CorruptApiKeyAsync(Guid accountId)
+    {
+        await using var db = CreateContext(accountId);
+        var key = await db.AccountApiKeys.SingleAsync();
+        key.ProtectedKey = "not-a-data-protection-payload";
+        await db.SaveChangesAsync();
+    }
+
     // A fresh logged-in account that already has a model key: it can add and retry articles.
     public async Task<Caller> CreateCallerWithApiKeyAsync(WebApplicationFactory<Program>? host = null)
     {

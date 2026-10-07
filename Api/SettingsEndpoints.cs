@@ -17,7 +17,9 @@ public sealed record SaveApiKeyRequest(string? ApiKey);
 public static class SettingsEndpoints
 {
     // The rate-limiter policy on PUT (Program.cs): with open registration the check would otherwise be a free tester
-    // of stolen keys, so each account gets a few attempts per window, valid or not.
+    // of stolen keys, so each account gets a few attempts per window, valid or not. Every attempt counts on purpose,
+    // a 400, 409 or 503 included: each one may call OpenAI, so a user retrying through an OpenAI outage can use up
+    // the window without any key being judged.
     public const string ApiKeyWritePolicy = "api-key-write";
     public const int ApiKeyWritesPerWindow = 10;
     public static readonly TimeSpan ApiKeyWriteWindow = TimeSpan.FromHours(1);

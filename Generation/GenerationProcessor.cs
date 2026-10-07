@@ -78,6 +78,7 @@ public sealed class GenerationProcessor(
         if (generator.RequiresApiKey)
         {
             var keys = scope.ServiceProvider.GetRequiredService<AccountApiKeys>();
+            var missingReason = "the account has no usable API key";
             try
             {
                 apiKey = await keys.GetPlaintextAsync(ct);
@@ -85,14 +86,15 @@ public sealed class GenerationProcessor(
             catch (CryptographicException)
             {
                 // The ciphertext cannot be decrypted (e.g. the key ring was lost): for the owner it is the same as no
-                // key, and only a new key in Settings helps. The exception's message is not recorded.
+                // key, and only a new key in Settings helps. Its own reason in the log, so the operator can tell the
+                // two apart; the exception's message is not recorded.
                 apiKey = null;
+                missingReason = "the account's stored API key cannot be decrypted";
             }
 
             if (string.IsNullOrWhiteSpace(apiKey))
             {
-                await RecordFailureAsync(db, article, QuestionGenerationErrorCategory.ApiKeyMissing,
-                    "the account has no usable API key", settings);
+                await RecordFailureAsync(db, article, QuestionGenerationErrorCategory.ApiKeyMissing, missingReason, settings);
                 return true;
             }
         }
