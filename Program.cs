@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
@@ -9,6 +10,7 @@ using rewise.Articles;
 using rewise.Data;
 using rewise.Generation;
 using rewise.Sessions;
+using rewise.Settings;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -113,6 +115,15 @@ if (builder.Configuration.GetValue($"{GenerationOptions.SectionName}:{nameof(Gen
 {
     builder.Services.AddHostedService<GenerationWorker>();
 }
+
+// The key ring lives in Postgres (data_protection_keys), so it survives restarts and redeploys: bearer tokens stay
+// valid and the accounts' encrypted model keys stay readable. Every instance and host on the database shares it.
+// The table comes from a migration like any other; the app never creates it.
+builder.Services.AddDataProtection()
+    .SetApplicationName("rewise")
+    .PersistKeysToDbContext<RewiseDbContext>();
+// The account's model key, encrypted at rest; read and written only through this service, under the account barrier.
+builder.Services.AddScoped<AccountApiKeys>();
 
 // The bearer scheme is the only scheme: the Angular boundary is HTTP plus a bearer token (CLAUDE.md).
 // Default lifetimes: access token 1 h, refresh token 14 days.

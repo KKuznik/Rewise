@@ -1,4 +1,5 @@
 using System.Reflection;
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -8,7 +9,8 @@ namespace rewise.Data;
 // The single EF Core context for the app. An Identity user context without roles:
 // the role model is flat (PRD), so no role tables are created.
 // Not sealed only so the isolation tests can add a test-only owned entity through the protected constructor.
-public class RewiseDbContext : IdentityUserContext<Account, Guid>
+// It also holds the Data Protection key ring (IDataProtectionKeyContext), so the ring survives restarts and redeploys.
+public class RewiseDbContext : IdentityUserContext<Account, Guid>, IDataProtectionKeyContext
 {
     private static readonly MethodInfo ApplyAccountBarrierMethod =
         typeof(RewiseDbContext).GetMethod(nameof(ApplyAccountBarrier), BindingFlags.Instance | BindingFlags.NonPublic)
@@ -44,6 +46,11 @@ public class RewiseDbContext : IdentityUserContext<Account, Guid>
     public DbSet<TestSessionQuestion> TestSessionQuestions => Set<TestSessionQuestion>();
 
     public DbSet<Answer> Answers => Set<Answer>();
+
+    public DbSet<AccountApiKey> AccountApiKeys => Set<AccountApiKey>();
+
+    // Not owned: the key ring belongs to the app, and Data Protection reads it in its own scope without an account.
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -123,6 +130,15 @@ public class RewiseDbContext : IdentityUserContext<Account, Guid>
             item.HasIndex(q => new { q.TestSessionId, q.Position }).IsUnique();
             // A question appears once per test; also the principal key of the answers' composite foreign key.
             item.HasAlternateKey(q => new { q.TestSessionId, q.QuestionId });
+        });
+
+        builder.Entity<AccountApiKey>(key =>
+        {
+            key.Property(k => k.ProtectedKey).IsRequired();
+            key.Property(k => k.Last4).HasMaxLength(4).IsRequired();
+            // One key per account: the index, not a read before the insert, decides two parallel first saves.
+            // The same unnamed index the barrier loop adds on account_id, made unique here, so there is only one.
+            key.HasIndex(k => k.AccountId).IsUnique();
         });
 
         builder.Entity<Answer>(answer =>
