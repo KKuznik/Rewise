@@ -1,6 +1,7 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Authentication.BearerToken;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -46,9 +47,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         // would arrive too late with minimal hosting, UseSetting does not.
         builder.UseSetting("ConnectionStrings:Rewise", _postgres.GetConnectionString());
 
-        // No test talks to OpenAI: fake settings pass ValidateOnStart, and the generator is the scriptable fake.
+        // No test talks to OpenAI: a fake model name passes ValidateOnStart, and the generator is the scriptable fake.
+        // There is no app-wide key to set: a test that generates gives its account one (SeedApiKeyAsync).
         // The worker is off, so API tests stay deterministic; processor tests call GenerationProcessor directly.
-        builder.UseSetting("OpenAI:ApiKey", "test-key-not-used");
         builder.UseSetting("OpenAI:Model", "test-model");
         builder.UseSetting("Generation:WorkerEnabled", "false");
         // Processor tests run the automatic retry straight away; the delay itself has its own test.
@@ -195,6 +196,37 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         return article.Id;
     }
 
+    // The key every account gets from SeedApiKeyAsync unless a test passes its own; never sent anywhere (fake generator).
+    public const string TestApiKey = "sk-test-key-not-used-0000";
+
+    // Saves an account's model key as the settings endpoint does (AccountApiKeys, encrypted with this host's key ring),
+    // so the generation processor and the add/retry key check see it. Through the barrier, as the account itself.
+    public async Task SeedApiKeyAsync(Guid accountId, string apiKey = TestApiKey)
+    {
+        await using var db = CreateContext(accountId);
+        var keys = new AccountApiKeys(db, Services.GetRequiredService<IDataProtectionProvider>(), TimeProvider.System);
+        if (await keys.SaveAsync(apiKey, CancellationToken.None) != AccountApiKeySaveResult.Saved)
+        {
+            throw new InvalidOperationException("Seeding the account's API key lost a race.");
+        }
+    }
+
+    // Removes an account's model key as the settings endpoint does.
+    public async Task RemoveApiKeyAsync(Guid accountId)
+    {
+        await using var db = CreateContext(accountId);
+        var keys = new AccountApiKeys(db, Services.GetRequiredService<IDataProtectionProvider>(), TimeProvider.System);
+        await keys.RemoveAsync(CancellationToken.None);
+    }
+
+    // A fresh logged-in account that already has a model key: it can add and retry articles.
+    public async Task<Caller> CreateCallerWithApiKeyAsync(WebApplicationFactory<Program>? host = null)
+    {
+        var caller = await CreateCallerAsync(host ?? this);
+        await SeedApiKeyAsync(caller.AccountId);
+        return caller;
+    }
+
     // Owned rows carry a real FK to the account table, so each generation-test account is a row in asp_net_users.
     public async Task<Guid> CreateAccountRowAsync()
     {
@@ -204,6 +236,14 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         db.Users.Add(account);
         await db.SaveChangesAsync();
         return account.Id;
+    }
+
+    // The same, with a model key saved: the generation processor can call the (fake) model for its articles.
+    public async Task<Guid> CreateAccountRowWithApiKeyAsync(string apiKey = TestApiKey)
+    {
+        var account = await CreateAccountRowAsync();
+        await SeedApiKeyAsync(account, apiKey);
+        return account;
     }
 
     // A generation job as the add endpoint leaves it (or in a given state), written as its owner.

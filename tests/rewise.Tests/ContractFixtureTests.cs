@@ -1,7 +1,10 @@
 using System.Net;
+using System.Net.Http.Json;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
 using rewise.Data;
+using rewise.Generation;
 using Xunit;
 
 namespace rewise.Tests;
@@ -18,6 +21,9 @@ public sealed class ContractFixtureTests(ApiFactory api) : IClassFixture<ApiFact
         A6 = Fixed("a6"), A7 = Fixed("a7"), A8 = Fixed("a8"), A9 = Fixed("a9");
 
     private static readonly int[] FiveQuestions = [1, 2, 3, 4, 5];
+
+    // B's failed article whose key OpenAI rejected.
+    private static readonly Guid FailedApiKey = Fixed("e4");
 
     // The tests of one class run one after another against one container, so the state is seeded once per factory.
     private static readonly ConditionalWeakTable<ApiFactory, Task<Accounts>> Seeded = new();
@@ -86,6 +92,23 @@ public sealed class ContractFixtureTests(ApiFactory api) : IClassFixture<ApiFact
         await ContractFixture.AssertMatchesAsync("api-key-status-empty.json", response, HttpStatusCode.OK);
     }
 
+    // Add without a key (B has none): the 409 the add form and "Try again" tell apart from other 409s by `code`.
+    [Fact]
+    public async Task Article_api_key_required()
+    {
+        var accounts = await SeedOnceAsync();
+        using var response = await accounts.B.Client.PostAsJsonAsync("/api/articles", new { content = new string('x', 600) });
+        await ContractFixture.AssertMatchesAsync("article-api-key-required.json", response, HttpStatusCode.Conflict);
+    }
+
+    [Fact]
+    public async Task Article_details_failed_api_key()
+    {
+        var accounts = await SeedOnceAsync();
+        using var response = await accounts.B.Client.GetAsync($"/api/articles/{FailedApiKey}");
+        await ContractFixture.AssertMatchesAsync("article-details-failed-api-key.json", response, HttpStatusCode.OK);
+    }
+
     private Task<Accounts> SeedOnceAsync() => Seeded.GetValue(api, SeedAsync);
 
     private static async Task<Accounts> SeedAsync(ApiFactory api)
@@ -136,6 +159,16 @@ public sealed class ContractFixtureTests(ApiFactory api) : IClassFixture<ApiFact
         await api.SeedTestSessionAsync(b.AccountId, Fixed("e1"), isPostAdd: true, Day(1, minute: 5), Day(1, minute: 10),
             correct: 5, incorrect: 0, id: Fixed("e2"));
         await api.SeedOpenSessionAsync(b.AccountId, Fixed("e3"), Fixed("e1"), Day(2));
+
+        // B, not A: A's list is the library matrix fixture. Failed because OpenAI rejected the account's key.
+        await api.SeedArticleAsync(b.AccountId, GenerationStatus.Failed, Day(4), id: FailedApiKey, title: "Failed, API key rejected");
+        await using (var db = api.CreateContext(b.AccountId))
+        {
+            var failed = await db.Articles.SingleAsync(x => x.Id == FailedApiKey);
+            failed.GenerationError = nameof(QuestionGenerationErrorCategory.ApiKeyRejected);
+            failed.GenerationAttempts = 1;
+            await db.SaveChangesAsync();
+        }
 
         return new Accounts(a, b);
     }

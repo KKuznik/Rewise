@@ -9,6 +9,7 @@ public sealed class FakeQuestionGenerator : IQuestionGenerator
 {
     private readonly ConcurrentDictionary<string, ConcurrentQueue<Func<CancellationToken, Task<IReadOnlyList<GeneratedQuestion>>>>> _scripts = new();
     private readonly ConcurrentDictionary<string, int> _calls = new();
+    private readonly ConcurrentDictionary<string, ConcurrentQueue<string?>> _keys = new();
 
     // The next calls for this title, in order; once used up, calls fall back to success.
     // Each outcome runs when the generator is called, not when it is scripted.
@@ -30,9 +31,20 @@ public sealed class FakeQuestionGenerator : IQuestionGenerator
 
     public int CallsFor(string title) => _calls.TryGetValue(title, out var count) ? count : 0;
 
-    public Task<IReadOnlyList<GeneratedQuestion>> GenerateAsync(string title, string content, CancellationToken ct)
+    // The key of each call for this title, in call order: proves the model is called with the article owner's key.
+    public IReadOnlyList<string?> KeysFor(string title) =>
+        _keys.TryGetValue(title, out var keys) ? keys.ToArray() : [];
+
+    public Task<IReadOnlyList<GeneratedQuestion>> GenerateAsync(string? apiKey, string title, string content, CancellationToken ct)
     {
+        // As the real generator: the processor must have checked the key before calling.
+        if (RequiresApiKey && string.IsNullOrWhiteSpace(apiKey))
+        {
+            throw new ArgumentException("The fake generator was called without an API key.", nameof(apiKey));
+        }
+
         _calls.AddOrUpdate(title, 1, (_, count) => count + 1);
+        _keys.GetOrAdd(title, _ => new ConcurrentQueue<string?>()).Enqueue(apiKey);
 
         var outcome = _scripts.TryGetValue(title, out var queue) && queue.TryDequeue(out var next) ? next : Wrap(Succeed());
         return outcome(ct);

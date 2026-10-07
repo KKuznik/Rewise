@@ -4,6 +4,8 @@ using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Options;
 using rewise.Articles;
 using rewise.Data;
+using rewise.Generation;
+using rewise.Settings;
 
 namespace rewise.Api;
 
@@ -60,6 +62,9 @@ public static class ArticleEndpoints
     // The project's only advisory-lock namespace (first key of pg_advisory_xact_lock); the second key is the account.
     private const int GenerationLimitLockClass = 1;
 
+    // The ProblemDetails extension that tells this 409 apart from retry's other 409s (not Failed, a concurrent change).
+    public const string ApiKeyRequiredCode = "api-key-required";
+
     public static RouteGroupBuilder MapArticleEndpoints(this RouteGroupBuilder api)
     {
         var articles = api.MapGroup("/articles");
@@ -77,6 +82,8 @@ public static class ArticleEndpoints
         CreateArticleRequest request,
         RewiseDbContext db,
         IOptions<ArticleOptions> options,
+        IQuestionGenerator generator,
+        AccountApiKeys apiKeys,
         TimeProvider time,
         CancellationToken cancellationToken)
     {
@@ -99,6 +106,13 @@ public static class ArticleEndpoints
         if (errors.Count > 0)
         {
             return TypedResults.ValidationProblem(errors);
+        }
+
+        // Before the limit and before anything is written: an article that cannot be generated is not saved and
+        // costs no request. A key removed after this check is caught by the processor (ApiKeyMissing).
+        if (await ApiKeyRequiredAsync(generator, apiKeys, cancellationToken))
+        {
+            return ApiKeyRequired();
         }
 
         await using var transaction = await BeginLimitTransactionAsync(db, cancellationToken);
@@ -261,6 +275,8 @@ public static class ArticleEndpoints
         Guid id,
         RewiseDbContext db,
         IOptions<ArticleOptions> options,
+        IQuestionGenerator generator,
+        AccountApiKeys apiKeys,
         TimeProvider time,
         CancellationToken cancellationToken)
     {
@@ -277,6 +293,12 @@ public static class ArticleEndpoints
             return TypedResults.Problem(
                 detail: $"Only a failed generation can be retried; the article is {article.GenerationStatus}.",
                 statusCode: StatusCodes.Status409Conflict);
+        }
+
+        // After 404 and the state check, before the limit: without a key the retry would only fail again.
+        if (await ApiKeyRequiredAsync(generator, apiKeys, cancellationToken))
+        {
+            return ApiKeyRequired();
         }
 
         var limits = options.Value;
@@ -413,6 +435,22 @@ public static class ArticleEndpoints
         var since = now.AddHours(-24);
         return db.GenerationRequests.CountAsync(r => r.RequestedAt > since, cancellationToken);
     }
+
+    // Whether generation needs the caller's own key and the caller has none. Status only: the key is never decrypted here.
+    private static async Task<bool> ApiKeyRequiredAsync(
+        IQuestionGenerator generator, AccountApiKeys apiKeys, CancellationToken cancellationToken) =>
+        generator.RequiresApiKey && !(await apiKeys.GetStatusAsync(cancellationToken)).Configured;
+
+    // The client recognises this 409 only by the `code` extension, never by the status alone.
+    private static ProblemHttpResult ApiKeyRequired() =>
+        TypedResults.Problem(
+            title: "API key required",
+            detail: "Add your OpenAI API key in Settings to generate questions.",
+            statusCode: StatusCodes.Status409Conflict,
+            extensions: new Dictionary<string, object?>
+            {
+                ["code"] = ApiKeyRequiredCode,
+            });
 
     private static ProblemHttpResult DailyLimitReached(int limit) =>
         TypedResults.Problem(

@@ -575,8 +575,8 @@ Jedno dodatkowe zapytanie i jedno `Unprotect` na zadanie generowania, a `ChatCli
 
 #### Automated
 
-- [x] 2.1 Build bez ostrzeżeń: `dotnet build rewise.sln`
-- [x] 2.2 Testy przechodzą (w tym `SettingsEndpointsTests`, `OpenAiApiKeyVerifierTests`, `ApiRouteRegistryTests`, `ContractFixtureTests`): `dotnet test rewise.sln`
+- [x] 2.1 Build bez ostrzeżeń: `dotnet build rewise.sln` — dd17c75
+- [x] 2.2 Testy przechodzą (w tym `SettingsEndpointsTests`, `OpenAiApiKeyVerifierTests`, `ApiRouteRegistryTests`, `ContractFixtureTests`): `dotnet test rewise.sln` — dd17c75
 
 #### Manual
 
@@ -587,9 +587,9 @@ Jedno dodatkowe zapytanie i jedno `Unprotect` na zadanie generowania, a `ChatCli
 
 #### Automated
 
-- [ ] 3.1 Build bez ostrzeżeń: `dotnet build rewise.sln`
-- [ ] 3.2 Testy przechodzą (w tym `ArticleEndpointsTests`, `GenerationProcessorTests`, `GenerationLoggingTests`, `OpenAiQuestionGeneratorTests`, `GenerationFailurePathTests`, `DailyLimitConcurrencyTests`): `dotnet test rewise.sln`
-- [ ] 3.3 W kodzie aplikacji nie ma odwołań do `OpenAI:ApiKey` / `OpenAI__ApiKey` / `OPENAI_API_KEY` (poza `context/archive/`)
+- [x] 3.1 Build bez ostrzeżeń: `dotnet build rewise.sln`
+- [x] 3.2 Testy przechodzą (w tym `ArticleEndpointsTests`, `GenerationProcessorTests`, `GenerationLoggingTests`, `OpenAiQuestionGeneratorTests`, `GenerationFailurePathTests`, `DailyLimitConcurrencyTests`): `dotnet test rewise.sln`
+- [x] 3.3 W kodzie aplikacji nie ma odwołań do `OpenAI:ApiKey` / `OpenAI__ApiKey` / `OPENAI_API_KEY` (poza `context/archive/`)
 
 #### Manual
 

@@ -183,6 +183,66 @@ public sealed class GenerationProcessorTests(ApiFactory api) : IClassFixture<Api
     }
 
     [Fact]
+    public async Task Each_article_is_generated_with_its_owners_key()
+    {
+        var keyOfA = $"sk-key-of-a-{Guid.NewGuid():N}";
+        var keyOfB = $"sk-key-of-b-{Guid.NewGuid():N}";
+        var a = await api.CreateAccountRowWithApiKeyAsync(keyOfA);
+        var b = await api.CreateAccountRowWithApiKeyAsync(keyOfB);
+        var titleOfA = NewTitle();
+        var titleOfB = NewTitle();
+        await SeedArticleAsync(a, titleOfA);
+        await SeedArticleAsync(b, titleOfB);
+
+        await DrainAsync();
+
+        Assert.Equal([keyOfA], Fake.KeysFor(titleOfA));
+        Assert.Equal([keyOfB], Fake.KeysFor(titleOfB));
+    }
+
+    [Fact]
+    public async Task A_key_removed_after_queueing_fails_the_article_as_api_key_missing_without_a_model_call()
+    {
+        var owner = await CreateAccountAsync();
+        var title = NewTitle();
+        var id = await SeedArticleAsync(owner, title);
+        await api.RemoveApiKeyAsync(owner);
+
+        Assert.True(await Processor.ProcessNextAsync(CancellationToken.None));
+        // Final at once: not re-queued for a retry.
+        Assert.False(await Processor.ProcessNextAsync(CancellationToken.None));
+
+        var article = await LoadAsync(owner, id);
+        Assert.Equal(GenerationStatus.Failed, article.GenerationStatus);
+        Assert.Equal(nameof(QuestionGenerationErrorCategory.ApiKeyMissing), article.GenerationError);
+        // Never claimed: no attempt used.
+        Assert.Equal(0, article.GenerationAttempts);
+        Assert.Equal(ArticleContent, article.Content);
+        Assert.Equal(0, Fake.CallsFor(title));
+        Assert.Empty(await QuestionsAsync(owner, id));
+    }
+
+    [Fact]
+    public async Task A_rejected_key_fails_the_article_after_one_call()
+    {
+        var owner = await CreateAccountAsync();
+        var title = NewTitle();
+        Fake.Script(title, FakeQuestionGenerator.Fail(QuestionGenerationErrorCategory.ApiKeyRejected));
+        var id = await SeedArticleAsync(owner, title);
+
+        Assert.True(await Processor.ProcessNextAsync(CancellationToken.None));
+        Assert.False(await Processor.ProcessNextAsync(CancellationToken.None));
+
+        var article = await LoadAsync(owner, id);
+        Assert.Equal(GenerationStatus.Failed, article.GenerationStatus);
+        Assert.Equal(1, article.GenerationAttempts);
+        Assert.Equal(nameof(QuestionGenerationErrorCategory.ApiKeyRejected), article.GenerationError);
+        Assert.Equal(ArticleContent, article.Content);
+        Assert.Equal(1, Fake.CallsFor(title));
+        Assert.Empty(await QuestionsAsync(owner, id));
+    }
+
+    [Fact]
     public async Task Generating_older_than_the_lease_is_picked_up_again()
     {
         var owner = await CreateAccountAsync();
@@ -381,8 +441,9 @@ public sealed class GenerationProcessorTests(ApiFactory api) : IClassFixture<Api
         return set;
     }
 
-    // Owned rows carry a real FK to the account table, so each test account is a row in asp_net_users.
-    private Task<Guid> CreateAccountAsync() => api.CreateAccountRowAsync();
+    // Owned rows carry a real FK to the account table, so each test account is a row in asp_net_users; it has a model
+    // key, as every account that generates must (BYOK).
+    private Task<Guid> CreateAccountAsync() => api.CreateAccountRowWithApiKeyAsync();
 
     // A registered, logged-in client of the given app, plus its account id for assertions through the barrier.
     private async Task<Caller> CreateCallerAsync(WebApplicationFactory<Program> app)
@@ -401,6 +462,8 @@ public sealed class GenerationProcessorTests(ApiFactory api) : IClassFixture<Api
 
         await using var db = api.CreateContext();
         var accountId = await db.Users.Where(a => a.Email == email).Select(a => a.Id).SingleAsync();
+        // An account without a key could neither add nor retry (409 api-key-required).
+        await api.SeedApiKeyAsync(accountId);
         return new Caller(client, accountId);
     }
 

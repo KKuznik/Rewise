@@ -1,13 +1,16 @@
+using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Npgsql;
 using rewise.Data;
+using rewise.Settings;
 
 namespace rewise.Generation;
 
 // Processes one queued generation job (FR-007). The worker calls it in a loop today; in F-01 a Container Apps Job
 // entry point calls the same method. Only the pick-up query crosses accounts; everything after it runs in a scope
-// whose CurrentAccount is the article's owner, so reads and writes go through the FR-003 barrier.
+// whose CurrentAccount is the article's owner, so reads and writes go through the FR-003 barrier. That includes the
+// owner's model key (AccountApiKeys): the model is only ever called with the key of the article's own account.
 public sealed class GenerationProcessor(
     IServiceScopeFactory scopes,
     IQuestionGenerator generator,
@@ -69,6 +72,31 @@ public sealed class GenerationProcessor(
             return true;
         }
 
+        // The owner's key, read in the owner's scope (no second barrier exception). Checked before the claim: without
+        // a key the article fails at once, with no attempt used and no model call; its content is left as it is.
+        string? apiKey = null;
+        if (generator.RequiresApiKey)
+        {
+            var keys = scope.ServiceProvider.GetRequiredService<AccountApiKeys>();
+            try
+            {
+                apiKey = await keys.GetPlaintextAsync(ct);
+            }
+            catch (CryptographicException)
+            {
+                // The ciphertext cannot be decrypted (e.g. the key ring was lost): for the owner it is the same as no
+                // key, and only a new key in Settings helps. The exception's message is not recorded.
+                apiKey = null;
+            }
+
+            if (string.IsNullOrWhiteSpace(apiKey))
+            {
+                await RecordFailureAsync(db, article, QuestionGenerationErrorCategory.ApiKeyMissing,
+                    "the account has no usable API key", settings);
+                return true;
+            }
+        }
+
         article.GenerationStatus = GenerationStatus.Generating;
         article.GenerationStartedAt = now;
         article.GenerationAttempts++;
@@ -82,7 +110,7 @@ public sealed class GenerationProcessor(
         IReadOnlyList<GeneratedQuestion> questions;
         try
         {
-            var generated = await generator.GenerateAsync(article.Title, article.Content, ct);
+            var generated = await generator.GenerateAsync(apiKey, article.Title, article.Content, ct);
             questions = QuestionSetValidator.Validate(generated, settings.MinQuestions, settings.MaxQuestions, Random.Shared);
         }
         catch (QuestionGenerationException ex)
@@ -160,12 +188,13 @@ public sealed class GenerationProcessor(
         (article.GenerationStatus == GenerationStatus.Generating && article.GenerationStartedAt < staleBefore);
 
     // 4. Transient/InvalidOutput with attempts left: back to Queued (one automatic retry by default).
-    // Otherwise, and always for Permanent: Failed with the category. No questions are written on failure.
+    // Otherwise, and always for every other category (Permanent, ApiKeyMissing, ApiKeyRejected, any new one): Failed
+    // with the category, so a key problem never turns into paid retries. No questions are written on failure.
     // `reason` is logged as is, so it must never carry the article, a model response or a key.
     private async Task RecordFailureAsync(
         RewiseDbContext db, Article article, QuestionGenerationErrorCategory category, string reason, GenerationOptions settings)
     {
-        var retry = category != QuestionGenerationErrorCategory.Permanent && article.GenerationAttempts < settings.MaxAttempts;
+        var retry = IsRetryable(category) && article.GenerationAttempts < settings.MaxAttempts;
 
         article.GenerationStatus = retry ? GenerationStatus.Queued : GenerationStatus.Failed;
         // Only a final failure carries a category; a re-queued article reads as plain Queued (the log keeps the cause).
@@ -193,6 +222,10 @@ public sealed class GenerationProcessor(
                 article.Id, category, article.GenerationAttempts, article.GenerationStatus, reason);
         }
     }
+
+    // An explicit list: a category added later is final unless it is named here.
+    private static bool IsRetryable(QuestionGenerationErrorCategory category) =>
+        category is QuestionGenerationErrorCategory.Transient or QuestionGenerationErrorCategory.InvalidOutput;
 
     private const string FailureTemplate = "Article {ArticleId} generation failed ({Category}, attempt {Attempt}), now {Status}: {Reason}";
 

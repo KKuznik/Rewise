@@ -2,11 +2,15 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
+using rewise.Api;
 using rewise.Articles;
 using rewise.Data;
+using rewise.Generation;
 using Xunit;
 
 namespace rewise.Tests;
@@ -192,6 +196,59 @@ public sealed class ArticleEndpointsTests(ApiFactory api) : IClassFixture<ApiFac
         var seeded = await SeedArticleAsync(other.AccountId, GenerationStatus.Ready);
         await api.SeedRequestsAsync(other.AccountId, seeded, Limits.DailyGenerationLimit, DateTimeOffset.UtcNow.AddHours(-1));
         using var caller = await CreateAccountAsync();
+
+        using var response = await caller.Client.PostAsJsonAsync("/api/articles", new { content = Content(Limits.MinContentLength) });
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Add_without_an_api_key_returns_409_api_key_required_and_saves_nothing()
+    {
+        using var caller = await api.CreateCallerAsync();
+
+        using var response = await caller.Client.PostAsJsonAsync("/api/articles", new { content = Content(Limits.MinContentLength) });
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal(ArticleEndpoints.ApiKeyRequiredCode, await ReadProblemCodeAsync(response));
+        // No article and no generation request: the daily limit is not used either.
+        await AssertNothingSavedAsync(caller.AccountId);
+    }
+
+    [Fact]
+    public async Task Add_without_an_api_key_still_validates_the_body_first()
+    {
+        using var caller = await api.CreateCallerAsync();
+
+        using var response = await caller.Client.PostAsJsonAsync("/api/articles", new { content = "too short" });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        await AssertNothingSavedAsync(caller.AccountId);
+    }
+
+    [Fact]
+    public async Task Add_after_the_key_is_removed_returns_409_api_key_required()
+    {
+        using var caller = await CreateAccountAsync();
+        await api.RemoveApiKeyAsync(caller.AccountId);
+
+        using var response = await caller.Client.PostAsJsonAsync("/api/articles", new { content = Content(Limits.MinContentLength) });
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal(ArticleEndpoints.ApiKeyRequiredCode, await ReadProblemCodeAsync(response));
+        await AssertNothingSavedAsync(caller.AccountId);
+    }
+
+    [Fact]
+    public async Task Add_with_a_generator_that_needs_no_key_does_not_require_one()
+    {
+        // The Sample generator (Development only) calls no model, so an account without a key can add articles.
+        await using var app = api.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<IQuestionGenerator>();
+            services.AddSingleton<IQuestionGenerator, SampleQuestionGenerator>();
+        }));
+        using var caller = await api.CreateCallerAsync(app);
 
         using var response = await caller.Client.PostAsJsonAsync("/api/articles", new { content = Content(Limits.MinContentLength) });
 
@@ -520,6 +577,36 @@ public sealed class ArticleEndpointsTests(ApiFactory api) : IClassFixture<ApiFac
     }
 
     [Fact]
+    public async Task Retry_without_an_api_key_returns_409_api_key_required_and_leaves_the_article_failed()
+    {
+        using var caller = await api.CreateCallerAsync();
+        var article = await SeedArticleAsync(caller.AccountId, GenerationStatus.Failed);
+
+        using var retry = await caller.Client.PostAsync($"/api/articles/{article}/retry", content: null);
+
+        Assert.Equal(HttpStatusCode.Conflict, retry.StatusCode);
+        Assert.Equal(ArticleEndpoints.ApiKeyRequiredCode, await ReadProblemCodeAsync(retry));
+        await using var db = api.CreateContext(caller.AccountId);
+        var saved = await db.Articles.SingleAsync(a => a.Id == article);
+        Assert.Equal(GenerationStatus.Failed, saved.GenerationStatus);
+        Assert.Equal(SeededContent, saved.Content);
+        Assert.False(await db.GenerationRequests.AnyAsync());
+    }
+
+    [Fact]
+    public async Task Retry_of_a_queued_article_without_an_api_key_is_the_plain_409()
+    {
+        // The state check comes first; its 409 carries no api-key-required code.
+        using var caller = await api.CreateCallerAsync();
+        var article = await SeedArticleAsync(caller.AccountId, GenerationStatus.Queued);
+
+        using var retry = await caller.Client.PostAsync($"/api/articles/{article}/retry", content: null);
+
+        Assert.Equal(HttpStatusCode.Conflict, retry.StatusCode);
+        Assert.Null(await ReadProblemCodeAsync(retry));
+    }
+
+    [Fact]
     public async Task Retry_over_the_daily_limit_returns_429_and_leaves_the_article_failed()
     {
         using var caller = await CreateAccountAsync();
@@ -731,7 +818,8 @@ public sealed class ArticleEndpointsTests(ApiFactory api) : IClassFixture<ApiFac
 
     private sealed record CreatedDto(Guid Id);
 
-    private Task<Caller> CreateAccountAsync() => api.CreateCallerAsync();
+    // With a model key: without one, add and retry stop at 409 api-key-required (tested on their own).
+    private Task<Caller> CreateAccountAsync() => api.CreateCallerWithApiKeyAsync();
 
     // Words separated by spaces, exactly `length` characters long, with no leading or trailing whitespace.
     private static string Content(int length)
@@ -824,6 +912,14 @@ public sealed class ArticleEndpointsTests(ApiFactory api) : IClassFixture<ApiFac
         Assert.NotNull(dto);
         await using var db = api.CreateContext(caller.AccountId);
         return (await db.Articles.SingleAsync(a => a.Id == dto.Id)).Title;
+    }
+
+    // The ProblemDetails `code` extension, or null when the body has none.
+    private static async Task<string?> ReadProblemCodeAsync(HttpResponseMessage response)
+    {
+        using var body = await response.Content.ReadFromJsonAsync<JsonDocument>();
+        Assert.NotNull(body);
+        return body.RootElement.TryGetProperty("code", out var code) ? code.GetString() : null;
     }
 
     private async Task AssertNothingSavedAsync(Guid accountId)

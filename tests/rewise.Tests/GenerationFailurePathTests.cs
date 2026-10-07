@@ -291,7 +291,7 @@ public sealed class GenerationFailurePathTests(ApiFactory api) : IClassFixture<A
     private Task DrainAsync() => ApiFactory.DrainGenerationQueueAsync(Processor);
 
     // Owned rows carry a real FK to the account table, so each test account is a row in asp_net_users.
-    private Task<Guid> CreateAccountAsync() => api.CreateAccountRowAsync();
+    private Task<Guid> CreateAccountAsync() => api.CreateAccountRowWithApiKeyAsync();
 
     // A queued article written as its owner, as the add endpoint does, stamped with the test's clock.
     // attempts > 0 is an automatic retry waiting in the queue (RetryDelaySeconds is 0 in tests, so it is claimable at once).

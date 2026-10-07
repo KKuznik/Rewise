@@ -8,7 +8,8 @@ using OpenAI.Chat;
 namespace rewise.Generation;
 
 // FR-007 through OpenAI Chat Completions with a strict JSON schema (structured outputs).
-// A singleton with one ChatClient. The client's own retries are off: the worker's bounded retry is the only one.
+// A singleton that holds no key: each call builds its ChatClient with the article owner's key, passed in by the
+// processor. The client's own retries are off: the worker's bounded retry is the only one.
 // The generator writes no records of its own: the cause of a failure travels in the QuestionGenerationException
 // message (status, error code, limits, type names only), and the processor records it once, with the article id.
 public sealed class OpenAiQuestionGenerator : IQuestionGenerator
@@ -45,7 +46,8 @@ public sealed class OpenAiQuestionGenerator : IQuestionGenerator
 
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
 
-    private readonly ChatClient _client;
+    private readonly string _model;
+    private readonly PipelineTransport? _transport;
     private readonly GenerationOptions _generation;
     private readonly int _timeoutSeconds;
 
@@ -63,32 +65,32 @@ public sealed class OpenAiQuestionGenerator : IQuestionGenerator
         PipelineTransport? transport)
     {
         var options = openAi.Value;
-        // ValidateOnStart has already rejected a missing key or model; this only narrows the nullable types.
-        if (string.IsNullOrWhiteSpace(options.ApiKey) || string.IsNullOrWhiteSpace(options.Model))
+        // ValidateOnStart has already rejected a missing model; this only narrows the nullable type.
+        if (string.IsNullOrWhiteSpace(options.Model))
         {
-            throw new InvalidOperationException("OpenAI:ApiKey and OpenAI:Model must be set.");
+            throw new InvalidOperationException("OpenAI:Model must be set.");
         }
 
-        var clientOptions = new OpenAIClientOptions
-        {
-            RetryPolicy = new ClientRetryPolicy(maxRetries: 0),
-            NetworkTimeout = TimeSpan.FromSeconds(options.TimeoutSeconds),
-        };
-        if (transport is not null)
-        {
-            clientOptions.Transport = transport;
-        }
-
-        _client = new ChatClient(options.Model, new ApiKeyCredential(options.ApiKey), clientOptions);
+        _model = options.Model;
+        _transport = transport;
         _generation = generation.Value;
         _timeoutSeconds = options.TimeoutSeconds;
     }
 
-    // Every call is paid by an OpenAI key.
+    // Every call is paid by the article owner's OpenAI key.
     public bool RequiresApiKey => true;
 
-    public async Task<IReadOnlyList<GeneratedQuestion>> GenerateAsync(string title, string content, CancellationToken ct)
+    public async Task<IReadOnlyList<GeneratedQuestion>> GenerateAsync(string? apiKey, string title, string content, CancellationToken ct)
     {
+        // The processor checks the key before it claims the job, so a missing one here is a programming error.
+        // The parameter name only: never the value.
+        if (string.IsNullOrWhiteSpace(apiKey))
+        {
+            throw new ArgumentException("The OpenAI generator needs the article owner's API key.", nameof(apiKey));
+        }
+
+        var client = CreateClient(apiKey);
+
         // A fresh marker per call, so text inside the article cannot close the data block early.
         // The title is user input too, so it sits inside the block with the content.
         var marker = $"ARTICLE-{Guid.NewGuid():N}";
@@ -106,7 +108,7 @@ public sealed class OpenAiQuestionGenerator : IQuestionGenerator
         ChatCompletion completion;
         try
         {
-            completion = (await _client.CompleteChatAsync(messages, options, ct)).Value;
+            completion = (await client.CompleteChatAsync(messages, options, ct)).Value;
         }
         catch (ClientResultException ex) when (ex.Status == 0 && ex.InnerException is HttpRequestException or IOException)
         {
@@ -119,8 +121,10 @@ public sealed class OpenAiQuestionGenerator : IQuestionGenerator
             var (code, type) = ReadErrorCodeAndType(ex);
             var category = ex.Status switch
             {
-                // An exhausted quota is a 429 too, but it stays exhausted until someone pays: retrying cannot help.
-                429 when code == "insufficient_quota" => QuestionGenerationErrorCategory.Permanent,
+                // The account's key is refused, or lacks permission: only another key in Settings helps.
+                401 or 403 => QuestionGenerationErrorCategory.ApiKeyRejected,
+                // An exhausted quota is a 429 too, but it stays exhausted until the key's owner pays: retrying cannot help.
+                429 when code == "insufficient_quota" => QuestionGenerationErrorCategory.ApiKeyRejected,
                 // 0: no response at all (network failure).
                 0 or 408 or 429 or >= 500 => QuestionGenerationErrorCategory.Transient,
                 _ => QuestionGenerationErrorCategory.Permanent,
@@ -183,6 +187,23 @@ public sealed class OpenAiQuestionGenerator : IQuestionGenerator
         return set.Questions
             .Select(q => new GeneratedQuestion(q?.Text ?? string.Empty, q?.Options ?? [], q?.CorrectOptionIndex ?? -1))
             .ToList();
+    }
+
+    // A cheap object, built per call so the singleton never keeps an account's key. Same options for every call:
+    // no SDK retries, the configured network timeout.
+    private ChatClient CreateClient(string apiKey)
+    {
+        var clientOptions = new OpenAIClientOptions
+        {
+            RetryPolicy = new ClientRetryPolicy(maxRetries: 0),
+            NetworkTimeout = TimeSpan.FromSeconds(_timeoutSeconds),
+        };
+        if (_transport is not null)
+        {
+            clientOptions.Transport = _transport;
+        }
+
+        return new ChatClient(_model, new ApiKeyCredential(apiKey), clientOptions);
     }
 
     // Type names only: the exception's own message may carry a host name or a proxy address.

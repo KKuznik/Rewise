@@ -21,7 +21,7 @@ public sealed class DailyLimitConcurrencyTests(ApiFactory api) : IClassFixture<A
     [Fact]
     public async Task Parallel_adds_one_below_the_limit_accept_exactly_one()
     {
-        using var caller = await api.CreateCallerAsync();
+        using var caller = await api.CreateCallerWithApiKeyAsync();
         var seeded = await api.SeedArticleAsync(caller.AccountId, GenerationStatus.Ready);
         await api.SeedRequestsAsync(caller.AccountId, seeded, Limits.DailyGenerationLimit - 1, DateTimeOffset.UtcNow.AddHours(-1));
 
@@ -36,7 +36,7 @@ public sealed class DailyLimitConcurrencyTests(ApiFactory api) : IClassFixture<A
     [Fact]
     public async Task Parallel_retries_of_different_articles_one_below_the_limit_accept_exactly_one()
     {
-        using var caller = await api.CreateCallerAsync();
+        using var caller = await api.CreateCallerWithApiKeyAsync();
         var failed = new List<Guid>();
         for (var i = 0; i < ParallelRequests; i++)
         {
@@ -56,7 +56,7 @@ public sealed class DailyLimitConcurrencyTests(ApiFactory api) : IClassFixture<A
     [Fact]
     public async Task Parallel_adds_from_zero_accept_exactly_the_limit()
     {
-        using var caller = await api.CreateCallerAsync();
+        using var caller = await api.CreateCallerWithApiKeyAsync();
         const int over = 5;
         var limit = Limits.DailyGenerationLimit;
 
@@ -71,7 +71,7 @@ public sealed class DailyLimitConcurrencyTests(ApiFactory api) : IClassFixture<A
     [Fact]
     public async Task Parallel_adds_and_retries_one_below_the_limit_accept_exactly_one_in_total()
     {
-        using var caller = await api.CreateCallerAsync();
+        using var caller = await api.CreateCallerWithApiKeyAsync();
         var failed = new List<Guid>();
         for (var i = 0; i < ParallelRequests / 2; i++)
         {
@@ -96,7 +96,7 @@ public sealed class DailyLimitConcurrencyTests(ApiFactory api) : IClassFixture<A
     [Fact]
     public async Task Parallel_retries_of_one_article_accept_exactly_one_and_log_one_request()
     {
-        using var caller = await api.CreateCallerAsync();
+        using var caller = await api.CreateCallerWithApiKeyAsync();
         var article = await api.SeedArticleAsync(caller.AccountId, GenerationStatus.Failed);
 
         var statuses = await SendTogetherAsync(caller, Enumerable.Range(0, ParallelRequests).Select(_ => RetryRequest(article)));

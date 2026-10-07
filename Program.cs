@@ -82,7 +82,7 @@ builder.Services.AddOptions<CrossLibrarySessionOptions>()
 builder.Services.AddSingleton<ISessionQuestionSelector, WeightedSessionQuestionSelector>();
 
 // FR-007: the model is called only by the generation worker, never from a request.
-// The key comes from configuration (dotnet user-secrets locally); a missing key or model stops startup.
+// The app holds no model key: every account saves its own (Settings), and the processor reads the article owner's.
 builder.Services.AddOptions<GenerationOptions>()
     .BindConfiguration(GenerationOptions.SectionName)
     .ValidateDataAnnotations()
@@ -97,7 +97,7 @@ var generator = builder.Configuration.GetValue(
     $"{GenerationOptions.SectionName}:{nameof(GenerationOptions.Generator)}", GenerationOptions.OpenAiGenerator);
 if (string.Equals(generator, GenerationOptions.SampleGenerator, StringComparison.OrdinalIgnoreCase))
 {
-    // Fixed sample questions while no model key is available; never outside Development.
+    // Fixed sample questions without a model call, so no account needs a key; never outside Development.
     if (!builder.Environment.IsDevelopment())
     {
         throw new InvalidOperationException(

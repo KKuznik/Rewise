@@ -175,6 +175,47 @@ public sealed class GenerationLoggingTests(ApiFactory api) : IClassFixture<ApiFa
         AssertNoLeak();
     }
 
+    [Fact]
+    public async Task A_rejected_account_key_is_one_error_and_the_key_never_reaches_the_log()
+    {
+        // The account's own key carries the marker: no line, success or failure, may quote it.
+        var owner = await api.CreateAccountRowWithApiKeyAsync(KeyWithMarker());
+        var title = NewTitle();
+        Fake.Script(title, FakeQuestionGenerator.Fail(QuestionGenerationErrorCategory.ApiKeyRejected));
+        var id = await SeedArticleAsync(owner, title);
+        var succeeded = NewTitle();
+        var readyId = await SeedArticleAsync(owner, succeeded);
+
+        await DrainAsync();
+
+        var failed = Assert.Single(FailuresFor(id));
+        Assert.Equal(GenerationLogEvents.GenerationFailed.Id, failed.EventId);
+        Assert.Equal(LogLevel.Error, failed.Level);
+        Assert.Equal(nameof(QuestionGenerationErrorCategory.ApiKeyRejected), failed.Value("Category"));
+        Assert.Single(EntriesFor(readyId), e => e.EventId == GenerationLogEvents.GenerationReady.Id);
+        AssertNoLeak();
+    }
+
+    [Fact]
+    public async Task A_missing_account_key_is_one_error_without_a_model_call()
+    {
+        var owner = await api.CreateAccountRowAsync();
+        var title = NewTitle();
+        var id = await SeedArticleAsync(owner, title);
+
+        await DrainAsync();
+
+        var failed = Assert.Single(FailuresFor(id));
+        Assert.Equal(GenerationLogEvents.GenerationFailed.Id, failed.EventId);
+        Assert.Equal(LogLevel.Error, failed.Level);
+        Assert.Equal(nameof(QuestionGenerationErrorCategory.ApiKeyMissing), failed.Value("Category"));
+        Assert.Equal("the account has no usable API key", failed.Value("Reason"));
+        Assert.Equal(0, Fake.CallsFor(title));
+        AssertNoLeak();
+    }
+
+    private static string KeyWithMarker() => $"sk-{LeakMarker}-{Guid.NewGuid():N}";
+
     // Created per call, so each attempt throws its own instance with its own stack.
     private static InvalidOperationException Bug() =>
         new($"{LeakMarker} outer message", new FormatException($"{LeakMarker} inner"));
@@ -204,7 +245,7 @@ public sealed class GenerationLoggingTests(ApiFactory api) : IClassFixture<ApiFa
     private Task DrainAsync() => ApiFactory.DrainGenerationQueueAsync(Processor);
 
     // Owned rows carry a real FK to the account table, so each test account is a row in asp_net_users.
-    private Task<Guid> CreateAccountAsync() => api.CreateAccountRowAsync();
+    private Task<Guid> CreateAccountAsync() => api.CreateAccountRowWithApiKeyAsync();
 
     // An article written as its owner, as the add endpoint does.
     private Task<Guid> SeedArticleAsync(

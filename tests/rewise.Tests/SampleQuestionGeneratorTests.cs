@@ -12,7 +12,7 @@ public sealed class SampleQuestionGeneratorTests(ApiFactory api) : IClassFixture
     public async Task Sample_set_passes_the_question_set_validator()
     {
         var settings = new GenerationOptions();
-        var generated = await new SampleQuestionGenerator().GenerateAsync("title", "content", CancellationToken.None);
+        var generated = await new SampleQuestionGenerator().GenerateAsync(apiKey: null, "title", "content", CancellationToken.None);
 
         var questions = QuestionSetValidator.Validate(generated, settings.MinQuestions, settings.MaxQuestions, new Random(1));
 

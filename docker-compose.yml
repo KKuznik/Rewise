@@ -43,10 +43,7 @@ services:
       # Configured by environment variable, as Container Apps will do (secretref), never a file.
       # ASPNETCORE_ENVIRONMENT is deliberately unset: the image default (Production) is what deploys.
       ConnectionStrings__Rewise: Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
-      # Production runs the OpenAI generator (Generation:Generator=Sample is Development-only), so this profile needs
-      # a real key in .env. Not `:?`: Compose interpolates every service, so that would also block `up -d` for postgres;
-      # an empty key stops the API at startup instead ('OpenAI:ApiKey' is not set).
-      OpenAI__ApiKey: ${OPENAI_API_KEY:-}
+      # No model key: Production runs the OpenAI generator, and each account saves its own key in Settings.
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:

@@ -1,4 +1,5 @@
 using System.ClientModel.Primitives;
+using System.Collections.Concurrent;
 using System.Net;
 using System.Text;
 using System.Text.Json;
@@ -10,9 +11,10 @@ using Xunit.Abstractions;
 namespace rewise.Tests;
 
 // The mapping from OpenAI's answers to a failure category (the S-02 rule: 429/5xx/timeout/network → Transient,
-// unusable output → InvalidOutput, 400/401/403 and an exhausted quota → Permanent). The category decides whether a paid
-// call is repeated, and the message is the only record of the cause, so both are checked behind a fake HTTP handler:
-// no database, no real model call.
+// unusable output → InvalidOutput, other 4xx → Permanent; since BYOK, 401/403 and an exhausted quota → ApiKeyRejected,
+// because only another key of the account can help). The category decides whether a paid call is repeated, and the
+// message is the only record of the cause, so both are checked behind a fake HTTP handler: no database, no real model
+// call. The key is the article owner's, passed with each call; the handler checks it reaches the Authorization header.
 [Trait("Category", "NoDocker")]
 public sealed class OpenAiQuestionGeneratorTests(ITestOutputHelper output)
 {
@@ -20,18 +22,58 @@ public sealed class OpenAiQuestionGeneratorTests(ITestOutputHelper output)
     private const string Title = "Title-LEAK-MARKER-7f3a";
     private const string Content = "Content-LEAK-MARKER-9c1e: the article text that must never reach a log or an error message.";
 
-    [Theory]
-    [InlineData(HttpStatusCode.BadRequest)]
-    [InlineData(HttpStatusCode.Unauthorized)]
-    [InlineData(HttpStatusCode.Forbidden)]
-    public async Task Rejected_request_is_permanent(HttpStatusCode status)
+    [Fact]
+    public async Task Rejected_request_is_permanent()
     {
-        var handler = FakeHandler.Returning(() => ErrorResponse(status));
+        var handler = FakeHandler.Returning(() => ErrorResponse(HttpStatusCode.BadRequest));
 
         var ex = await AssertFailsAsync(handler, QuestionGenerationErrorCategory.Permanent);
 
         Assert.Equal(1, handler.RequestCount);
+        Assert.Contains("400", ex.Message);
+    }
+
+    // The account's key is refused or lacks permission: only another key in Settings helps, so it is not retried.
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized)]
+    [InlineData(HttpStatusCode.Forbidden)]
+    public async Task Rejected_key_is_api_key_rejected(HttpStatusCode status)
+    {
+        var handler = FakeHandler.Returning(() => ErrorResponse(status));
+
+        var ex = await AssertFailsAsync(handler, QuestionGenerationErrorCategory.ApiKeyRejected);
+
+        Assert.Equal(1, handler.RequestCount);
         Assert.Contains(((int)status).ToString(), ex.Message);
+    }
+
+    [Fact]
+    public async Task The_key_of_each_call_is_the_one_sent_to_OpenAI()
+    {
+        const string json = """{"questions":[{"text":"Q?","options":["A","B","C","D"],"correctOptionIndex":0}]}""";
+        var handler = FakeHandler.Returning(() => Completion(json));
+        var generator = CreateGenerator(handler);
+
+        await generator.GenerateAsync("sk-key-of-account-a", Title, Content, CancellationToken.None);
+        await generator.GenerateAsync("sk-key-of-account-b", Title, Content, CancellationToken.None);
+
+        // One singleton, no key of its own: each call carries its account's key and nothing else.
+        Assert.Equal(["Bearer sk-key-of-account-a", "Bearer sk-key-of-account-b"], handler.Authorizations);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task A_call_without_a_key_is_a_programming_error_and_reaches_no_one(string? apiKey)
+    {
+        var handler = FakeHandler.Returning(() => Completion("{}"));
+        var generator = CreateGenerator(handler);
+
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => generator.GenerateAsync(apiKey, Title, Content, CancellationToken.None));
+
+        Assert.Equal(0, handler.RequestCount);
     }
 
     [Theory]
@@ -59,14 +101,14 @@ public sealed class OpenAiQuestionGeneratorTests(ITestOutputHelper output)
         Assert.Equal(1, handler.RequestCount);
     }
 
-    // An exhausted quota answers 429 like a rate limit, but stays exhausted until someone pays: not retried.
+    // An exhausted quota answers 429 like a rate limit, but stays exhausted until the key's owner pays: not retried.
     [Fact]
-    public async Task Exhausted_quota_is_permanent_and_named()
+    public async Task Exhausted_quota_is_api_key_rejected_and_named()
     {
         var handler = FakeHandler.Returning(
             () => ErrorResponse(HttpStatusCode.TooManyRequests, code: "insufficient_quota", type: "insufficient_quota"));
 
-        var ex = await AssertFailsAsync(handler, QuestionGenerationErrorCategory.Permanent);
+        var ex = await AssertFailsAsync(handler, QuestionGenerationErrorCategory.ApiKeyRejected);
 
         Assert.Equal(1, handler.RequestCount);
         Assert.Contains("insufficient_quota", ex.Message);
@@ -84,12 +126,12 @@ public sealed class OpenAiQuestionGeneratorTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public async Task Invalid_key_is_permanent_and_named()
+    public async Task Invalid_key_is_api_key_rejected_and_named()
     {
         var handler = FakeHandler.Returning(
             () => ErrorResponse(HttpStatusCode.Unauthorized, code: "invalid_api_key", type: "invalid_request_error"));
 
-        var ex = await AssertFailsAsync(handler, QuestionGenerationErrorCategory.Permanent);
+        var ex = await AssertFailsAsync(handler, QuestionGenerationErrorCategory.ApiKeyRejected);
 
         Assert.Equal("OpenAI returned status 401 (invalid_api_key, invalid_request_error).", ex.Message);
     }
@@ -98,8 +140,9 @@ public sealed class OpenAiQuestionGeneratorTests(ITestOutputHelper output)
     [Theory]
     [InlineData(HttpStatusCode.TooManyRequests, "", QuestionGenerationErrorCategory.Transient)]
     [InlineData(HttpStatusCode.TooManyRequests, "<html>Too Many Requests</html>", QuestionGenerationErrorCategory.Transient)]
-    [InlineData(HttpStatusCode.Unauthorized, "not json at all", QuestionGenerationErrorCategory.Permanent)]
-    [InlineData(HttpStatusCode.Unauthorized, "[1,2,3]", QuestionGenerationErrorCategory.Permanent)]
+    [InlineData(HttpStatusCode.Unauthorized, "not json at all", QuestionGenerationErrorCategory.ApiKeyRejected)]
+    [InlineData(HttpStatusCode.Unauthorized, "[1,2,3]", QuestionGenerationErrorCategory.ApiKeyRejected)]
+    [InlineData(HttpStatusCode.BadRequest, "not json at all", QuestionGenerationErrorCategory.Permanent)]
     [InlineData(HttpStatusCode.InternalServerError, """{"error":"plain string"}""", QuestionGenerationErrorCategory.Transient)]
     [InlineData(HttpStatusCode.InternalServerError, """{"error":{"code":42,"type":null}}""", QuestionGenerationErrorCategory.Transient)]
     public async Task Unreadable_error_body_falls_back_to_the_status(
@@ -122,7 +165,7 @@ public sealed class OpenAiQuestionGeneratorTests(ITestOutputHelper output)
             type: "invalid_request_error",
             message: $"Incorrect API key provided: {ApiKey}. LEAK-MARKER-provider"));
 
-        var ex = await AssertFailsAsync(handler, QuestionGenerationErrorCategory.Permanent);
+        var ex = await AssertFailsAsync(handler, QuestionGenerationErrorCategory.ApiKeyRejected);
 
         Assert.DoesNotContain("Incorrect API key", ex.Message);
     }
@@ -148,7 +191,7 @@ public sealed class OpenAiQuestionGeneratorTests(ITestOutputHelper output)
         var handler = FakeHandler.Returning(
             () => ErrorResponse(HttpStatusCode.Unauthorized, code: new string('a', 65), type: "invalid_request_error"));
 
-        var ex = await AssertFailsAsync(handler, QuestionGenerationErrorCategory.Permanent);
+        var ex = await AssertFailsAsync(handler, QuestionGenerationErrorCategory.ApiKeyRejected);
 
         Assert.Equal("OpenAI returned status 401 (invalid_request_error).", ex.Message);
     }
@@ -185,7 +228,7 @@ public sealed class OpenAiQuestionGeneratorTests(ITestOutputHelper output)
         var generator = CreateGenerator(handler);
         using var cts = new CancellationTokenSource();
 
-        var call = generator.GenerateAsync(Title, Content, cts.Token);
+        var call = generator.GenerateAsync(ApiKey, Title, Content, cts.Token);
         await handler.RequestStarted.WaitAsync(TimeSpan.FromSeconds(30));
         cts.Cancel();
 
@@ -235,7 +278,7 @@ public sealed class OpenAiQuestionGeneratorTests(ITestOutputHelper output)
         var handler = FakeHandler.Returning(() => Completion(json));
         var generator = CreateGenerator(handler);
 
-        var questions = await generator.GenerateAsync(Title, Content, CancellationToken.None);
+        var questions = await generator.GenerateAsync(ApiKey, Title, Content, CancellationToken.None);
 
         Assert.Collection(
             questions,
@@ -262,7 +305,7 @@ public sealed class OpenAiQuestionGeneratorTests(ITestOutputHelper output)
         var generator = CreateGenerator(handler, timeoutSeconds);
 
         var ex = await Assert.ThrowsAsync<QuestionGenerationException>(
-            () => generator.GenerateAsync(Title, Content, CancellationToken.None));
+            () => generator.GenerateAsync(ApiKey, Title, Content, CancellationToken.None));
 
         Assert.Equal(expected, ex.Category);
         Assert.DoesNotContain(Title, ex.Message);
@@ -274,7 +317,7 @@ public sealed class OpenAiQuestionGeneratorTests(ITestOutputHelper output)
 
     private static OpenAiQuestionGenerator CreateGenerator(FakeHandler handler, int timeoutSeconds = 120) =>
         new(
-            Options.Create(new OpenAiOptions { ApiKey = ApiKey, Model = "test-model", TimeoutSeconds = timeoutSeconds }),
+            Options.Create(new OpenAiOptions { Model = "test-model", TimeoutSeconds = timeoutSeconds }),
             Options.Create(new GenerationOptions()),
             new HttpClientPipelineTransport(new HttpClient(handler)));
 
@@ -308,13 +351,17 @@ public sealed class OpenAiQuestionGeneratorTests(ITestOutputHelper output)
     private static HttpResponseMessage Json(HttpStatusCode status, string body) =>
         new(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
 
-    // Counts requests; per test it answers, throws, or waits until its request is cancelled.
+    // Counts requests and records their Authorization headers; per test it answers, throws, or waits until its
+    // request is cancelled.
     private sealed class FakeHandler(Func<CancellationToken, Task<HttpResponseMessage>> respond) : HttpMessageHandler
     {
         private readonly TaskCompletionSource _requestStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly ConcurrentQueue<string?> _authorizations = new();
         private int _requestCount;
 
         public int RequestCount => Volatile.Read(ref _requestCount);
+
+        public IReadOnlyList<string?> Authorizations => _authorizations.ToArray();
 
         public Task RequestStarted => _requestStarted.Task;
 
@@ -331,6 +378,7 @@ public sealed class OpenAiQuestionGeneratorTests(ITestOutputHelper output)
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Interlocked.Increment(ref _requestCount);
+            _authorizations.Enqueue(request.Headers.Authorization?.ToString());
             _requestStarted.TrySetResult();
             return respond(cancellationToken);
         }

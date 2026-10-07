@@ -1,6 +1,6 @@
 namespace rewise.Generation;
 
-// Local stand-in for the model while no OpenAI key is available: every article gets the same fixed question set.
+// Local stand-in for the model, needing no account key: every article gets the same fixed question set.
 // Selected with Generation:Generator = "Sample" (appsettings.Development.json); Program.cs refuses it outside
 // Development, so a deployed API never serves sample questions. The questions do not come from the article (FR-007).
 public sealed class SampleQuestionGenerator : IQuestionGenerator
@@ -25,7 +25,7 @@ public sealed class SampleQuestionGenerator : IQuestionGenerator
     // No model is called, so no key is needed.
     public bool RequiresApiKey => false;
 
-    public async Task<IReadOnlyList<GeneratedQuestion>> GenerateAsync(string title, string content, CancellationToken ct)
+    public async Task<IReadOnlyList<GeneratedQuestion>> GenerateAsync(string? apiKey, string title, string content, CancellationToken ct)
     {
         await Task.Delay(SimulatedLatency, ct);
         return Questions;
