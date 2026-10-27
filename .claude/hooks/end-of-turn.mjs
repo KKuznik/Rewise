@@ -4,6 +4,8 @@
 // .NET: dotnet build rewise.sln (CS errors and warnings — the baseline has 0), then dotnet test: the whole suite when
 // Docker is up, otherwise only the Category=NoDocker classes; the integration tests are then left to the commit gate
 // (.githooks/pre-commit), which runs the full suite and blocks without Docker.
+// CI reviewer (.github/actions/ai-reviewer): typecheck, tests and the dist/ build — the commit gate's `npm run check`
+// without its last step (dist/ vs the index), which would fail on every unstaged rebuild; the build here keeps dist/ in step.
 // One retry: when this hook already sent the agent back, let it finish; the commit gate catches the rest.
 // Mechanics (env without UPDATE_CONTRACT_FIXTURES, output parsing, path classes) are shared with .githooks/pre-commit.mjs.
 import { readFileSync, existsSync } from 'node:fs';
@@ -18,6 +20,8 @@ import {
   isWeb,
   isWebSource,
   isDotnet,
+  isReviewer,
+  reviewerDir as reviewerRel,
 } from '../../.githooks/gates.mjs';
 
 let payload = {};
@@ -31,6 +35,7 @@ if (payload.stop_hook_active === true || Number(payload.loop_count ?? 0) > 0) pr
 
 const projectDir = process.env.CLAUDE_PROJECT_DIR || payload.cwd || process.cwd();
 const webDir = path.join(projectDir, 'web');
+const reviewerDir = path.join(projectDir, reviewerRel);
 
 const git = (args) => run(`git ${args}`, projectDir, 15_000);
 const changed = [
@@ -48,6 +53,7 @@ const lintFiles = webChanged
   .filter((f) => isWebSource(f) && existsSync(path.join(projectDir, f)))
   .map((f) => f.slice('web/'.length));
 const dotnetChanged = changed.some(isDotnet);
+const reviewerChanged = changed.some(isReviewer);
 
 const report = [];
 const notes = [];
@@ -92,6 +98,17 @@ if (dotnetChanged) {
           'run in the commit gate (.githooks/pre-commit), which blocks the commit until Docker is up.',
       );
     }
+  }
+}
+
+if (reviewerChanged) {
+  if (!existsSync(path.join(reviewerDir, 'node_modules'))) {
+    notes.push(`No node_modules in ${reviewerRel}/, so the reviewer checks did not run: run \`npm ci\` there.`);
+  } else {
+    const cmd = 'npm run typecheck && npm test && npm run build';
+    const r = run(cmd, reviewerDir, 60_000);
+    if (!r.ok) report.push(`Reviewer checks (${cmd} in ${reviewerRel}/) fail${r.timedOut ? ' (timed out)' : ''}:
+${tail(r.out)}`);
   }
 }
 

@@ -370,23 +370,23 @@ state dopisać workflow. Uwaga, że workflow nie działa do zniesienia fazy loca
 
 #### Automated
 
-- [x] 2.1 `actionlint` bez uwag: `docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7`
-- [x] 2.2 Testy i zgodność `dist/` nadal zielone: `npm run check` w `.github/actions/ai-reviewer`
-- [x] 2.3 Brak interpolacji `${{ github.event.pull_request.* }}` wewnątrz `run:`: `grep -n` po `run:` blokach w obu plikach nic nie znajduje
+- [x] 2.1 `actionlint` bez uwag: `docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7` — 0e83d82
+- [x] 2.2 Testy i zgodność `dist/` nadal zielone: `npm run check` w `.github/actions/ai-reviewer` — 0e83d82
+- [x] 2.3 Brak interpolacji `${{ github.event.pull_request.* }}` wewnątrz `run:`: `grep -n` po `run:` blokach w obu plikach nic nie znajduje — 0e83d82
 
 #### Manual
 
-- [x] 2.4 Przegląd YAML względem wymagań: trigger na `main`, retry przez `ai-cr:review`, kolory etykiet, jeden komentarz, bramka na `fail`
-- [x] 2.5 Lokalna symulacja kroku akcji: `DIFF_FILE` z `git diff main~1...main`, uruchomienie `node dist/review.js` jak w `action.yml`, poprawny `verdict` w wyjściu
+- [x] 2.4 Przegląd YAML względem wymagań: trigger na `main`, retry przez `ai-cr:review`, kolory etykiet, jeden komentarz, bramka na `fail` — 0e83d82
+- [x] 2.5 Lokalna symulacja kroku akcji: `DIFF_FILE` z `git diff main~1...main`, uruchomienie `node dist/review.js` jak w `action.yml`, poprawny `verdict` w wyjściu — 0e83d82
 
 ### Phase 3: Bramka commitów i dokumentacja
 
 #### Automated
 
-- [ ] 3.1 Pre-commit blokuje commit z zepsutym testem reviewera (celowo złamany test, potem przywrócony)
-- [ ] 3.2 Pre-commit blokuje commit z nieaktualnym `dist/` (zmiana w `src/` bez przebudowy)
-- [ ] 3.3 Pre-commit przepuszcza commit zawierający tylko `.md`
+- [x] 3.1 Pre-commit blokuje commit z zepsutym testem reviewera (celowo złamany test, potem przywrócony)
+- [x] 3.2 Pre-commit blokuje commit z nieaktualnym `dist/` (zmiana w `src/` bez przebudowy)
+- [x] 3.3 Pre-commit przepuszcza commit zawierający tylko `.md`
 
 #### Manual
 
-- [ ] 3.4 CLAUDE.md i `test-plan.md` czytelnie opisują CI, sekret i granicę reguły klucza
+- [x] 3.4 CLAUDE.md i `test-plan.md` czytelnie opisują CI, sekret i granicę reguły klucza

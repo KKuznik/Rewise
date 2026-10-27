@@ -62,3 +62,7 @@ export const isDotnet = (f) =>
   !f.startsWith('web/') && (/\.(cs|csproj|sln|props|targets)$/.test(f) || /(^|\/)appsettings[^/]*\.json$/.test(f));
 // Written by ContractFixtureTests: a hand edit can stay type-valid for the frontend and still not be what the API returns.
 export const isContractFixture = (f) => /^web\/src\/testing\/contract\/[^/]+\.json$/.test(f);
+// The CI code reviewer (its own package; dist/review.js is committed and must match src/). Workflows under
+// .github/workflows/ stay outside the gates: actionlint needs Docker, so it is a manual command (CLAUDE.md).
+export const reviewerDir = '.github/actions/ai-reviewer';
+export const isReviewer = (f) => f.startsWith(`${reviewerDir}/`) && !f.endsWith('.md');

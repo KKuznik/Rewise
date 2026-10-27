@@ -99,7 +99,7 @@ i CI). Stan 2026-10-05: 22 pliki testów backendu (252 testy), 20 plików specyf
 - Docs: none — Context7 / docs MCP niedostępne w tej sesji; wersje z manifestów lokalnych; checked: 2026-10-03
 - Search: none — Exa.ai niedostępne w tej sesji; WebSearch/WebFetch dostępne, nieużyte; checked: 2026-10-03
 - Runtime/browser: Playwright 1.63.0 na zainstalowanym Google Chrome (`npx playwright install chromium` pada w sieci firmowej — przechwytywanie TLS, `SELF_SIGNED_CERT_IN_CHAIN`); eksploracja przez `npx -y @playwright/cli@0.1.22` 0.1.22 (sesja `-s=rewise`); claude-in-chrome dostępny — nieużyty; checked: 2026-10-05
-- Provider/platform: none — faza lokalna, brak GitHub/Azure; checked: 2026-10-03
+- Provider/platform: GitHub Actions — workflow `.github/workflows/ai-review.yml` przygotowany i sprawdzony `actionlint` (Docker), nieuruchomiony: faza lokalna, brak remote GitHub i Azure; checked: 2026-10-27
 
 ## 5. Quality Gates
 
@@ -111,7 +111,8 @@ i CI). Stan 2026-10-05: 22 pliki testów backendu (252 testy), 20 plików specyf
 | test kontraktu frontend↔API (`ContractFixtureTests` w `dotnet test` + specy kontraktu w `npm test`) | lokalnie | required (od §3 Phase 1) | rozjazd kształtu odpowiedzi |
 | hook po edycji + Stop + pre-commit | lokalnie (pętla agenta i każdy commit, także z VS) | required (od §3 Phase 5) | regresje w chwili edycji i przed commitem; pre-commit blokuje bez Dockera przy zmianie .NET |
 | smoke e2e (`npm run e2e` w `web/`; Docker, `.env`, connection string w user-secrets) | lokalnie, przed zamknięciem zmiany dotykającej przepływu; poza pre-commit, hookiem Stop i CI | recommended (od §3 Phase 6) | zerwane połączenia między warstwami (proxy, token, strażnik, odpytywanie) |
-| CI | — | planned (F-01, poza tym planem) | — |
+| CI: AI code review (`.github/workflows/ai-review.yml`, akcja `.github/actions/ai-reviewer`; sekret repozytorium `AI_REVIEW_OPENAI_API_KEY`) | GitHub Actions, każdy PR do `main` | przygotowany, nieuruchomiony (faza local-only) | wiążący werdykt pass/fail modelu nad diffem PR; brak werdyktu = czerwony check (fail-closed) |
+| bramka reviewera (`npm run check` w `.github/actions/ai-reviewer/`: typecheck, Vitest, build, `dist/` zgodny ze `src/`) | lokalnie (pre-commit ściśle; Stop bez porównania `dist/` z indeksem) | required | regresje reviewera i nieprzebudowany `dist/review.js` |
 
 ## 6. Cookbook Patterns
 
@@ -256,7 +257,8 @@ wdrożeniu odpowiedniej fazy; wcześniej brzmi „TBD — see §3 Phase N”.
   hook Stop dla working tree, best-effort, jedna próba ponowna; commit — `.githooks/pre-commit` dla indeksu, ściśle.
 - **Gałęzie (pre-commit):** plik .NET (`.cs|.csproj|.sln|.props|.targets|appsettings*.json` poza `web/`) albo fikstura
   kontraktu → `dotnet build` (ostrzeżenia = błędy, `--artifacts-path obj/pre-commit`) + pełny `dotnet test`, bez Dockera
-  blokada; plik `web/` (bez `.md`) → `npm run lint`, `ngc` app + spec, `npm test`, `npm run build`; reszta → nic.
+  blokada; plik `web/` (bez `.md`) → `npm run lint`, `ngc` app + spec, `npm test`, `npm run build`; plik
+  `.github/actions/ai-reviewer/` (bez `.md`) → `npm run check` tam; reszta (w tym `.github/workflows/*.yml`) → nic.
 - **Nowa klasa testów bez kontenera:** `[Trait("Category", "NoDocker")]` — wtedy hook Stop uruchamia ją także bez Dockera
   (`--filter Category=NoDocker`). Klasa z `ApiFactory`/`PostgresFixture` traitu nie dostaje. Brak traitu nie jest luką
   w bramce commitu, tylko w pętli agenta.

@@ -2,6 +2,7 @@
 // Git pre-commit (entry: .githooks/pre-commit): the §5 gates of context/foundation/test-plan.md for the staged scope.
 // Unlike the Stop hook nothing here is best-effort: Docker down blocks, every gate of an active branch runs to the end,
 // and any failure exits 1. The output goes to whoever ran `git commit` (the agent's Bash, a terminal, Visual Studio).
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -14,10 +15,13 @@ import {
   isWeb,
   isDotnet,
   isContractFixture,
+  isReviewer,
+  reviewerDir as reviewerRel,
 } from './gates.mjs';
 
 const projectDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const webDir = path.join(projectDir, 'web');
+const reviewerDir = path.join(projectDir, reviewerRel);
 const MIN = 60_000;
 
 const lines = (text) => text.split(/\r?\n/).map((f) => f.trim()).filter(Boolean);
@@ -35,13 +39,15 @@ const staged = git('diff --cached --name-only --diff-filter=ACMRD');
 // A contract fixture is also a web file: the frontend specs read it, ContractFixtureTests checks it against the API.
 const dotnetActive = staged.some((f) => isDotnet(f) || isContractFixture(f));
 const webActive = staged.some(isWeb);
-if (!dotnetActive && !webActive) process.exit(0); // e.g. only .md: nothing to check
+const reviewerActive = staged.some(isReviewer);
+if (!dotnetActive && !webActive && !reviewerActive) process.exit(0); // e.g. only .md: nothing to check
 
 // The tools read the working tree, the commit takes the index. Both must hold the same bytes, or a green gate would
 // vouch for code that is not being committed.
 const unstaged = new Set(git('diff --name-only'));
 const mixed = staged.filter((f) => unstaged.has(f));
-const inScope = (f) => (dotnetActive && (isDotnet(f) || isContractFixture(f))) || (webActive && isWeb(f));
+const inScope = (f) =>
+  (dotnetActive && (isDotnet(f) || isContractFixture(f))) || (webActive && isWeb(f)) || (reviewerActive && isReviewer(f));
 const untracked = git('ls-files -o --exclude-standard').filter(inScope);
 if (mixed.length > 0 || untracked.length > 0) {
   const parts = [];
@@ -97,6 +103,26 @@ if (webActive) {
   for (const [gate, cmd, detail] of gates) {
     const r = run(cmd, webDir, 10 * MIN);
     if (!r.ok) fail(gate, `${cmd} (in web/)`, `${r.timedOut ? 'Timed out.\n' : ''}${detail(r.out)}`);
+  }
+}
+
+if (reviewerActive) {
+  // typecheck + test + build + `git diff --exit-code -- dist/`. The hook's git sees this commit's index, so a src/
+  // change without a rebuilt, staged dist/ fails the last step: the build has just rewritten dist/ in the working tree.
+  const cmd = 'npm run check';
+  const where = `${cmd} (in ${reviewerRel}/)`;
+  if (!existsSync(path.join(reviewerDir, 'node_modules'))) {
+    fail('reviewer check', where, `No node_modules: run \`npm ci\` in ${reviewerRel}/, then commit again.`);
+  } else {
+    const r = run(cmd, reviewerDir, 5 * MIN);
+    // The diff of a minified bundle is a few huge lines: report the cause, not the diff.
+    const diffAt = r.out.search(/^diff --git a\/\S*\/dist\//m);
+    const detail =
+      diffAt >= 0
+        ? `The staged dist/ does not match src/. The build has rewritten ${reviewerRel}/dist/ in the working tree: ` +
+          'stage it (git add), then commit again.'
+        : tail(r.out, 80);
+    if (!r.ok) fail('reviewer check', where, `${r.timedOut ? 'Timed out.\n' : ''}${detail}`);
   }
 }
 
