@@ -31,6 +31,14 @@ export const runReview = async ({ model, title, body, diff, omittedFiles }: Revi
     output: Output.object({ schema: REVIEW_SCHEMA, name: "review" }),
     // Every attempt is paid: one retry covers a transient error without multiplying the cost of a broken one.
     maxRetries: 1,
+    // A hung connection must fail the review (fail-closed), not hold the runner until the job timeout.
+    abortSignal: AbortSignal.timeout(120_000),
   });
-  return omittedFiles.length ? { ...output, summary: output.summary + truncationNote(omittedFiles) } : output;
+  // The 1-10 range lives only in the schema descriptions (structured output rejects min/max), so enforce it here.
+  const review = Object.fromEntries(
+    Object.entries(output).map(([k, v]) => [k, typeof v === "number" ? clampScore(v) : v]),
+  ) as Review;
+  return omittedFiles.length ? { ...review, summary: review.summary + truncationNote(omittedFiles) } : review;
 };
+
+const clampScore = (score: number) => Math.min(10, Math.max(1, Math.round(score)));

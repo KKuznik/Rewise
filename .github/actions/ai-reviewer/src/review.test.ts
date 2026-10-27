@@ -42,6 +42,12 @@ describe("runReview", () => {
     expect(prompt[1]).toMatchObject({ role: "user", content: [{ type: "text", text: buildUserPrompt(request) }] });
   });
 
+  it("clamps scores outside the 1-10 range", async () => {
+    const payload = { ...valid, implementationCorrectness: 0, idiomaticity: 11, complexity: 7.6 };
+    const review = await runReview({ ...request, model: modelReturning(payload) });
+    expect(review).toMatchObject({ implementationCorrectness: 1, idiomaticity: 10, complexity: 8 });
+  });
+
   it.each([
     ["without verdict", { ...valid, verdict: undefined }],
     ["with verdict maybe", { ...valid, verdict: "maybe" }],

@@ -5,7 +5,8 @@
 # - re-run on demand by adding the ai-cr:review label
 # Needs a remote and the repository secret AI_REVIEW_OPENAI_API_KEY; until the local-only phase ends
 # (CLAUDE.md) this file is authored and checked with actionlint only, it never runs.
-# Make the `review` check required in branch protection to turn the verdict into a merge gate.
+# The ai-cr:* labels are the signal; do not make `review` a required check yet: a run for any other label skips the
+# job, and a skipped check counts as passing — verify that on GitHub (or replace the skip) before requiring it.
 name: AI Code Review
 
 on:
@@ -28,6 +29,7 @@ jobs:
       group: ai-review-${{ github.event.pull_request.number }}
       cancel-in-progress: true
     runs-on: ubuntu-latest
+    timeout-minutes: 10 # the default 360 would let a hung model call hold the runner and the concurrency slot
     env:
       GH_TOKEN: ${{ github.token }}
       PR: ${{ github.event.pull_request.number }}
@@ -39,28 +41,54 @@ jobs:
       - name: Compute diff
         env:
           BASE_REF: ${{ github.base_ref }}
-        run: git diff "origin/$BASE_REF...HEAD" > "$RUNNER_TEMP/pr.diff"
+        # quotepath off: non-ASCII paths stay readable in the diff headers the reviewer parses for the truncation note.
+        run: git -c core.quotepath=false diff "origin/$BASE_REF...HEAD" > "$RUNNER_TEMP/pr.diff"
+
+      # The reviewer comes from the base branch, never from the PR: a PR must not supply the code that grades it
+      # (it runs with the secret and a token that can write labels). A change to the reviewer takes effect after merge,
+      # so the PR that first adds this workflow has no reviewer on main yet and fails until it is merged.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.base_ref }}
+          path: _reviewer
+          persist-credentials: false
 
       - id: review
-        uses: ./.github/actions/ai-reviewer
+        uses: ./_reviewer/.github/actions/ai-reviewer
         with:
           api-key: ${{ secrets.AI_REVIEW_OPENAI_API_KEY }}
           pr-title: ${{ github.event.pull_request.title }}
           pr-body: ${{ github.event.pull_request.body }}
           diff-file: ${{ runner.temp }}/pr.diff
 
-      - name: Comment and label
-        if: always() && steps.review.outputs.verdict != ''
+      - name: Drop stale pass label
+        # Fail-closed: a review that produced no verdict must not leave an earlier ai-cr:passed on the PR.
+        # Removing ai-cr:review too lets the author add it again to retry.
+        if: always() && steps.review.outputs.verdict == ''
+        run: |
+          gh pr edit "$PR" --remove-label ai-cr:passed || true
+          gh pr edit "$PR" --remove-label ai-cr:review || true
+
+      - name: Comment
+        # Also without a verdict: the earlier comment must not keep saying "pass" next to a red check.
+        if: ${{ !cancelled() }}
         env:
-          VERDICT: ${{ steps.review.outputs.verdict }}
           REVIEW_FILE: ${{ steps.review.outputs.review-file }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           # Comment payload built from the review JSON; the body goes to gh through a file, never as an argument.
           # The ${...} below are JS template literals, not shell expansions.
           # shellcheck disable=SC2016
           node -e '
             const fs = require("fs");
-            const r = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+            const [file, out, runUrl] = process.argv.slice(1);
+            if (!file) {
+              const body = ["<!-- ai-cr -->", "## AI Code Review: brak werdyktu", "",
+                `Review nie zakończył się — szczegóły w [logach joba](${runUrl}). Dodaj etykietę \`ai-cr:review\`, żeby ponowić.`].join("\n");
+              fs.writeFileSync(out, JSON.stringify({ body }));
+              process.exit(0);
+            }
+            const r = JSON.parse(fs.readFileSync(file, "utf8"));
             const rows = [
               ["Poprawność implementacji", r.implementationCorrectness],
               ["Idiomatyczność", r.idiomaticity],
@@ -79,30 +107,30 @@ jobs:
               "",
               r.summary,
             ].join("\n");
-            fs.writeFileSync(process.argv[2], JSON.stringify({ body }));
-          ' "$REVIEW_FILE" "$RUNNER_TEMP/comment.json"
+            fs.writeFileSync(out, JSON.stringify({ body }));
+          ' "$REVIEW_FILE" "$RUNNER_TEMP/comment.json" "$RUN_URL"
 
-          # Upsert: edit this bot's earlier comment with the marker, otherwise create one.
-          comment_id=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/comments" \
-            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- ai-cr -->"))) | .id' | head -n 1)
+          # Upsert: edit this bot's earlier comment with the marker, otherwise create one. No pipe: a failed listing
+          # must fail the step (bash -e), not come back empty and post a second comment.
+          ids=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/comments" \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- ai-cr -->"))) | .id')
+          comment_id=${ids%%$'\n'*}
           if [ -n "$comment_id" ]; then
             gh api --method PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$comment_id" --input "$RUNNER_TEMP/comment.json" > /dev/null
           else
             gh api --method POST "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --input "$RUNNER_TEMP/comment.json" > /dev/null
           fi
 
+      - name: Label
+        if: always() && steps.review.outputs.verdict != ''
+        env:
+          VERDICT: ${{ steps.review.outputs.verdict }}
+        run: |
           gh label create ai-cr:passed --color 0E8A16 --force
           gh label create ai-cr:failed --color B60205 --force
+          gh label create ai-cr:review --color 1D76DB --description "Run the AI code review again" --force
           if [ "$VERDICT" = pass ]; then add=ai-cr:passed; drop=ai-cr:failed; else add=ai-cr:failed; drop=ai-cr:passed; fi
           gh pr edit "$PR" --add-label "$add" --remove-label "$drop"
-          gh pr edit "$PR" --remove-label ai-cr:review || true
-
-      - name: Drop stale pass label
-        # Fail-closed: a review that produced no verdict must not leave an earlier ai-cr:passed on the PR.
-        # Removing ai-cr:review too lets the author add it again to retry.
-        if: always() && steps.review.outputs.verdict == ''
-        run: |
-          gh pr edit "$PR" --remove-label ai-cr:passed || true
           gh pr edit "$PR" --remove-label ai-cr:review || true
 
       - name: Gate on verdict

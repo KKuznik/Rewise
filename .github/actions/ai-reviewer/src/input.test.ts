@@ -67,8 +67,13 @@ describe("readInput", () => {
     });
   });
 
+  it("fails on a missing AI_REVIEW_API_KEY", () => {
+    const error = failure(env({ AI_REVIEW_API_KEY: "" }));
+    expect(error).toBeInstanceOf(InputError);
+    expect(error.message).toContain("AI_REVIEW_API_KEY");
+  });
+
   it.each([
-    ["AI_REVIEW_API_KEY", { AI_REVIEW_API_KEY: "" }],
     ["PR_TITLE", { PR_TITLE: undefined }],
     ["DIFF_FILE", { DIFF_FILE: undefined }],
     ["DIFF_FILE", { DIFF_FILE: join(dir, "missing.diff") }],

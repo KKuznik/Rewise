@@ -34949,6 +34949,9 @@ var truncateDiff = (diff, maxChars) => {
   return { diff: cut > 0 ? head.slice(0, cut + 1) : head, omittedFiles: chunks.map(filePath) };
 };
 
+// src/redact.ts
+var redact = (text2, apiKey2) => (apiKey2 ? text2.split(apiKey2).join("***") : text2).replace(/sk-[A-Za-z0-9_*-]{4,}/g, "sk-***");
+
 // node_modules/ai/dist/rolldown-runtime-D7D4PA-g.js
 var __defProp2 = Object.defineProperty;
 var __exportAll = (all, no_symbols) => {
@@ -44043,13 +44046,18 @@ var runReview = async ({ model, title, body, diff, omittedFiles }) => {
     prompt: buildUserPrompt({ title, body, diff }),
     output: output_exports.object({ schema: REVIEW_SCHEMA, name: "review" }),
     // Every attempt is paid: one retry covers a transient error without multiplying the cost of a broken one.
-    maxRetries: 1
+    maxRetries: 1,
+    // A hung connection must fail the review (fail-closed), not hold the runner until the job timeout.
+    abortSignal: AbortSignal.timeout(12e4)
   });
-  return omittedFiles.length ? { ...output2, summary: output2.summary + truncationNote(omittedFiles) } : output2;
+  const review = Object.fromEntries(
+    Object.entries(output2).map(([k, v]) => [k, typeof v === "number" ? clampScore(v) : v])
+  );
+  return omittedFiles.length ? { ...review, summary: review.summary + truncationNote(omittedFiles) } : review;
 };
+var clampScore = (score) => Math.min(10, Math.max(1, Math.round(score)));
 
 // src/main.ts
-var redact = (text2, apiKey2) => (apiKey2 ? text2.split(apiKey2).join("***") : text2).replace(/sk-[A-Za-z0-9_*-]{4,}/g, "sk-***");
 var apiKey;
 try {
   const input2 = readInput();

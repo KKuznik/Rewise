@@ -102,7 +102,11 @@ if (dotnetChanged) {
 }
 
 if (reviewerChanged) {
-  if (!existsSync(path.join(reviewerDir, 'node_modules'))) {
+  // The harness kills this hook at 180 s (.claude/settings.json) and the web or .NET branch can use all of it; a killed
+  // hook checks nothing, so in a mixed turn the reviewer is left to the commit gate.
+  if (webChanged.length > 0 || dotnetChanged) {
+    notes.push(`Reviewer checks skipped this turn (web/.NET checks ran): the commit gate runs \`npm run check\` in ${reviewerRel}/.`);
+  } else if (!existsSync(path.join(reviewerDir, 'node_modules'))) {
     notes.push(`No node_modules in ${reviewerRel}/, so the reviewer checks did not run: run \`npm ci\` there.`);
   } else {
     const cmd = 'npm run typecheck && npm test && npm run build';
