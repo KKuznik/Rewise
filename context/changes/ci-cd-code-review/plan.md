@@ -356,28 +356,28 @@ state dopisać workflow. Uwaga, że workflow nie działa do zniesienia fazy loca
 
 #### Automated
 
-- [x] 1.1 Typecheck przechodzi: `npm run typecheck` w `.github/actions/ai-reviewer`
-- [x] 1.2 Testy przechodzą: `npm test` w `.github/actions/ai-reviewer`
-- [x] 1.3 `dist/` zgodny ze źródłem: `npm run check` w `.github/actions/ai-reviewer`
-- [x] 1.4 Brak klucza daje kod 1 i komunikat bez sekretu: `node dist/review.js` z pustym `AI_REVIEW_API_KEY`
-- [x] 1.5 `requirements.md` nie zawiera `{{CR_CRITERIA}}`: `grep -c "{{CR_CRITERIA}}"` zwraca 0
+- [x] 1.1 Typecheck przechodzi: `npm run typecheck` w `.github/actions/ai-reviewer` — 2b8ebc8
+- [x] 1.2 Testy przechodzą: `npm test` w `.github/actions/ai-reviewer` — 2b8ebc8
+- [x] 1.3 `dist/` zgodny ze źródłem: `npm run check` w `.github/actions/ai-reviewer` — 2b8ebc8
+- [x] 1.4 Brak klucza daje kod 1 i komunikat bez sekretu: `node dist/review.js` z pustym `AI_REVIEW_API_KEY` — 2b8ebc8
+- [x] 1.5 `requirements.md` nie zawiera `{{CR_CRITERIA}}`: `grep -c "{{CR_CRITERIA}}"` zwraca 0 — 2b8ebc8
 
 #### Manual
 
-- [x] 1.6 `node dist/review.js` z kluczem autora (z env, nie z konwersacji) na `git diff` ostatniego commita zwraca JSON z sześcioma ocenami 1–10, werdyktem i sensownym podsumowaniem po polsku
+- [x] 1.6 `node dist/review.js` z kluczem autora (z env, nie z konwersacji) na `git diff` ostatniego commita zwraca JSON z sześcioma ocenami 1–10, werdyktem i sensownym podsumowaniem po polsku — 2b8ebc8
 
 ### Phase 2: Composite action i workflow
 
 #### Automated
 
-- [ ] 2.1 `actionlint` bez uwag: `docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7`
-- [ ] 2.2 Testy i zgodność `dist/` nadal zielone: `npm run check` w `.github/actions/ai-reviewer`
-- [ ] 2.3 Brak interpolacji `${{ github.event.pull_request.* }}` wewnątrz `run:`: `grep -n` po `run:` blokach w obu plikach nic nie znajduje
+- [x] 2.1 `actionlint` bez uwag: `docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7`
+- [x] 2.2 Testy i zgodność `dist/` nadal zielone: `npm run check` w `.github/actions/ai-reviewer`
+- [x] 2.3 Brak interpolacji `${{ github.event.pull_request.* }}` wewnątrz `run:`: `grep -n` po `run:` blokach w obu plikach nic nie znajduje
 
 #### Manual
 
-- [ ] 2.4 Przegląd YAML względem wymagań: trigger na `main`, retry przez `ai-cr:review`, kolory etykiet, jeden komentarz, bramka na `fail`
-- [ ] 2.5 Lokalna symulacja kroku akcji: `DIFF_FILE` z `git diff main~1...main`, uruchomienie `node dist/review.js` jak w `action.yml`, poprawny `verdict` w wyjściu
+- [x] 2.4 Przegląd YAML względem wymagań: trigger na `main`, retry przez `ai-cr:review`, kolory etykiet, jeden komentarz, bramka na `fail`
+- [x] 2.5 Lokalna symulacja kroku akcji: `DIFF_FILE` z `git diff main~1...main`, uruchomienie `node dist/review.js` jak w `action.yml`, poprawny `verdict` w wyjściu
 
 ### Phase 3: Bramka commitów i dokumentacja
 

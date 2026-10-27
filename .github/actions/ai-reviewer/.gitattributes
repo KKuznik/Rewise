@@ -1,0 +1,3 @@
+# The committed bundle is build output: check it in byte-for-byte (no LF->CRLF conversion with core.autocrlf=true),
+# so `npm run check` (git diff --exit-code -- dist/) compares the real file.
+dist/** -text
