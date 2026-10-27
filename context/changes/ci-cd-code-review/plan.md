@@ -383,10 +383,10 @@ state dopisać workflow. Uwaga, że workflow nie działa do zniesienia fazy loca
 
 #### Automated
 
-- [x] 3.1 Pre-commit blokuje commit z zepsutym testem reviewera (celowo złamany test, potem przywrócony)
-- [x] 3.2 Pre-commit blokuje commit z nieaktualnym `dist/` (zmiana w `src/` bez przebudowy)
-- [x] 3.3 Pre-commit przepuszcza commit zawierający tylko `.md`
+- [x] 3.1 Pre-commit blokuje commit z zepsutym testem reviewera (celowo złamany test, potem przywrócony) — dfa5b70
+- [x] 3.2 Pre-commit blokuje commit z nieaktualnym `dist/` (zmiana w `src/` bez przebudowy) — dfa5b70
+- [x] 3.3 Pre-commit przepuszcza commit zawierający tylko `.md` — dfa5b70
 
 #### Manual
 
-- [x] 3.4 CLAUDE.md i `test-plan.md` czytelnie opisują CI, sekret i granicę reguły klucza
+- [x] 3.4 CLAUDE.md i `test-plan.md` czytelnie opisują CI, sekret i granicę reguły klucza — dfa5b70
