@@ -372,16 +372,16 @@ Nie dotyczy — brak danych i zmian produkcyjnych. Wycofanie to usunięcie `eval
 
 #### Automated
 
-- [x] 2.1 `npm run check` przechodzi, w tym `evals/provider.test.ts`
-- [x] 2.2 `git diff --exit-code -- dist/` przechodzi
-- [x] 2.3 Import `evals/provider.ts` przez `tsx` kończy się kodem 0
+- [x] 2.1 `npm run check` przechodzi, w tym `evals/provider.test.ts` — e8a52ed
+- [x] 2.2 `git diff --exit-code -- dist/` przechodzi — e8a52ed
+- [x] 2.3 Import `evals/provider.ts` przez `tsx` kończy się kodem 0 — e8a52ed
 
 ### Phase 3: Fixture, konfiguracja i pierwszy przebieg
 
 #### Automated
 
-- [ ] 3.1 `npm run check` przechodzi i `dist/` jest czysty
-- [ ] 3.2 Fixture zaczyna się od `diff --git` i ma mniej niż 200 000 znaków
+- [x] 3.1 `npm run check` przechodzi i `dist/` jest czysty
+- [x] 3.2 Fixture zaczyna się od `diff --git` i ma mniej niż 200 000 znaków
 - [ ] 3.3 `npm run eval` kończy się kodem 0 albo 100 i zapisuje `latest.json` z 3 wynikami
 
 #### Manual

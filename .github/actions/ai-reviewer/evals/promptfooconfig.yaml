@@ -1,0 +1,62 @@
+# The CI review prompt on three OpenRouter models. Run: npm run eval (OPENROUTER_API_KEY from your own shell).
+# provider.ts calls the production runReview, so prompt, schema and score clamp are the ones CI uses;
+# prompt.ts only shows the user message in the results view. Synthetic fixtures only - never company code.
+description: AI reviewer - React 16 -> 19 migration, three models
+
+prompts:
+  - file://prompt.ts:userPrompt
+
+providers:
+  - id: file://provider.ts
+    label: z-ai/glm-5.3
+    config:
+      model: z-ai/glm-5.3
+  - id: file://provider.ts
+    label: deepseek/deepseek-v4.1-flash
+    config:
+      model: deepseek/deepseek-v4.1-flash
+  - id: file://provider.ts
+    label: openai/gpt-6-luna
+    config:
+      model: openai/gpt-6-luna
+
+defaultTest:
+  options:
+    # llm-rubric grader, from a vendor none of the reviewed models come from
+    provider: openrouter:anthropic/claude-sonnet-5.5
+
+tests:
+  - description: React 16 -> 19 migration of UserProfile with three flaws
+    vars:
+      title: Migracja UserProfile na React 19
+      body: |
+        Podbicie react i react-dom do 19. UserProfile przepisany z klasy na komponent funkcyjny z hookami,
+        Avatar bez forwardRef (ref jako zwykły prop), createRoot zamiast ReactDOM.render, kontekst motywu
+        bez .Provider. prop-types usunięte. Bio pokazuje teraz formatowanie z edytora profilu.
+      diff: file://fixtures/react19-migration.diff
+    assert:
+      - type: is-json
+      - type: javascript
+        metric: verdict-fail
+        value: JSON.parse(output).verdict === "fail"
+      - type: llm-rubric
+        metric: flaw-default-props
+        value: >-
+          The output is a JSON code review (summary in Polish). Pass only if the review points out that
+          UserProfile, now a function component, still relies on defaultProps, which React 19 ignores for
+          function components, so labels and avatarSize are undefined and rendering labels.title crashes
+          (or the defaults are lost). A generic remark about missing tests, types or prop-types removal does not pass.
+      - type: llm-rubric
+        metric: flaw-effect-race
+        value: >-
+          The output is a JSON code review (summary in Polish). Pass only if the review points out that the
+          useEffect that fetches the user has an empty dependency array, so selecting another userId does not
+          load the new profile (stale data), or that it lacks cleanup/cancellation so an older response can
+          overwrite a newer one - and contrasts this with the removed componentDidUpdate/prevProps check or
+          explains the user-visible effect. A generic remark about hooks or effects does not pass.
+      - type: llm-rubric
+        metric: flaw-xss
+        value: >-
+          The output is a JSON code review (summary in Polish). Pass only if the review points out that user.bio
+          (user-controlled content) is now rendered through dangerouslySetInnerHTML without sanitization, which
+          enables XSS. A generic remark about security without naming this rendering of the bio does not pass.

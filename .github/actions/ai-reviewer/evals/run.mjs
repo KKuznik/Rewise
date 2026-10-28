@@ -43,7 +43,13 @@ const result = spawnSync(process.execPath, [cli, ...args], {
     PROMPTFOO_DISABLE_TELEMETRY: "1",
     PROMPTFOO_DISABLE_SHARING: "true",
     PROMPTFOO_DISABLE_UPDATE: "1",
+    // Diffs are data, not Nunjucks templates: JSX such as style={{ … }} would break rendering.
+    // Grader prompts (llm-rubric) are still rendered.
+    PROMPTFOO_DISABLE_TEMPLATING: "true",
     PROMPTFOO_CONFIG_DIR: configDir,
+    // Trust the OS certificate store too: a TLS-inspecting company proxy signs with its own root CA,
+    // which Node's bundled store does not know (SELF_SIGNED_CERT_IN_CHAIN). Never disable verification instead.
+    NODE_OPTIONS: [process.env.NODE_OPTIONS, "--use-system-ca"].filter(Boolean).join(" "),
   },
 });
 

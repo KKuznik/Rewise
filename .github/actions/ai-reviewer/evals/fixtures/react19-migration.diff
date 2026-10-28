@@ -1,0 +1,180 @@
+diff --git a/package.json b/package.json
+--- a/package.json
++++ b/package.json
+@@ -1,15 +1,14 @@
+ {
+   "name": "team-directory",
+-  "version": "1.4.0",
++  "version": "2.0.0",
+   "private": true,
+   "scripts": {
+     "start": "vite",
+     "build": "vite build"
+   },
+   "dependencies": {
+-    "prop-types": "^15.8.1",
+-    "react": "^16.14.0",
+-    "react-dom": "^16.14.0"
++    "react": "^19.2.0",
++    "react-dom": "^19.2.0"
+   },
+   "devDependencies": {
+     "@vitejs/plugin-react": "^4.3.4",
+diff --git a/src/App.jsx b/src/App.jsx
+--- a/src/App.jsx
++++ b/src/App.jsx
+@@ -1,4 +1,4 @@
+-import React, { useState } from 'react';
++import { useState } from 'react';
+ import ThemeContext from './theme/ThemeContext';
+ import TeamList from './components/TeamList';
+ import UserProfile from './components/UserProfile';
+@@ -7,11 +7,11 @@ export default function App({ initialUserId }) {
+   const [userId, setUserId] = useState(initialUserId);
+ 
+   return (
+-    <ThemeContext.Provider value="light">
++    <ThemeContext value="light">
+       <main className="directory">
+         <TeamList selectedId={userId} onSelect={setUserId} />
+         <UserProfile userId={userId} />
+       </main>
+-    </ThemeContext.Provider>
++    </ThemeContext>
+   );
+ }
+diff --git a/src/components/Avatar.jsx b/src/components/Avatar.jsx
+--- a/src/components/Avatar.jsx
++++ b/src/components/Avatar.jsx
+@@ -1,14 +1,3 @@
+-import React from 'react';
+-import PropTypes from 'prop-types';
+-
+-const Avatar = React.forwardRef(function Avatar({ src, size, alt }, ref) {
++export default function Avatar({ src, size, alt, ref }) {
+   return <img ref={ref} className="avatar" src={src} width={size} height={size} alt={alt} />;
+-});
+-
+-Avatar.propTypes = {
+-  src: PropTypes.string.isRequired,
+-  size: PropTypes.number.isRequired,
+-  alt: PropTypes.string.isRequired,
+-};
+-
+-export default Avatar;
++}
+diff --git a/src/components/UserProfile.jsx b/src/components/UserProfile.jsx
+--- a/src/components/UserProfile.jsx
++++ b/src/components/UserProfile.jsx
+@@ -1,71 +1,33 @@
+-import React from 'react';
+-import PropTypes from 'prop-types';
++import { useEffect, useState } from 'react';
+ import Avatar from './Avatar';
+ import { fetchUser } from '../api/users';
+ 
+-class UserProfile extends React.Component {
+-  static propTypes = {
+-    userId: PropTypes.string.isRequired,
+-    avatarSize: PropTypes.number,
+-    labels: PropTypes.shape({
+-      title: PropTypes.string,
+-      empty: PropTypes.string,
+-    }),
+-  };
+-
+-  static defaultProps = {
+-    avatarSize: 64,
+-    labels: { title: 'Profil użytkownika', empty: 'Brak opisu' },
+-  };
+-
+-  state = { user: null, error: null };
+-
+-  componentDidMount() {
+-    this.load();
+-  }
+-
+-  componentDidUpdate(prevProps) {
+-    if (prevProps.userId !== this.props.userId) {
+-      this.load();
+-    }
+-  }
+-
+-  componentWillUnmount() {
+-    this.unmounted = true;
+-  }
+-
+-  load() {
+-    const requestedId = this.props.userId;
+-    this.setState({ user: null, error: null });
+-    fetchUser(requestedId)
+-      .then((user) => {
+-        if (!this.unmounted && requestedId === this.props.userId) {
+-          this.setState({ user });
+-        }
+-      })
+-      .catch((error) => {
+-        if (!this.unmounted && requestedId === this.props.userId) {
+-          this.setState({ error });
+-        }
+-      });
+-  }
+-
+-  render() {
+-    const { labels, avatarSize } = this.props;
+-    const { user, error } = this.state;
+-
+-    if (error) return <p role="alert">{error.message}</p>;
+-    if (!user) return <p className="loading">Ładowanie…</p>;
+-
+-    return (
+-      <section className="user-profile">
+-        <h2>{labels.title}</h2>
+-        <Avatar src={user.avatarUrl} size={avatarSize} alt={user.name} />
+-        <h3>{user.name}</h3>
+-        <p className="bio">{user.bio || labels.empty}</p>
+-      </section>
+-    );
+-  }
++function UserProfile({ userId, avatarSize, labels }) {
++  const [user, setUser] = useState(null);
++  const [error, setError] = useState(null);
++
++  useEffect(() => {
++    setUser(null);
++    setError(null);
++    fetchUser(userId).then(setUser).catch(setError);
++  }, []);
++
++  if (error) return <p role="alert">{error.message}</p>;
++  if (!user) return <p className="loading">Ładowanie…</p>;
++
++  return (
++    <section className="user-profile">
++      <h2>{labels.title}</h2>
++      <Avatar src={user.avatarUrl} size={avatarSize} alt={user.name} />
++      <h3>{user.name}</h3>
++      <div className="bio" dangerouslySetInnerHTML={{ __html: user.bio || labels.empty }} />
++    </section>
++  );
+ }
+ 
++UserProfile.defaultProps = {
++  avatarSize: 64,
++  labels: { title: 'Profil użytkownika', empty: 'Brak opisu' },
++};
++
+ export default UserProfile;
+diff --git a/src/index.jsx b/src/index.jsx
+--- a/src/index.jsx
++++ b/src/index.jsx
+@@ -1,7 +1,6 @@
+-import React from 'react';
+-import ReactDOM from 'react-dom';
++import { createRoot } from 'react-dom/client';
+ import App from './App';
+ 
+ const initialUserId = new URLSearchParams(window.location.search).get('user') ?? 'me';
+ 
+-ReactDOM.render(<App initialUserId={initialUserId} />, document.getElementById('root'));
++createRoot(document.getElementById('root')).render(<App initialUserId={initialUserId} />);

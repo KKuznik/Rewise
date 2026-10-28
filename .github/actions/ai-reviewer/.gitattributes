@@ -1,3 +1,5 @@
 # The committed bundle is build output: check it in byte-for-byte (no LF->CRLF conversion with core.autocrlf=true),
 # so `npm run check` (git diff --exit-code -- dist/) compares the real file.
 dist/** -text
+# The eval fixture is the diff text sent to the models; keep it LF so it reads like real git output.
+evals/fixtures/*.diff text eol=lf
