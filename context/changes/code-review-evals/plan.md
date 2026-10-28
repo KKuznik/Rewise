@@ -358,23 +358,23 @@ Nie dotyczy — brak danych i zmian produkcyjnych. Wycofanie to usunięcie `eval
 
 #### Automated
 
-- [x] 1.1 `node --version` zwraca `v22.22.3` lub nowszy
-- [x] 1.2 Wersja promptfoo w katalogu reviewera to `0.125.1`
-- [x] 1.3 `npm run check` w `.github/actions/ai-reviewer` przechodzi
-- [x] 1.4 `npm run eval` bez `OPENROUTER_API_KEY` kończy się kodem 1 z komunikatem nazywającym zmienną
+- [x] 1.1 `node --version` zwraca `v22.22.3` lub nowszy — 7a17b3b
+- [x] 1.2 Wersja promptfoo w katalogu reviewera to `0.125.1` — 7a17b3b
+- [x] 1.3 `npm run check` w `.github/actions/ai-reviewer` przechodzi — 7a17b3b
+- [x] 1.4 `npm run eval` bez `OPENROUTER_API_KEY` kończy się kodem 1 z komunikatem nazywającym zmienną — 7a17b3b
 
 #### Manual
 
-- [x] 1.5 W `web/` na nowym Node przechodzą `npm test -- --watch=false` i `npm run build`
-- [x] 1.6 `git status` po `npm run eval:view` nie pokazuje nieśledzonych plików w katalogu reviewera
+- [x] 1.5 W `web/` na nowym Node przechodzą `npm test -- --watch=false` i `npm run build` — 7a17b3b
+- [x] 1.6 `git status` po `npm run eval:view` nie pokazuje nieśledzonych plików w katalogu reviewera — 7a17b3b
 
 ### Phase 2: Provider reviewera
 
 #### Automated
 
-- [ ] 2.1 `npm run check` przechodzi, w tym `evals/provider.test.ts`
-- [ ] 2.2 `git diff --exit-code -- dist/` przechodzi
-- [ ] 2.3 Import `evals/provider.ts` przez `tsx` kończy się kodem 0
+- [x] 2.1 `npm run check` przechodzi, w tym `evals/provider.test.ts`
+- [x] 2.2 `git diff --exit-code -- dist/` przechodzi
+- [x] 2.3 Import `evals/provider.ts` przez `tsx` kończy się kodem 0
 
 ### Phase 3: Fixture, konfiguracja i pierwszy przebieg
 
